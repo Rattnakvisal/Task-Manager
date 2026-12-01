@@ -628,7 +628,7 @@
 </div>
 
 {{-- Inline JavaScript for Interactive Features --}}
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 document.addEventListener('DOMContentLoaded', () => {
     const taskId = '{{ $task->id }}';
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';

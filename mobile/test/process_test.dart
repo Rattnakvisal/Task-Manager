@@ -271,7 +271,7 @@ void main() {
     await state.toggleTask(
       const Task(id: 1, title: 'Old title', priority: 'low', status: 'pending'),
     );
-    expect(update?['status'], 'pending');
+    expect(update?['status'], 'in_progress');
     expect(update?['title'], 'Updated title');
     state.dispose();
   });

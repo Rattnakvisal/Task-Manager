@@ -343,7 +343,7 @@ class _ProfileViewState extends State<ProfileView> {
         const SizedBox(height: 16),
         const Center(
           child: Text(
-            'WorkMind · Personal workspace',
+            'Work-Mind · Personal workspace',
             style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
           ),
         ),

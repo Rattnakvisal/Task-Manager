@@ -1,7 +1,8 @@
-import '../models/task.dart';
 import '../services/session_store.dart';
+
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 
 class DayStreakInfo {
@@ -37,18 +38,23 @@ class StreakMilestone {
 }
 
 class StreakManager extends ChangeNotifier {
-  StreakManager(this.store);
+  StreakManager(this.store, {DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final SessionStore store;
+  final DateTime Function() _now;
+  Future<void> _work = Future.value();
+  int _epoch = 0;
+  bool _attached = false, _disposed = false;
 
-  int _streakCount = 1;
+  int _streakCount = 0;
   int get streakCount => _streakCount;
   int get currentStreak => _streakCount;
 
-  int _longestStreak = 1;
+  int _longestStreak = 0;
   int get longestStreak => _longestStreak;
 
-  int _totalActiveDays = 1;
+  int _totalActiveDays = 0;
   int get totalActiveDays => _totalActiveDays;
 
   String? _lastActiveDateStr;
@@ -124,10 +130,15 @@ class StreakManager extends ChangeNotifier {
 
   /// Dynamically computes the consecutive streak count from actual [activeDates]
   void _recalculateStreak() {
-    final now = DateTime.now();
+    final now = _now();
     final today = DateTime(now.year, now.month, now.day);
     final todayKey = _dateKey(today);
-    final yesterdayKey = _dateKey(today.subtract(const Duration(days: 1)));
+    final yesterdayKey = _dateKey(
+      DateTime(today.year, today.month, today.day - 1),
+    );
+
+    // Old versions imported deadlines (including future days) as activity.
+    _activeDates.removeWhere((key) => !_validDate(key, todayKey));
 
     final hasActivityToday = _activeDates.contains(todayKey);
     final hasActivityYesterday = _activeDates.contains(yesterdayKey);
@@ -138,137 +149,122 @@ class StreakManager extends ChangeNotifier {
     } else {
       // Trace backwards consecutively
       int count = 0;
-      var cursor = hasActivityToday ? today : today.subtract(const Duration(days: 1));
+      var cursor = hasActivityToday
+          ? today
+          : DateTime(today.year, today.month, today.day - 1);
 
       while (_activeDates.contains(_dateKey(cursor))) {
         count++;
-        cursor = cursor.subtract(const Duration(days: 1));
+        cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
       }
 
       _streakCount = count;
     }
 
     _totalActiveDays = _activeDates.length;
-    _longestStreak = math.max(_longestStreak, _streakCount);
-  }
-
-  /// Initial check-in on app startup or user session restore
-  Future<void> checkIn({int? userId}) async {
-    _userId = userId;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final todayKey = _dateKey(today);
-
-    try {
-      final raw = await store.read(_storageKey(userId));
-      if (raw != null && raw.isNotEmpty) {
-        final data = jsonDecode(raw) as Map<String, dynamic>;
-        _longestStreak = (data['longestStreak'] as num?)?.toInt() ?? 1;
-        _lastActiveDateStr = data['lastActiveDate'] as String?;
-
-        final datesList = (data['activeDates'] as List<dynamic>?)?.cast<String>() ?? [];
-        _activeDates.clear();
-        _activeDates.addAll(datesList);
-      } else {
-        // Fresh initial install/user: start streak at 1 for today's active session
-        _activeDates.clear();
-        _activeDates.add(todayKey);
-        _lastActiveDateStr = todayKey;
-      }
-
-      // Record today's app usage
-      final prevCount = _streakCount;
-      final wasActiveToday = _activeDates.contains(todayKey);
-      _activeDates.add(todayKey);
-      _lastActiveDateStr = todayKey;
-
-      _recalculateStreak();
-
-      _streakIncreasedToday = _streakCount > prevCount || (!wasActiveToday && _streakCount > 0);
-
-      await _persist();
-    } catch (_) {
-      _streakCount = math.max(_streakCount, 1);
-      _activeDates.add(todayKey);
-    } finally {
-      _isLoaded = true;
-      notifyListeners();
+    // Calculate the historical best, even when the current streak has broken.
+    _longestStreak = 0;
+    DateTime? previous;
+    var run = 0;
+    for (final key in _activeDates.toList()..sort()) {
+      final day = DateTime.parse('${key}T00:00:00Z');
+      run = previous != null && day.difference(previous).inDays == 1
+          ? run + 1
+          : 1;
+      _longestStreak = math.max(_longestStreak, run);
+      previous = day;
     }
+    final sorted = _activeDates.toList()..sort();
+    _lastActiveDateStr = sorted.lastOrNull;
   }
 
-  /// Dynamically synchronizes active dates with completed tasks from the server
-  Future<void> syncWithTasks(List<Task> tasks, {int? userId}) async {
-    if (userId != null) _userId = userId;
-    bool hasNewDates = false;
+  bool _validDate(String key, String todayKey) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(key)) return false;
+    final date = DateTime.tryParse(key);
+    return date != null &&
+        _dateKey(date) == key &&
+        key.compareTo(todayKey) <= 0;
+  }
 
-    for (final task in tasks) {
-      if (task.completed) {
-        final d = task.endDate ?? task.dueDate;
-        if (d != null) {
-          final key = _dateKey(d);
-          if (!_activeDates.contains(key)) {
-            _activeDates.add(key);
-            hasNewDates = true;
+  void _clear() {
+    _activeDates.clear();
+    _streakCount = _longestStreak = _totalActiveDays = 0;
+    _lastActiveDateStr = null;
+    _isLoaded = _streakIncreasedToday = false;
+  }
+
+  void reset() {
+    ++_epoch;
+    _attached = false;
+    _userId = null;
+    _clear();
+    if (!_disposed) notifyListeners();
+  }
+
+  bool _active(int epoch) => !_disposed && epoch == _epoch;
+
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final result = _work.then((_) => action());
+    _work = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
+
+  // Restoring or refreshing the account does not earn activity. Serialized
+  // reads and writes keep refreshes from overwriting a task just completed.
+  Future<void> checkIn({int? userId}) {
+    if (_disposed) return Future.value();
+    if (!_attached || _userId != userId) {
+      ++_epoch;
+      _attached = true;
+      _userId = userId;
+      _clear();
+    }
+    final epoch = _epoch;
+    final key = _storageKey(userId);
+    return _enqueue(() async {
+      if (!_active(epoch)) return;
+      if (!_isLoaded) {
+        try {
+          final raw = await store.read(key);
+          if (!_active(epoch)) return;
+          if (raw != null && raw.isNotEmpty) {
+            final data = jsonDecode(raw) as Map<String, dynamic>;
+            final dates = data['activeDates'];
+            if (dates is List) _activeDates.addAll(dates.whereType<String>());
           }
+        } catch (_) {
+          // A storage failure must not invent activity or block sign-in.
         }
       }
-    }
-
-    _recalculateStreak();
-
-    if (hasNewDates) {
-      await _persist();
+      if (!_active(epoch)) return;
+      _recalculateStreak();
+      if (!_activeDates.contains(_dateKey(_now()))) {
+        _streakIncreasedToday = false;
+      }
+      _isLoaded = true;
       notifyListeners();
-    }
+    });
   }
 
-  /// Called whenever a task is marked as completed in the app
-  Future<bool> recordTaskCompletion(Task task) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final todayKey = _dateKey(today);
-
-    final prevCount = _streakCount;
-    final wasActiveToday = _activeDates.contains(todayKey);
-
-    _activeDates.add(todayKey);
-    _lastActiveDateStr = todayKey;
-
-    _recalculateStreak();
-
-    final increased = _streakCount > prevCount || (!wasActiveToday && _streakCount > 0);
-    _streakIncreasedToday = increased;
-
-    await _persist();
-    notifyListeners();
-
-    return increased;
+  /// One productive calendar day counts once, irrespective of task deadlines.
+  Future<bool> recordActivity({String type = 'activity'}) {
+    if (_disposed) return Future.value(false);
+    if (!_attached) checkIn();
+    final epoch = _epoch;
+    final key = _storageKey(_userId);
+    final day = _dateKey(_now());
+    return _enqueue(() async {
+      if (!_active(epoch)) return false;
+      final increased = _activeDates.add(day);
+      _recalculateStreak();
+      _streakIncreasedToday = increased;
+      await _persist(key);
+      if (_active(epoch)) notifyListeners();
+      return _active(epoch) && increased;
+    });
   }
 
-  /// Called on general productive actions (focus session complete, task creation)
-  Future<bool> recordActivity({String type = 'activity'}) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final todayKey = _dateKey(today);
-
-    final prevCount = _streakCount;
-    final wasActiveToday = _activeDates.contains(todayKey);
-
-    _activeDates.add(todayKey);
-    _lastActiveDateStr = todayKey;
-
-    _recalculateStreak();
-
-    final increased = _streakCount > prevCount || (!wasActiveToday && _streakCount > 0);
-    _streakIncreasedToday = increased;
-
-    await _persist();
-    notifyListeners();
-
-    return increased;
-  }
-
-  Future<void> _persist() async {
+  Future<void> _persist(String key) async {
     try {
       final payload = jsonEncode({
         'streakCount': _streakCount,
@@ -277,23 +273,28 @@ class StreakManager extends ChangeNotifier {
         'lastActiveDate': _lastActiveDateStr,
         'activeDates': _activeDates.toList(),
       });
-      await store.write(_storageKey(_userId), payload);
+      await store.write(key, payload);
     } catch (_) {}
   }
 
   /// Returns dynamic 7-day status for the current calendar week (Monday to Sunday)
   List<DayStreakInfo> getWeeklyStatus() {
-    final now = DateTime.now();
+    final now = _now();
     final today = DateTime(now.year, now.month, now.day);
     // Find Monday of the current week (weekday 1 is Monday in Dart)
-    final monday = today.subtract(Duration(days: today.weekday - 1));
+    final monday = DateTime(
+      today.year,
+      today.month,
+      today.day - today.weekday + 1,
+    );
 
     const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return List.generate(7, (i) {
-      final dayDate = monday.add(Duration(days: i));
+      final dayDate = DateTime(monday.year, monday.month, monday.day + i);
       final dayKey = _dateKey(dayDate);
-      final isToday = dayDate.year == today.year &&
+      final isToday =
+          dayDate.year == today.year &&
           dayDate.month == today.month &&
           dayDate.day == today.day;
       final isFuture = dayDate.isAfter(today);
@@ -309,5 +310,12 @@ class StreakManager extends ChangeNotifier {
         isFuture: isFuture,
       );
     });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    ++_epoch;
+    super.dispose();
   }
 }

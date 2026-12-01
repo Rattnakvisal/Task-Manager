@@ -27,13 +27,23 @@ class Task extends Model
     ];
 
     protected $casts = [
-        'due_date' => 'date',
-        'end_date' => 'date',
+        'due_date' => 'date:Y-m-d',
+        'end_date' => 'date:Y-m-d',
+        'completed_at' => 'datetime',
         'subtasks' => 'array',
         'tags' => 'array',
         'is_pinned' => 'boolean',
         'reminder_read_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Task $task) {
+            if ($task->isDirty('status')) {
+                $task->completed_at = $task->status === 'completed' ? now() : null;
+            }
+        });
+    }
 
     public function user(): BelongsTo
     {

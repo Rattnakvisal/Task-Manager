@@ -205,6 +205,20 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _updateTask(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) {
+        _message(
+          error is ApiException
+              ? error.message
+              : 'Could not update task. Please try again.',
+        );
+      }
+    }
+  }
+
   void _message(String value) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(value)));
@@ -260,12 +274,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               onTap: () => _edit(task),
               onToggle: () => _toggle(task),
               onDelete: () => _deleteTask(task),
-              onToggleSubtask: (index) => state.toggleSubtask(task, index),
+              onToggleSubtask: (index) =>
+                  _updateTask(() => state.toggleSubtask(task, index)),
               onStatusChange: (newStatus) =>
-                  state.updateTaskStatus(task, newStatus),
-              onAddSubtask: (title) => state.addSubtask(task, title),
+                  _updateTask(() => state.updateTaskStatus(task, newStatus)),
+              onAddSubtask: (title) =>
+                  _updateTask(() => state.addSubtask(task, title)),
               onToggleSubPoint: (stepIdx, ptIdx) =>
-                  state.toggleSubPoint(task, stepIdx, ptIdx),
+                  _updateTask(() => state.toggleSubPoint(task, stepIdx, ptIdx)),
             ),
           ),
         );
@@ -2129,12 +2145,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   onTap: () => _edit(task),
                   onToggle: () => _toggle(task),
                   onDelete: () => _deleteTask(task),
-                  onToggleSubtask: (index) => state.toggleSubtask(task, index),
+                  onToggleSubtask: (index) =>
+                      _updateTask(() => state.toggleSubtask(task, index)),
                   onStatusChange: (newStatus) =>
-                      state.updateTaskStatus(task, newStatus),
-                  onAddSubtask: (title) => state.addSubtask(task, title),
+                      _updateTask(() => state.updateTaskStatus(task, newStatus)),
+                  onAddSubtask: (title) =>
+                      _updateTask(() => state.addSubtask(task, title)),
                   onToggleSubPoint: (stepIdx, ptIdx) =>
-                      state.toggleSubPoint(task, stepIdx, ptIdx),
+                      _updateTask(() => state.toggleSubPoint(task, stepIdx, ptIdx)),
                 ),
               ),
             );

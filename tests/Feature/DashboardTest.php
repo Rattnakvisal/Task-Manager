@@ -67,3 +67,28 @@ test('dashboard weekly changes use real task creation dates', function () {
         ->assertViewHas('stats', fn ($stats) => $stats['Total Tasks']['change'] === 100 && $stats['Pending']['change'] === 100 && array_sum($stats['Total Tasks']['series']) === 2);
     $this->travelBack();
 });
+
+test('dashboard and analytics retain the actual completion date after edits and reset it when reopened', function () {
+    $this->travelTo(now()->setDate(2026, 10, 4)->setTime(14, 0));
+    $user = User::factory()->create();
+    $task = $user->tasks()->create(['title' => 'Finish review', 'status' => 'pending', 'due_date' => today()]);
+    $this->actingAs($user)->patchJson(route('tasks.toggle-status', $task), ['status' => 'completed'])->assertOk();
+    $user->tasks()->create(['title' => 'Unscheduled follow-up', 'status' => 'completed']);
+
+    $this->travel(2)->days();
+    $this->patchJson(route('tasks.toggle-pin', $task))->assertOk();
+    $this->patchJson(route('tasks.toggle-status', $task), ['status' => 'completed'])->assertOk();
+    expect($task->fresh()->completed_at->toDateString())->toBe('2026-10-04');
+
+    $hasCompletionOnOriginalDay = fn ($activity) => $activity[4]['completed'] === 2 && $activity[6]['completed'] === 0;
+    $this->get(route('dashboard'))->assertViewHas('weeklyActivity', $hasCompletionOnOriginalDay);
+    $this->get(route('analytics'))->assertViewHas('weeklyActivity', $hasCompletionOnOriginalDay)->assertViewHas('onTimeRate', 100);
+
+    $this->patchJson(route('tasks.toggle-status', $task), ['status' => 'pending'])->assertOk();
+    expect($task->fresh()->completed_at)->toBeNull();
+    $this->get(route('analytics'))->assertSee('No completed tasks with a due date');
+
+    $this->patchJson(route('tasks.toggle-status', $task), ['status' => 'completed'])->assertOk();
+    expect($task->fresh()->completed_at->toDateString())->toBe('2026-10-06');
+    $this->get(route('analytics'))->assertSee('0% On Time');
+});

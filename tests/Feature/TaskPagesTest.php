@@ -168,3 +168,25 @@ test('projects and analytics pages render properly with user data', function () 
         ->assertSee('Analytics & Productivity')
         ->assertSee('Productivity Score');
 });
+
+test('calendar opens the requested date and safely handles an invalid month', function () {
+    $this->travelTo(now()->setDate(2026, 10, 5)->startOfDay());
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('dashboard'))->assertSee(route('calendar', ['date' => '2026-10-05']), false);
+    $this->get(route('calendar', ['date' => '2026-11-12']))
+        ->assertOk()->assertSee('data-current-month="2026-11"', false)->assertSee('data-selected-date="2026-11-12"', false);
+    $this->get(route('calendar', ['month' => '2026-13', 'date' => '2026-02-30']))
+        ->assertOk()->assertSee('data-current-month="2026-10"', false)->assertSee('data-selected-date="2026-10-05"', false);
+});
+
+test('board search keeps active date and pin filters and rejects malformed filter values', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('tasks.index', ['due' => 'today', 'pinned' => '1']))
+        ->assertOk()->assertSee('type="hidden" name="due" value="today"', false)->assertSee('type="hidden" name="pinned" value="1"', false);
+
+    foreach (['tasks.index', 'all-tasks'] as $route) {
+        $this->getJson(route($route, ['q' => ['invalid']]))->assertUnprocessable()->assertJsonValidationErrors('q');
+    }
+});

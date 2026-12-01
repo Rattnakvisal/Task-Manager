@@ -76,6 +76,24 @@ test('authenticated pages prevent sensitive response caching', function () {
         ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
 });
 
+test('production task screens have a fresh matching nonce for inline scripts', function () {
+    $this->app->detectEnvironment(fn () => 'production');
+    $user = User::factory()->create();
+    $task = $user->tasks()->create(['title' => 'Test production assets']);
+    $this->actingAs($user);
+
+    $nonces = [];
+    foreach ([route('calendar'), route('tasks.show', $task), route('tasks.edit', $task)] as $url) {
+        $response = $this->get($url)->assertOk();
+        $csp = $response->headers->get('Content-Security-Policy');
+        expect(preg_match("/script-src 'self' 'nonce-([a-zA-Z0-9]+)'/", $csp, $matches))->toBe(1);
+        $response->assertSee('<script nonce="'.$matches[1].'">', false);
+        $nonces[] = $matches[1];
+    }
+
+    expect(array_unique($nonces))->toHaveCount(3);
+});
+
 test('a user can register with a strong password', function () {
     $response = $this->post(route('register.store'), [
         'name' => 'Alex Morgan',

@@ -6,13 +6,15 @@ import '../services/api_client.dart';
 import '../services/api_exception.dart';
 import '../services/session_store.dart';
 import 'focus_session.dart';
+import 'focus_timer.dart';
 import 'streak_manager.dart';
 
 class AppState extends ChangeNotifier {
-  AppState(this.api, this.store)
-    : focus = FocusSession(store),
-      streak = StreakManager(store) {
+  AppState(this.api, this.store, {DateTime Function()? now})
+    : focus = FocusSession(store, timer: FocusTimer(now: now)),
+      streak = StreakManager(store, now: now) {
     streak.addListener(_emit);
+    focus.addListener(_focusChanged);
   }
   final FocusSession focus;
   final StreakManager streak;
@@ -34,6 +36,7 @@ class AppState extends ChangeNotifier {
   bool _updatingProfile = false;
   int _sessionVersion = 0, _taskVersion = 0;
   bool _disposed = false, _authenticating = false;
+  int _focusCompletions = 0;
   Future<void>? _initialization, _refreshFuture;
   Future<void> _storageWork = Future.value();
   final _mutations = <String>{};
@@ -42,6 +45,20 @@ class AppState extends ChangeNotifier {
   bool _active(int version) => !_disposed && version == _sessionVersion;
   void _emit() {
     if (!_disposed) notifyListeners();
+  }
+
+  void _focusChanged() {
+    final count = focus.timer.completionCount;
+    final completed = count > _focusCompletions;
+    _focusCompletions = count;
+    if (!_disposed &&
+        !focus.loading &&
+        completed &&
+        user != null &&
+        focus.userId == user!.id &&
+        const {'work', 'flow'}.contains(focus.timer.lastCompletedMode)) {
+      streak.recordActivity(type: 'focus_completed');
+    }
   }
 
   // Serialize credential reads/writes so a late sign-in cannot restore a
@@ -82,8 +99,9 @@ class AppState extends ChangeNotifier {
         final data = await api.request('GET', '/me');
         if (_active(version)) {
           user = AppUser.fromJson(data['user']);
-          await focus.attachUser(user!.id);
           await streak.checkIn(userId: user!.id);
+          if (!_active(version)) return;
+          await focus.attachUser(user!.id);
         }
       } else {
         await streak.checkIn();
@@ -126,7 +144,7 @@ class AppState extends ChangeNotifier {
         {
           'email': email.trim(),
           'password': password,
-          'device_name': 'Task Manager Android',
+          'device_name': 'Work-Mind Android',
           if (name != null) 'name': name.trim(),
           if (name != null) 'password_confirmation': confirmation,
         },
@@ -140,8 +158,9 @@ class AppState extends ChangeNotifier {
       if (!_active(version)) return;
       api.token = token;
       user = account;
-      await focus.attachUser(account.id);
       await streak.checkIn(userId: account.id);
+      if (!_active(version)) return;
+      await focus.attachUser(account.id);
       if (!_active(version)) return;
       _tasks = const [];
       hasLoadedTasks = false;
@@ -191,7 +210,6 @@ class AppState extends ChangeNotifier {
       );
       hasLoadedTasks = true;
       lastSyncedAt = DateTime.now();
-      await streak.syncWithTasks(_tasks, userId: user?.id);
     }
   });
 
@@ -230,11 +248,11 @@ class AppState extends ChangeNotifier {
           updated,
           ...tasks.where((task) => task.id != updated.id),
         ]);
-        if (updated.completed) {
-          await streak.recordTaskCompletion(updated);
-        } else {
-          await streak.recordActivity(type: 'task_saved');
-        }
+        await streak.checkIn(userId: user?.id);
+        if (!_active(version)) return;
+        await streak.recordActivity(
+          type: updated.completed ? 'task_completed' : 'task_saved',
+        );
       });
 
   Future<void> deleteTask(int id) => _mutate('$id', (version) async {
@@ -250,25 +268,18 @@ class AppState extends ChangeNotifier {
     final willComplete = !current.completed;
     await saveTask({
       ...current.toPayload(),
-      'status': willComplete ? 'completed' : 'pending',
+      'status': willComplete ? 'completed' : 'in_progress',
     }, id: current.id);
-    if (willComplete) {
-      await streak.recordTaskCompletion(current);
-    }
   }
 
   Future<void> updateTaskStatus(Task task, String newStatus) async {
     final current =
         tasks.where((item) => item.id == task.id).firstOrNull ?? task;
     if (current.status == newStatus) return;
-    final willComplete = newStatus == 'completed';
     await saveTask({
       ...current.toPayload(),
       'status': newStatus,
     }, id: current.id);
-    if (willComplete) {
-      await streak.recordTaskCompletion(current);
-    }
   }
 
   Future<void> toggleSubtask(Task task, int subtaskIndex) async {
@@ -281,12 +292,28 @@ class AppState extends ChangeNotifier {
         .toList();
     final wasDone = updatedSubtasks[subtaskIndex]['completed'] == true;
     updatedSubtasks[subtaskIndex]['completed'] = !wasDone;
+    final points = updatedSubtasks[subtaskIndex]['points'] as List?;
+    if (points != null) {
+      updatedSubtasks[subtaskIndex]['points'] = points
+          .map(
+            (point) => {
+              if (point is Map)
+                ...Map<String, dynamic>.from(point)
+              else
+                'title': '$point',
+              'completed': !wasDone,
+            },
+          )
+          .toList();
+    }
 
     final allDone =
         updatedSubtasks.isNotEmpty &&
         updatedSubtasks.every((s) => s['completed'] == true);
-    final String nextStatus = (allDone && current.status != 'completed')
+    final nextStatus = allDone
         ? 'completed'
+        : current.completed
+        ? 'in_progress'
         : current.status;
 
     await saveTask({
@@ -294,9 +321,6 @@ class AppState extends ChangeNotifier {
       'subtasks': updatedSubtasks,
       'status': nextStatus,
     }, id: current.id);
-    if (allDone && current.status != 'completed') {
-      await streak.recordTaskCompletion(current);
-    }
   }
 
   Future<void> addSubtask(Task task, String title) async {
@@ -316,6 +340,7 @@ class AppState extends ChangeNotifier {
     await saveTask({
       ...current.toPayload(),
       'subtasks': updatedSubtasks,
+      'status': current.completed ? 'in_progress' : current.status,
     }, id: current.id);
   }
 
@@ -344,17 +369,16 @@ class AppState extends ChangeNotifier {
     points[pointIndex]['completed'] = !wasDone;
     updatedSubtasks[subtaskIndex]['points'] = points;
 
-    // If all sub-points are done, mark the parent step as done
     final allPointsDone = points.every((p) => p['completed'] == true);
-    if (allPointsDone) {
-      updatedSubtasks[subtaskIndex]['completed'] = true;
-    }
+    updatedSubtasks[subtaskIndex]['completed'] = allPointsDone;
 
     final allDone =
         updatedSubtasks.isNotEmpty &&
         updatedSubtasks.every((s) => s['completed'] == true);
-    final String nextStatus = (allDone && current.status != 'completed')
+    final nextStatus = allDone
         ? 'completed'
+        : current.completed
+        ? 'in_progress'
         : current.status;
 
     await saveTask({
@@ -362,9 +386,6 @@ class AppState extends ChangeNotifier {
       'subtasks': updatedSubtasks,
       'status': nextStatus,
     }, id: current.id);
-    if (allDone && current.status != 'completed') {
-      await streak.recordTaskCompletion(current);
-    }
   }
 
   Future<void> addSubPoint(
@@ -394,10 +415,12 @@ class AppState extends ChangeNotifier {
       'completed': false,
     });
     updatedSubtasks[subtaskIndex]['points'] = points;
+    updatedSubtasks[subtaskIndex]['completed'] = false;
 
     await saveTask({
       ...current.toPayload(),
       'subtasks': updatedSubtasks,
+      'status': current.completed ? 'in_progress' : current.status,
     }, id: current.id);
   }
 
@@ -440,6 +463,7 @@ class AppState extends ChangeNotifier {
     ++_sessionVersion;
     api.token = null;
     user = null;
+    streak.reset();
     lastSyncedAt = null;
     focus.attachUser(null);
     _tasks = const [];
@@ -457,6 +481,7 @@ class AppState extends ChangeNotifier {
     _disposed = true;
     ++_sessionVersion;
     api.close();
+    focus.removeListener(_focusChanged);
     focus.dispose();
     streak.removeListener(_emit);
     streak.dispose();

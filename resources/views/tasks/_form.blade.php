@@ -299,13 +299,14 @@
             </span>
             <span class="text-xs font-bold text-slate-800 dark:text-slate-200">Pin to top of list</span>
         </div>
+        <input type="hidden" name="is_pinned" value="0">
         <input type="checkbox" name="is_pinned" value="1" @checked(old('is_pinned', $task->is_pinned ?? false)) class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
     </label>
 
 </div>
 
 {{-- Inline JS to handle small form interactions cleanly --}}
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 (() => {
     const root = document.getElementById('clean-task-small-form');
     if (!root) return;

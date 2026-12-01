@@ -27,6 +27,7 @@
         ];
 
         $scheduledCount = $groupedTasks->sum(fn($tasks) => $tasks->count());
+        $monthTaskCount = $groupedTasks->filter(fn ($tasks, $date) => str_starts_with($date, $calendarMonth->format('Y-m').'-'))->sum(fn ($tasks) => $tasks->count());
         $unscheduledCount = $unscheduledTasks->count();
         $totalCount = $allTasks->count();
 
@@ -57,7 +58,7 @@
     @endphp
 
     {{-- JSON payload for interactive client-side operations --}}
-    <script id="calendar-tasks-data" type="application/json">
+    <script id="calendar-tasks-data" type="application/json" nonce="{{ Vite::cspNonce() }}">
         {!! json_encode($allTasks->map(function ($task) {
             $dueDate = $task->due_date ?? $task->end_date;
             return [
@@ -68,6 +69,7 @@
                 'status' => $task->status,
                 'category' => $task->category,
                 'due_date' => $dueDate ? $dueDate->format('Y-m-d') : null,
+                'has_due_date' => $task->due_date !== null,
                 'end_date' => $task->end_date ? $task->end_date->format('Y-m-d') : null,
                 'is_pinned' => (bool) $task->is_pinned,
                 'subtasks' => $task->subtasks ?? [],
@@ -83,7 +85,7 @@
         })) !!}
     </script>
 
-    <div class="mx-auto max-w-[1600px] space-y-6 pb-12" id="calendar-app" data-current-month="{{ $calendarMonth->format('Y-m') }}" data-today="{{ $todayDateStr }}">
+    <div class="mx-auto max-w-[1600px] space-y-6 pb-12" id="calendar-app" data-current-month="{{ $calendarMonth->format('Y-m') }}" data-selected-date="{{ $selectedDate->toDateString() }}" data-today="{{ $todayDateStr }}">
 
         {{-- =========================================================
             DESKTOP / MOBILE MODE SWITCHER PILL (VISIBLE ON DESKTOP)
@@ -402,7 +404,7 @@
                         <p class="mt-1 text-2xl font-black text-slate-900 dark:text-white">{{ $totalCount }}</p>
                     </button>
                     <div class="metric-card rounded-2xl bg-blue-50/70 p-3.5 dark:bg-blue-950/30 border border-blue-100/60 dark:border-blue-900/40">
-                        <span class="text-xs font-medium text-blue-600 dark:text-blue-400">Scheduled in {{ $calendarMonth->format('M') }}</span>
+                        <span class="text-xs font-medium text-blue-600 dark:text-blue-400">{{ $monthTaskCount }} scheduled in {{ $calendarMonth->format('M') }}</span>
                         <p class="mt-1 text-2xl font-black text-blue-700 dark:text-blue-300">{{ $scheduledCount }}</p>
                     </div>
                     <button type="button" id="stat-due-today-btn" class="metric-card text-left rounded-2xl bg-emerald-50/70 p-3.5 dark:bg-emerald-950/30 border border-emerald-100/60 dark:border-emerald-900/40 hover:ring-2 hover:ring-emerald-400/40 transition">
@@ -567,6 +569,7 @@
                                         @foreach ($dayTasks->take(3) as $task)
                                             <div draggable="true"
                                                  data-task-id="{{ $task->id }}"
+                                                 data-preview-task-id="{{ $task->id }}"
                                                  data-task-priority="{{ $task->priority }}"
                                                  data-task-status="{{ $task->status }}"
                                                  data-task-category="{{ $task->category }}"
@@ -579,9 +582,9 @@
                                         @endforeach
 
                                         @if ($dayTasks->count() > 3)
-                                            <div class="hidden sm:block text-[10px] font-bold text-blue-600 dark:text-blue-400 px-1 hover:underline">
+                                            <button type="button" data-select-calendar-date="{{ $dateStr }}" class="hidden sm:block text-[10px] font-bold text-blue-600 dark:text-blue-400 px-1 hover:underline">
                                                 +{{ $dayTasks->count() - 3 }} more
-                                            </div>
+                                            </button>
                                         @endif
                                     </div>
                                 </div>
@@ -724,7 +727,7 @@
                                                             @if ($task->subtasks_count > 0)
                                                                 <span class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-400">
                                                                     <x-icon name="check-circle" class="h-3 w-3" />
-                                                                    <span>{{ $task->completed_subtasks_count }}/{{ $task->subtasks_count }}</span>
+                                                                    <span data-agenda-checklist-progress>{{ $task->completed_subtasks_count }}/{{ $task->subtasks_count }}</span>
                                                                 </span>
                                                             @endif
                                                         </div>
@@ -997,7 +1000,7 @@
     {{-- =========================================================
         CLIENT-SIDE INTERACTIVE CALENDAR ENGINE
     ========================================================== --}}
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         document.addEventListener('DOMContentLoaded', () => {
             const rawTasksData = document.getElementById('calendar-tasks-data')?.textContent || '[]';
             let tasks = [];
@@ -1008,9 +1011,9 @@
             }
 
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const currentMonthStr = document.getElementById('calendar-app')?.dataset.currentMonth || '';
-            const todayStr = document.getElementById('calendar-app')?.dataset.today || '';
-            let selectedDateStr = todayStr;
+            const calendar = document.getElementById('calendar-app');
+            const { currentMonth: currentMonthStr, today: todayStr, selectedDate } = calendar.dataset;
+            let selectedDateStr = selectedDate;
             let currentView = 'month'; // 'month', 'week', 'agenda'
             let iosView = 'day'; // 'day', 'month', 'agenda'
             let isIosMonthExpanded = false;
@@ -1022,7 +1025,7 @@
             let filterCategory = '';
 
             // Week state
-            let currentWeekStartDate = getMondayOfWeek(new Date());
+            let currentWeekStartDate = getMondayOfWeek(parseCalendarDate(selectedDateStr));
 
             // -------------------------------------------------------------
             // Helper: Date operations
@@ -1041,11 +1044,12 @@
                 return `${year}-${month}-${day}`;
             }
 
+            function parseCalendarDate(dateStr) {
+                return new Date(`${dateStr}T00:00:00`);
+            }
+
             function formatHumanDate(dateStr) {
-                if (!dateStr) return '';
-                const parts = dateStr.split('-');
-                const d = new Date(parts[0], parts[1] - 1, parts[2]);
-                return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+                return parseCalendarDate(dateStr).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
             }
 
             // -------------------------------------------------------------
@@ -1068,58 +1072,62 @@
             // -------------------------------------------------------------
             // Drag and Drop Rescheduling Engine (Desktop)
             // -------------------------------------------------------------
-            let draggedTaskId = null;
+            let draggedTask = null;
+            let dropCell = null;
+            const dropClasses = ['outline-2', 'outline-blue-500', 'bg-blue-100/40', 'dark:bg-blue-900/40'];
 
-            function setupDragAndDrop() {
-                document.querySelectorAll('[draggable="true"]').forEach(el => {
-                    el.addEventListener('dragstart', (e) => {
-                        draggedTaskId = el.dataset.taskId;
-                        e.dataTransfer.setData('text/plain', draggedTaskId);
-                        e.dataTransfer.effectAllowed = 'move';
-                        el.classList.add('opacity-40');
-                    });
-                    el.addEventListener('dragend', () => {
-                        el.classList.remove('opacity-40');
-                        draggedTaskId = null;
-                    });
-                });
+            calendar.addEventListener('dragstart', (e) => {
+                draggedTask = e.target.closest('[draggable="true"][data-task-id]');
+                if (!draggedTask) return;
+                e.dataTransfer.setData('text/plain', draggedTask.dataset.taskId);
+                e.dataTransfer.effectAllowed = 'move';
+                draggedTask.classList.add('opacity-40');
+            });
 
-                document.querySelectorAll('[data-calendar-date]').forEach(cell => {
-                    cell.addEventListener('dragover', (e) => {
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = 'move';
-                        cell.classList.add('ring-2', 'ring-blue-500', 'bg-blue-100/40', 'dark:bg-blue-900/40');
-                    });
+            calendar.addEventListener('dragover', (e) => {
+                const cell = e.target.closest('[data-calendar-date]');
+                if (!draggedTask || !cell) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (dropCell !== cell) {
+                    dropCell?.classList.remove(...dropClasses);
+                    dropCell = cell;
+                    dropCell.classList.add(...dropClasses);
+                }
+            });
 
-                    cell.addEventListener('dragleave', () => {
-                        cell.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-100/40', 'dark:bg-blue-900/40');
-                    });
+            calendar.addEventListener('dragleave', (e) => {
+                if (dropCell && !dropCell.contains(e.relatedTarget)) {
+                    dropCell.classList.remove(...dropClasses);
+                    dropCell = null;
+                }
+            });
 
-                    cell.addEventListener('drop', (e) => {
-                        e.preventDefault();
-                        cell.classList.remove('ring-2', 'ring-blue-500', 'bg-blue-100/40', 'dark:bg-blue-900/40');
-                        const taskId = e.dataTransfer.getData('text/plain') || draggedTaskId;
-                        const targetDate = cell.dataset.calendarDate;
-                        if (taskId && targetDate) {
-                            rescheduleTask(taskId, targetDate);
-                        }
-                    });
-                });
-            }
+            calendar.addEventListener('drop', (e) => {
+                const cell = e.target.closest('[data-calendar-date]');
+                if (!draggedTask || !cell) return;
+                e.preventDefault();
+                rescheduleTask(draggedTask.dataset.taskId, cell.dataset.calendarDate);
+            });
+
+            calendar.addEventListener('dragend', () => {
+                draggedTask?.classList.remove('opacity-40');
+                dropCell?.classList.remove(...dropClasses);
+                draggedTask = null;
+                dropCell = null;
+            });
+
+            let rescheduleInProgress = false;
 
             async function rescheduleTask(taskId, targetDate) {
                 const task = tasks.find(t => String(t.id) === String(taskId));
-                if (!task) return;
+                if (!task || rescheduleInProgress || task.due_date === targetDate) return;
 
-                const previousDate = task.due_date;
-                task.due_date = targetDate;
-                task.end_date = targetDate;
-
-                // Optimistic UI updates
-                renderDayInspector(selectedDateStr);
-                renderWeekView();
-                updateMonthGridChips();
-                renderIosView();
+                const endDate = task.end_date ? new Date(
+                    Date.parse(targetDate) + Date.parse(task.end_date) - Date.parse(task.due_date)
+                ).toISOString().slice(0, 10) : null;
+                const dueDate = task.has_due_date || !task.end_date ? targetDate : null;
+                rescheduleInProgress = true;
 
                 try {
                     const response = await fetch(task.quick_update_url, {
@@ -1130,35 +1138,21 @@
                             'X-CSRF-TOKEN': csrfToken,
                         },
                         body: JSON.stringify({
-                            due_date: targetDate,
-                            end_date: targetDate,
+                            due_date: dueDate,
+                            end_date: endDate,
                         }),
                     });
 
-                    if (response.ok) {
-                        if (window.showToast) {
-                            window.showToast('success', `"${task.title}" scheduled for ${targetDate}`);
-                        }
-                    } else {
-                        // Rollback on failure
-                        task.due_date = previousDate;
-                        task.end_date = previousDate;
-                        renderDayInspector(selectedDateStr);
-                        renderWeekView();
-                        updateMonthGridChips();
-                        renderIosView();
-                        if (window.showToast) {
-                            window.showToast('error', 'Could not update due date');
-                        }
-                    }
-                } catch (err) {
-                    console.error('Reschedule failed:', err);
-                    task.due_date = previousDate;
-                    task.end_date = previousDate;
-                    renderDayInspector(selectedDateStr);
-                    renderWeekView();
-                    updateMonthGridChips();
-                    renderIosView();
+                    if (!response.ok) throw new Error('Reschedule failed');
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('month');
+                    url.searchParams.set('date', targetDate);
+                    url.hash = '';
+                    window.location.assign(url);
+                } catch {
+                    if (activeDrawerTask === task) openTaskPreview(task.id);
+                    window.showToast?.('error', 'Could not update the task date. Try again.');
+                    rescheduleInProgress = false;
                 }
             }
 
@@ -1178,6 +1172,7 @@
                         const chip = document.createElement('div');
                         chip.setAttribute('draggable', 'true');
                         chip.dataset.taskId = task.id;
+                        chip.dataset.previewTaskId = task.id;
                         chip.className = `task-chip hidden sm:flex items-center gap-1.5 truncate rounded-lg px-2 py-1 text-[11px] font-semibold border transition duration-150 cursor-grab active:cursor-grabbing hover:shadow-xs ${
                             task.status === 'completed'
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700 line-through dark:border-emerald-900/40 dark:bg-emerald-950/40 dark:text-emerald-400'
@@ -1190,26 +1185,18 @@
                             <span class="h-1.5 w-1.5 rounded-full shrink-0 ${dotColor}"></span>
                             <span class="truncate">${escapeHtml(task.title)}</span>
                         `;
-                        chip.addEventListener('click', (e) => {
-                            e.stopPropagation();
-                            openTaskPreview(task.id);
-                        });
                         container.appendChild(chip);
                     });
 
                     if (dayTasks.length > 3) {
-                        const moreBtn = document.createElement('div');
+                        const moreBtn = document.createElement('button');
+                        moreBtn.type = 'button';
+                        moreBtn.dataset.selectCalendarDate = cellDate;
                         moreBtn.className = 'hidden sm:block text-[10px] font-bold text-blue-600 dark:text-blue-400 px-1 hover:underline cursor-pointer';
                         moreBtn.textContent = `+${dayTasks.length - 3} more`;
-                        moreBtn.addEventListener('click', (e) => {
-                            e.stopPropagation();
-                            selectCalendarDate(cellDate);
-                        });
                         container.appendChild(moreBtn);
                     }
                 });
-
-                setupDragAndDrop();
             }
 
             // -------------------------------------------------------------
@@ -1225,7 +1212,6 @@
                     cell.classList.toggle('ring-blue-600', isSelected);
                     cell.classList.toggle('shadow-md', isSelected);
                 });
-
                 renderDayInspector(dateStr);
                 renderIosView();
             }
@@ -1391,7 +1377,6 @@
                     weekGrid.appendChild(col);
                 });
 
-                setupDragAndDrop();
             }
 
             // -------------------------------------------------------------
@@ -1411,6 +1396,14 @@
                         } else {
                             card.classList.remove('hidden');
                             groupVisibleCount++;
+                            const isDone = task.status === 'completed';
+                            const toggle = card.querySelector('.toggle-status-btn');
+                            ['bg-emerald-500', 'border-emerald-500', 'text-white'].forEach(name => toggle?.classList.toggle(name, isDone));
+                            ['border-slate-300', 'dark:border-slate-700', 'text-transparent', 'hover:text-slate-400', 'hover:border-slate-400'].forEach(name => toggle?.classList.toggle(name, !isDone));
+                            const title = card.querySelector('.task-title-btn');
+                            ['line-through', 'text-slate-400', 'dark:text-slate-500'].forEach(name => title?.classList.toggle(name, isDone));
+                            const checklist = card.querySelector('[data-agenda-checklist-progress]');
+                            if (checklist) checklist.textContent = `${task.completed_subtasks_count}/${task.subtasks_count}`;
                         }
                     });
 
@@ -1601,7 +1594,7 @@
 
             // iOS Today Jump
             document.getElementById('ios-today-btn')?.addEventListener('click', () => {
-                currentWeekStartDate = getMondayOfWeek(new Date());
+                currentWeekStartDate = getMondayOfWeek(parseCalendarDate(todayStr));
                 selectCalendarDate(todayStr);
             });
 
@@ -1796,17 +1789,25 @@
                         <span class="${st.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(st.title || '')}</span>
                     `;
                     item.querySelector('input').addEventListener('change', async (e) => {
-                        st.completed = e.target.checked;
-                        renderDrawerSubtasks(task);
-                        const subId = st.id || idx;
+                        e.target.disabled = true;
+                        const subId = st.id ?? idx;
                         try {
-                            const subToggleUrl = `/tasks/${task.id}/subtasks/${subId}/toggle`;
-                            await fetch(subToggleUrl, {
+                            const response = await fetch(`${task.show_url}/subtasks/${encodeURIComponent(subId)}/toggle`, {
                                 method: 'PATCH',
                                 headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
                             });
-                        } catch (err) {
-                            console.error('Subtask toggle error:', err);
+                            if (!response.ok) throw new Error('Checklist update failed');
+                            const result = await response.json();
+                            if (!result.success) throw new Error('Checklist item missing');
+                            task.subtasks = result.subtasks;
+                            task.subtasks_progress = result.progress;
+                            task.completed_subtasks_count = result.completed_count;
+                            task.subtasks_count = result.total_count;
+                            refreshCalendarTask(task);
+                        } catch {
+                            e.target.checked = st.completed;
+                            e.target.disabled = false;
+                            window.showToast?.('error', 'Could not update the checklist. Try again.');
                         }
                     });
                     list.appendChild(item);
@@ -1816,19 +1817,24 @@
             // -------------------------------------------------------------
             // Quick Status Toggle Handler
             // -------------------------------------------------------------
-            async function toggleTaskStatus(taskId) {
-                const task = tasks.find(t => String(t.id) === String(taskId));
-                if (!task) return;
+            const updatingStatuses = new Set();
 
-                const newStatus = task.status === 'completed' ? 'pending' : 'completed';
-                task.status = newStatus;
-
-                // Optimistic refresh
+            function refreshCalendarTask(task) {
                 updateMonthGridChips();
                 renderWeekView();
                 renderDayInspector(selectedDateStr);
                 filterAgendaView();
                 renderIosView();
+                if (activeDrawerTask === task) openTaskPreview(task.id);
+            }
+
+            async function toggleTaskStatus(taskId, requestedStatus = null) {
+                const task = tasks.find(t => String(t.id) === String(taskId));
+                if (!task || updatingStatuses.has(task.id)) return;
+
+                const newStatus = requestedStatus ?? (task.status === 'completed' ? 'pending' : 'completed');
+                if (newStatus === task.status) return;
+                updatingStatuses.add(task.id);
 
                 try {
                     const response = await fetch(task.toggle_url, {
@@ -1841,11 +1847,16 @@
                         body: JSON.stringify({ status: newStatus }),
                     });
 
-                    if (response.ok && window.showToast) {
-                        window.showToast('success', newStatus === 'completed' ? 'Task marked as completed! 🎉' : 'Task marked as pending');
-                    }
-                } catch (err) {
-                    console.error('Toggle status failed:', err);
+                    if (!response.ok) throw new Error('Status update failed');
+                    const result = await response.json();
+                    task.status = result.status;
+                    task.is_overdue = task.status !== 'completed' && !!task.due_date && task.due_date < todayStr;
+                    refreshCalendarTask(task);
+                    window.showToast?.('success', result.message);
+                } catch {
+                    window.showToast?.('error', 'Could not update the task status. Try again.');
+                } finally {
+                    updatingStatuses.delete(task.id);
                 }
             }
 
@@ -1922,7 +1933,7 @@
                 renderWeekView();
             });
             document.getElementById('week-today-btn')?.addEventListener('click', () => {
-                currentWeekStartDate = getMondayOfWeek(new Date());
+                currentWeekStartDate = getMondayOfWeek(parseCalendarDate(todayStr));
                 renderWeekView();
             });
 
@@ -2034,6 +2045,12 @@
                 }
 
                 // 2. Click Day Cell in Month Grid
+                const moreBtn = e.target.closest('[data-select-calendar-date]');
+                if (moreBtn) {
+                    selectCalendarDate(moreBtn.dataset.selectCalendarDate);
+                    return;
+                }
+
                 const monthCell = e.target.closest('.month-cell');
                 if (monthCell && !e.target.closest('.task-chip') && !e.target.closest('button')) {
                     const d = monthCell.dataset.calendarDate;
@@ -2078,10 +2095,7 @@
                 // 7. Drawer quick status switcher
                 const drawerStatusBtn = e.target.closest('#drawer-status-group [data-set-status]');
                 if (drawerStatusBtn && activeDrawerTask) {
-                    const st = drawerStatusBtn.dataset.setStatus;
-                    activeDrawerTask.status = st;
-                    toggleTaskStatus(activeDrawerTask.id);
-                    openTaskPreview(activeDrawerTask.id);
+                    toggleTaskStatus(activeDrawerTask.id, drawerStatusBtn.dataset.setStatus);
                     return;
                 }
 
@@ -2102,7 +2116,6 @@
             document.getElementById('drawer-quick-date-picker')?.addEventListener('change', (e) => {
                 if (activeDrawerTask && e.target.value) {
                     rescheduleTask(activeDrawerTask.id, e.target.value);
-                    document.getElementById('drawer-due-date').textContent = formatHumanDate(e.target.value);
                 }
             });
 
@@ -2148,9 +2161,7 @@
             }
 
             // Initial render
-            selectCalendarDate(todayStr);
-            setupDragAndDrop();
-            renderIosView();
+            selectCalendarDate(selectedDateStr);
         });
     </script>
 @endsection

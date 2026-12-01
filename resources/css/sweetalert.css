@@ -19,6 +19,9 @@
 
 /* 2. Main Dialog Popup */
 .swal2-popup {
+    /* SweetAlert owns the hide animation and removes the popup when it ends. */
+    --swal2-show-animation: swal-pop-entrance 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    --swal2-toast-show-animation: var(--swal2-show-animation);
     border-radius: 26px !important;
     padding: 34px 28px !important;
     background: #ffffff !important;
@@ -28,7 +31,6 @@
         0 0 0 1px rgba(0, 0, 0, 0.04),
         0 10px 20px -5px rgba(0, 0, 0, 0.06) !important;
     font-family: 'Kantumruy Pro', var(--font-sans), system-ui, sans-serif !important;
-    animation: swal-pop-entrance 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
     max-width: 440px !important;
     width: 90% !important;
 }

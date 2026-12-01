@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Task;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class TaskController extends Controller
 {
@@ -37,9 +40,9 @@ class TaskController extends Controller
 
         $stats = [
             'Total Tasks' => ['value' => $total, 'label' => 'All tasks', 'icon' => 'clipboard', 'tone' => 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'],
-            'Pending' => ['value' => $pending, 'label' => 'Needs attention', 'icon' => 'list', 'tone' => 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400'],
-            'In Progress' => ['value' => $inProgress, 'label' => 'Active work', 'icon' => 'layers', 'tone' => 'bg-cyan-50 text-cyan-600 dark:bg-cyan-950/60 dark:text-cyan-400'],
-            'Completed' => ['value' => $completed, 'label' => 'Tasks done', 'icon' => 'check-circle', 'tone' => 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'],
+            'Pending' => ['value' => $pending, 'label' => 'Needs attention', 'icon' => 'clock', 'tone' => 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400'],
+            'In Progress' => ['value' => $inProgress, 'label' => 'Active work', 'icon' => 'play-circle', 'tone' => 'bg-cyan-50 text-cyan-600 dark:bg-cyan-950/60 dark:text-cyan-400'],
+            'Completed' => ['value' => $completed, 'label' => 'Tasks done', 'icon' => 'badge-check', 'tone' => 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'],
         ];
 
         $todayTasks = $tasks->filter(fn (Task $task) => $task->due_date?->isToday())->values();
@@ -47,7 +50,8 @@ class TaskController extends Controller
         $priorityTasks = $tasks->whereIn('priority', ['high', 'medium'])->where('status', '!=', 'completed')
             ->sortBy(fn (Task $task) => $task->priority === 'high' ? 0 : 1)->take(3);
         $recentTasks = $tasks->sortByDesc('updated_at')->take(3)->values();
-        $calendarEvents = $tasks->whereNotNull('due_date')->groupBy(fn (Task $task) => $task->due_date->toDateString())
+        $calendarEvents = $tasks->filter(fn (Task $task) => $task->due_date || $task->end_date)
+            ->groupBy(fn (Task $task) => ($task->due_date ?? $task->end_date)->toDateString())
             ->map(fn ($items) => $items->pluck('priority')->unique()->values());
         $calendarMonth = Carbon::today()->startOfMonth();
 
@@ -66,23 +70,7 @@ class TaskController extends Controller
         $pinnedTasks = $tasks->where('is_pinned', true);
         $overdueTasks = $tasks->filter->is_overdue->take(5);
 
-        // Weekly activity for chart (last 7 days)
-        $weeklyActivity = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = Carbon::today()->subDays($i);
-            $dateStr = $date->toDateString();
-            $createdCount = $tasks->filter(fn ($t) => $t->created_at && $t->created_at->toDateString() === $dateStr)->count();
-            $completedCount = $tasks->filter(fn ($t) => $t->status === 'completed' && $t->updated_at && $t->updated_at->toDateString() === $dateStr)->count();
-            $weeklyActivity[] = [
-                'day' => $date->format('D'),
-                'date' => $date->format('M d'),
-                'created' => $createdCount,
-                'completed' => $completedCount,
-            ];
-        }
-
-        // Streak calculation
-        $streakDays = min(7, max(1, $completed > 0 ? 3 : 1));
+        $weeklyActivity = $this->weeklyActivity($tasks);
 
         return view('tasks.dashboard', compact(
             'stats',
@@ -97,7 +85,6 @@ class TaskController extends Controller
             'overdueCount',
             'completionRate',
             'weeklyActivity',
-            'streakDays'
         ));
     }
 
@@ -109,9 +96,17 @@ class TaskController extends Controller
         $groupedTasks = $tasks->groupBy(fn (Task $task) => ($task->due_date ?? $task->end_date)->format('Y-m-d'));
         $unscheduledTasks = $allTasks->filter(fn (Task $task) => $task->due_date === null && $task->end_date === null)
             ->sortByDesc('created_at')->values();
-        $calendarMonth = $request->filled('month') ? Carbon::parse($request->month)->startOfMonth() : Carbon::today()->startOfMonth();
+        $date = Validator::make($request->query(), ['date' => 'required|date_format:Y-m-d']);
+        $month = Validator::make($request->query(), ['month' => 'required|date_format:Y-m']);
+        $selectedDate = $date->passes() ? Carbon::parse($date->validated()['date']) : null;
+        $calendarMonth = match (true) {
+            $selectedDate !== null => $selectedDate->copy()->startOfMonth(),
+            $month->passes() => Carbon::parse($month->validated()['month'].'-01'),
+            default => Carbon::today()->startOfMonth(),
+        };
+        $selectedDate ??= $calendarMonth->isCurrentMonth() ? Carbon::today() : $calendarMonth->copy();
 
-        return view('tasks.calendar', compact('groupedTasks', 'unscheduledTasks', 'calendarMonth', 'allTasks'));
+        return view('tasks.calendar', compact('groupedTasks', 'unscheduledTasks', 'calendarMonth', 'selectedDate', 'allTasks'));
     }
 
     public function priority(Request $request)
@@ -191,20 +186,7 @@ class TaskController extends Controller
         $mediumCount = $tasks->where('priority', 'medium')->count();
         $lowCount = $tasks->where('priority', 'low')->count();
 
-        // 7-day activity chart
-        $weeklyActivity = [];
-        for ($i = 6; $i >= 0; $i--) {
-            $date = Carbon::today()->subDays($i);
-            $dateStr = $date->toDateString();
-            $createdCount = $tasks->filter(fn ($t) => $t->created_at && $t->created_at->toDateString() === $dateStr)->count();
-            $completedCount = $tasks->filter(fn ($t) => $t->status === 'completed' && $t->updated_at && $t->updated_at->toDateString() === $dateStr)->count();
-            $weeklyActivity[] = [
-                'day' => $date->format('D'),
-                'date' => $date->format('M d'),
-                'created' => $createdCount,
-                'completed' => $completedCount,
-            ];
-        }
+        $weeklyActivity = $this->weeklyActivity($tasks);
 
         // Category breakdown
         $categories = ['Work', 'Personal', 'Dev', 'Design', 'Urgent', 'Finance', 'Study'];
@@ -232,12 +214,11 @@ class TaskController extends Controller
         }
 
         // On-time performance and productivity score
-        $onTimeTasks = $tasks->where('status', 'completed')->filter(function ($t) {
-            return ! $t->due_date || ($t->updated_at && $t->updated_at->lte($t->due_date->endOfDay()));
-        })->count();
-        $onTimeRate = $completed > 0 ? (int) round(($onTimeTasks / $completed) * 100) : 100;
+        $completedWithDeadline = $tasks->where('status', 'completed')->whereNotNull('completed_at')->whereNotNull('due_date');
+        $onTimeTasks = $completedWithDeadline->filter(fn (Task $task) => $task->completed_at->lte($task->due_date->endOfDay()))->count();
+        $onTimeRate = $completedWithDeadline->isEmpty() ? null : (int) round(($onTimeTasks / $completedWithDeadline->count()) * 100);
         $productivityScore = $total > 0
-            ? min(100, (int) round(($completionRate * 0.6) + ($onTimeRate * 0.25) + min(15, $inProgress * 3)))
+            ? min(100, (int) round(($completionRate * 0.6) + (($onTimeRate ?? 0) * 0.25) + min(15, $inProgress * 3)))
             : 0;
 
         return view('tasks.analytics', compact(
@@ -257,8 +238,28 @@ class TaskController extends Controller
         ));
     }
 
+    private function weeklyActivity(Collection $tasks): array
+    {
+        $created = $tasks->whereNotNull('created_at')->countBy(fn (Task $task) => $task->created_at->toDateString());
+        $completed = $tasks->where('status', 'completed')->whereNotNull('completed_at')->countBy(fn (Task $task) => $task->completed_at->toDateString());
+        $today = Carbon::today();
+
+        return array_map(function (int $days) use ($today, $created, $completed) {
+            $date = $today->copy()->subDays($days);
+            $key = $date->toDateString();
+
+            return ['day' => $date->format('D'), 'date' => $date->format('M d'), 'created' => $created->get($key, 0), 'completed' => $completed->get($key, 0)];
+        }, range(6, 0));
+    }
+
     public function allTasks(Request $request)
     {
+        $request->validate([
+            'q' => 'nullable|string|max:255',
+            'status' => 'nullable|in:pending,in_progress,completed',
+            'priority' => 'nullable|in:low,medium,high',
+            'category' => 'nullable|string|max:50',
+        ]);
         $query = $request->user()->tasks();
 
         if ($request->filled('status')) {
@@ -341,13 +342,20 @@ class TaskController extends Controller
 
     private function taskPage(Request $request, array $page)
     {
+        $request->validate([
+            'q' => 'nullable|string|max:255',
+            'status' => 'nullable|in:pending,in_progress,completed',
+            'priority' => 'nullable|in:low,medium,high',
+            'category' => 'nullable|string|max:50',
+            'view' => 'nullable|in:kanban,list,grid',
+        ]);
         $allTasks = $request->user()->tasks()->get();
         $query = $request->user()->tasks();
 
         $status = $page['status'] ?? $request->status;
         $priority = $page['priority'] ?? $request->priority;
         $category = $request->category;
-        $view = $request->get('view', 'kanban');
+        $view = $request->input('view') ?? 'kanban';
 
         if ($status) {
             $query->where('status', $status);
@@ -499,6 +507,7 @@ class TaskController extends Controller
     {
         $this->ensureTaskOwner($request, $task);
         $validated = $this->validateTask($request);
+        $this->validateTaskDateRange($task, $validated);
 
         $task->update($validated);
 
@@ -520,11 +529,8 @@ class TaskController extends Controller
     {
         $this->ensureTaskOwner($request, $task);
 
-        if ($request->has('status') && in_array($request->status, ['pending', 'in_progress', 'completed'])) {
-            $task->status = $request->status;
-        } else {
-            $task->status = $task->status === 'completed' ? 'pending' : 'completed';
-        }
+        $validated = $request->validate(['status' => 'sometimes|required|in:pending,in_progress,completed']);
+        $task->status = $validated['status'] ?? ($task->status === 'completed' ? 'pending' : 'completed');
 
         $task->save();
 
@@ -577,6 +583,7 @@ class TaskController extends Controller
             'due_date' => 'nullable|date',
             'end_date' => 'nullable|date',
         ]);
+        $this->validateTaskDateRange($task, $validated);
 
         if (array_key_exists('tags', $validated)) {
             if (is_string($validated['tags'])) {
@@ -797,5 +804,19 @@ class TaskController extends Controller
     private function ensureTaskOwner(Request $request, Task $task): void
     {
         abort_unless($task->user_id === $request->user()->id, 404);
+    }
+
+    private function validateTaskDateRange(Task $task, array $dates): void
+    {
+        if (! array_key_exists('due_date', $dates) && ! array_key_exists('end_date', $dates)) {
+            return;
+        }
+
+        $dueDate = array_key_exists('due_date', $dates) ? $dates['due_date'] : $task->due_date;
+        $endDate = array_key_exists('end_date', $dates) ? $dates['end_date'] : $task->end_date;
+
+        if ($dueDate !== null && $endDate !== null && Carbon::parse($endDate)->startOfDay()->lt(Carbon::parse($dueDate)->startOfDay())) {
+            throw ValidationException::withMessages(['end_date' => __('The end date must be a date after or equal to the due date.')]);
+        }
     }
 }

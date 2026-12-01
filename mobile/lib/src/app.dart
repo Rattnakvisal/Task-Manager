@@ -27,7 +27,7 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'Task Manager',
+    title: 'Work-Mind',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,

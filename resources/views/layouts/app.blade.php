@@ -15,12 +15,16 @@
 <body class="task-manager-ui min-h-screen bg-[#f6f8fc] text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 {{ request()->routeIs('dashboard', 'home') ? 'dashboard-page' : '' }} {{ request()->routeIs('tasks.show') ? 'task-details-page' : '' }}">
 
     @php
+        $webIconTones = [
+            'layout-dashboard' => 'indigo', 'kanban' => 'cyan', 'project' => 'violet',
+            'calendar' => 'rose', 'flag' => 'amber', 'analytics' => 'emerald', 'user' => 'sky',
+        ];
         $navItems = [
             [
                 'label' => 'Dashboard',
                 'key' => 'dashboard',
                 'route' => 'dashboard',
-                'icon' => 'grid',
+                'icon' => 'layout-dashboard',
                 'group' => 'Workspace',
                 'active' => request()->routeIs('dashboard') || request()->routeIs('home'),
             ],
@@ -224,8 +228,8 @@
 
                 </a>
 
-                <button type="button" data-sidebar-toggle class="sidebar-toggle hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 lg:flex" aria-label="Collapse sidebar" aria-expanded="true">
-                    <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                <button type="button" data-sidebar-toggle data-icon-tone="indigo" class="sidebar-toggle hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 lg:flex" aria-label="Collapse sidebar" aria-expanded="true">
+                    <x-icon name="chevron-left" class="h-4 w-4" />
                 </button>
 
             </div>
@@ -246,33 +250,20 @@
                                 $lastNavGroup = $item['group'];
                             @endphp
                         @endif
-                        <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}" data-mac-nav="{{ $item['icon'] }}" @if ($item['active']) aria-current="page" @endif
-                            class="
-                            group relative flex h-11 items-center gap-3 rounded-xl px-3
-                            text-sm font-semibold transition-all duration-200
-
-                            {{ $item['active'] ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100' }}
-                       ">
+                        <a href="{{ route($item['route']) }}" title="{{ $item['label'] }}" data-web-nav="{{ $item['icon'] }}" data-icon-tone="{{ $webIconTones[$item['icon']] }}" @if ($item['active']) aria-current="page" @endif
+                            class="group relative flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-all duration-200">
 
                             {{-- Active indicator --}}
                             @if ($item['active'])
-                                <span class="absolute -left-4 h-6 w-1 rounded-r-full bg-blue-600">
+                                <span class="web-active-indicator absolute -left-4 h-6 w-1 rounded-r-full">
                                 </span>
                             @endif
 
 
                             {{-- Icon --}}
-                            <span
-                                class="
-                                flex h-8 w-8 shrink-0 items-center justify-center rounded-lg
-                                transition
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition">
 
-                                {{ $item['active']
-                                    ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-800 dark:text-blue-400'
-                                    : 'text-slate-400 group-hover:bg-white group-hover:text-slate-700 group-hover:shadow-sm dark:group-hover:bg-slate-800 dark:group-hover:text-slate-200' }}
-                            ">
-
-                                <x-icon :name="$item['icon']" class="mac-nav-symbol h-[17px] w-[17px]" />
+                                <x-icon :name="$item['icon']" class="web-nav-symbol h-[18px] w-[18px]" />
 
                             </span>
 
@@ -283,7 +274,7 @@
 
 
                             @if ($item['active'])
-                                <span class="sidebar-label h-1.5 w-1.5 rounded-full bg-blue-600"></span>
+                                <span class="web-active-dot sidebar-label h-1.5 w-1.5 rounded-full"></span>
                             @endif
 
                         </a>
@@ -340,16 +331,14 @@
 
                             <span data-i18n="create_task">Create task</span>
 
-                            <span aria-hidden="true">
-                                →
-                            </span>
+                            <x-icon name="arrow-right" class="h-3.5 w-3.5" />
 
                         </button>
                         @else
                         <a href="{{ route('register') }}"
                             class="mt-4 inline-flex items-center gap-1.5 text-xs font-bold text-white transition hover:underline">
                             <span>Create an account</span>
-                            <span aria-hidden="true">→</span>
+                            <x-icon name="arrow-right" class="h-3.5 w-3.5" />
                         </a>
                         @endauth
 
@@ -489,7 +478,7 @@
 
                         @auth
                         {{-- Search --}}
-                        <form method="GET" action="{{ route('all-tasks') }}" class="relative hidden md:block" data-global-search-form>
+                        <form method="GET" action="{{ route('all-tasks') }}" class="relative hidden md:block" data-global-search-form data-icon-tone="cyan">
                             <label class="relative block">
                                 <x-icon name="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                                 <input
@@ -498,7 +487,7 @@
                                     value="{{ request('q') }}"
                                     data-global-search
                             placeholder="Search tasks..."
-                                    class="h-10 w-56 rounded-xl border border-slate-200 bg-white pl-9 pr-10 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 hover:bg-slate-50 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:hover:bg-slate-750 dark:focus:ring-blue-900/40"
+                                    class="h-10 w-56 rounded-xl border border-slate-200 bg-white pl-9 pr-10 text-sm text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 hover:bg-slate-50 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:hover:bg-slate-750 dark:focus:ring-indigo-900/40"
                                 >
                                 <kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500">
                                     /
@@ -516,8 +505,8 @@
                         </form>
 
                         {{-- New Task Button (Modal Trigger) --}}
-                        <button type="button" data-open-task-modal
-                            class="flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-bold text-white shadow-sm shadow-blue-500/20 transition hover:bg-blue-700 active:scale-95"
+                        <button type="button" data-open-task-modal data-icon-tone="indigo"
+                            class="flex h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-700 active:scale-95"
                             title="Create New Task">
                             <x-icon name="plus" class="h-3.5 w-3.5" />
                             <span class="hidden sm:inline" data-i18n="new_task">New Task</span>
@@ -527,42 +516,42 @@
                         <div class="hidden h-7 w-px bg-slate-200 dark:bg-slate-800 sm:block"></div>
 
                         {{-- Command Palette Trigger --}}
-                        <button type="button" data-open-command-palette
+                        <button type="button" data-open-command-palette data-icon-tone="violet"
                             class="relative hidden sm:flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700/70 dark:hover:text-white"
                             title="Command Palette (Ctrl + K)">
-                            <x-icon name="command" class="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                            <x-icon name="command" class="h-4 w-4" />
                             <span class="hidden md:inline" data-i18n="commands">Commands</span>
-                            <kbd class="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 text-[10px] text-slate-500 font-mono dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">⌘K</kbd>
+                            <kbd class="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 font-mono dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">Ctrl K</kbd>
                         </button>
                         @endauth
 
                         {{-- Language Switcher --}}
-                        <button type="button" data-language-toggle
+                        <button type="button" data-language-toggle data-icon-tone="emerald"
                             class="relative flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/70"
                             title="Switch Language / ប្តូរភាសា" aria-label="Toggle language">
                             <x-icon name="globe" class="h-4 w-4" />
-                            <span data-lang-text class="font-bold text-blue-700 dark:text-blue-400">EN</span>
+                            <span data-lang-text class="font-bold">EN</span>
                         </button>
 
                         {{-- Theme --}}
-                        <button type="button" data-theme-toggle
+                        <button type="button" data-theme-toggle data-icon-tone="amber"
                             class="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700/70 dark:hover:text-white"
                             aria-label="Switch to dark mode" aria-pressed="false" title="Toggle Theme">
-                            <svg data-theme-sun viewBox="0 0 24 24" class="h-4.5 w-4.5 text-amber-500 transition" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
-                            <svg data-theme-moon viewBox="0 0 24 24" class="hidden h-4.5 w-4.5 text-blue-400 transition" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
+                            <svg data-theme-sun viewBox="0 0 24 24" class="h-[18px] w-[18px] transition" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4" data-icon-fill /><path d="M12 2.5v2M12 19.5v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2.5 12h2M19.5 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
+                            <svg data-theme-moon viewBox="0 0 24 24" class="hidden h-[18px] w-[18px] transition" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" data-icon-fill /></svg>
                         </button>
 
                         @auth
                         {{-- Notifications --}}
                         <div class="relative" data-notifications-root>
                             <button type="button"
-                                data-toggle-notifications
+                                data-toggle-notifications data-icon-tone="rose"
                                 class="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700/70 dark:hover:text-white"
                                 aria-label="Notifications">
 
                                 <x-icon name="bell" class="h-[18px] w-[18px]" />
 
-                                <span data-notification-count data-reminder-count="{{ $unreadReminderTasks->count() }}" class="absolute -right-1 -top-1 {{ $headerNotificationCount === 0 ? 'hidden' : 'flex' }} h-5 min-w-5 items-center justify-center rounded-full border-2 border-white dark:border-slate-900 bg-blue-600 px-1 text-[10px] font-bold text-white">
+                                <span data-notification-count data-reminder-count="{{ $unreadReminderTasks->count() }}" class="absolute -right-1 -top-1 {{ $headerNotificationCount === 0 ? 'hidden' : 'flex' }} h-5 min-w-5 items-center justify-center rounded-full border-2 border-white dark:border-slate-900 bg-rose-600 px-1 text-[10px] font-bold text-white">
                                     {{ $headerNotificationCount > 99 ? '99+' : $headerNotificationCount }}
                                 </span>
 
@@ -658,15 +647,15 @@
                            [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 
                         @foreach ($navItems as $item)
-                            <a href="{{ route($item['route']) }}"
+                            <a href="{{ route($item['route']) }}" data-mobile-nav data-icon-tone="{{ $webIconTones[$item['icon']] }}" @if ($item['active']) aria-current="page" @endif
                                 class="
                                 inline-flex h-9 shrink-0 items-center gap-2
                                 rounded-lg px-3 text-xs font-semibold transition
 
-                                {{ $item['active'] ? 'bg-blue-950 text-white dark:bg-blue-600' : 'bg-slate-50 text-slate-500 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}
+                                {{ $item['active'] ? 'text-white' : 'bg-slate-50 text-slate-500 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}
                            ">
 
-                                <x-icon :name="$item['icon']" class="h-3.5 w-3.5" />
+                                <span class="mobile-nav-icon"><x-icon :name="$item['icon']" class="h-3.5 w-3.5" /></span>
 
                                 <span data-i18n="{{ $item['key'] ?? strtolower(str_replace(' ', '_', $item['label'])) }}">{{ $item['label'] }}</span>
 
@@ -1364,6 +1353,7 @@
 
                     {{-- Pin to Top --}}
                     <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white p-3.5 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-800/80">
+                        <input type="hidden" name="is_pinned" value="0">
                         <input type="checkbox" id="edit_is_pinned" name="is_pinned" value="1" class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
                         <div class="flex items-center gap-2">
                             <x-icon name="pin" class="h-4 w-4 text-amber-500" />
@@ -1455,7 +1445,7 @@
                 <a href="{{ route('dashboard') }}" class="cmd-item flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-800 transition dark:text-slate-200">
                     <span class="flex items-center gap-3">
                         <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                            <x-icon name="grid" class="h-4 w-4" />
+                            <x-icon name="layout-dashboard" class="h-4 w-4" />
                         </span>
                         <span data-i18n="dashboard">Dashboard</span>
                     </span>
@@ -1581,6 +1571,7 @@
         <button
             type="button"
             id="ai-chatbot-launcher-btn"
+            data-icon-tone="violet"
             class="gemini-fab-btn group relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-xl shadow-slate-900/10 border border-slate-200/90 dark:border-slate-800 transition-all duration-300 hover:scale-110 hover:shadow-2xl hover:border-indigo-400 dark:hover:border-indigo-500 focus:outline-none"
             aria-label="Open Nova AI"
             title="Open Nova AI (Shift + A)"

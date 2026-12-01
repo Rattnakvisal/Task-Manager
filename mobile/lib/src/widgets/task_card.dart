@@ -144,7 +144,7 @@ class TaskCard extends StatelessWidget {
 
     return Dismissible(
       key: ValueKey('task-dismiss-${task.id}'),
-      direction: DismissDirection.horizontal,
+      direction: busy ? DismissDirection.none : DismissDirection.horizontal,
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
           // Swipe Right: Quick Toggle
@@ -156,7 +156,9 @@ class TaskCard extends StatelessWidget {
           if (onDelete != null) {
             HapticFeedback.heavyImpact();
             onDelete!();
-            return true;
+            // The parent owns confirmation and the API call. Keep this card
+            // mounted until deletion actually removes it from the task list.
+            return false;
           }
           return false;
         }
@@ -530,12 +532,12 @@ class TaskCard extends StatelessWidget {
                     TaskChecklistSection(
                       subtasks: task.subtasks,
                       onToggleSubtask: (index) {
-                        if (onToggleSubtask != null) {
+                        if (!busy && onToggleSubtask != null) {
                           onToggleSubtask!(index);
                         }
                       },
-                      onAddSubtask: onAddSubtask,
-                      onToggleSubPoint: onToggleSubPoint,
+                      onAddSubtask: busy ? null : onAddSubtask,
+                      onToggleSubPoint: busy ? null : onToggleSubPoint,
                     ),
 
                   // Subtle separator line

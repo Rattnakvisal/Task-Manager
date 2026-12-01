@@ -95,12 +95,17 @@ class _AnimatedStreakCardState extends State<AnimatedStreakCard>
   @override
   Widget build(BuildContext context) {
     final count = widget.streak.streakCount;
-    final increasedToday = widget.streak.streakIncreasedToday;
+    final increasedToday = widget.streak.getWeeklyStatus().any(
+      (day) => day.isToday && day.isCompleted,
+    );
 
     return BouncingInteractive(
       onTap: () {
-        widget.onTap?.call();
-        showStreakCelebrationSheet(context, widget.streak);
+        if (widget.onTap != null) {
+          widget.onTap!();
+        } else {
+          showStreakCelebrationSheet(context, widget.streak);
+        }
       },
       scaleFactor: 0.96,
       child: AnimatedBuilder(
@@ -554,7 +559,7 @@ class _StreakCelebrationSheetContentState
                     Text(
                       count == 0
                           ? 'Start Your Streak!'
-                          : '$count ${count == 1 ? "Day" : "Day"} Streak!',
+                          : '$count Day Streak!',
                       style: const TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w900,
@@ -565,10 +570,12 @@ class _StreakCelebrationSheetContentState
                     const SizedBox(height: 6),
                     Text(
                       count == 0
-                          ? 'Complete a task today to ignite your daily fire! 🔥'
-                          : widget.streak.streakIncreasedToday
+                          ? 'Save or complete a task, or finish a focus session to start! 🔥'
+                          : weeklyDays.any(
+                              (day) => day.isToday && day.isCompleted,
+                            )
                               ? "You're on fire! 🔥 Keep it going tomorrow!"
-                              : "Today's activity recorded! Keep up the momentum.",
+                              : 'Take action on a task today to keep your streak going.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 14,
@@ -733,6 +740,12 @@ class _StreakCelebrationSheetContentState
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            const Text(
+              'Save or complete a task, or finish a focus session to earn one active day. Multiple actions count once. History is saved for this account on this device.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            ),
             const SizedBox(height: 22),
 
             // Celebratory "Keep It Burning" Action Button
@@ -785,7 +798,7 @@ class _StreakCelebrationSheetContentState
   }
 
   Widget _buildWeekDayCircle(DayStreakInfo day) {
-    if (day.isToday) {
+    if (day.isToday && day.isCompleted) {
       return Column(
         children: [
           Container(
@@ -866,7 +879,12 @@ class _StreakCelebrationSheetContentState
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: const Color(0xFFF1F5F9),
-            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+            border: Border.all(
+              color: day.isToday
+                  ? const Color(0xFFEA580C)
+                  : const Color(0xFFE2E8F0),
+              width: 1.2,
+            ),
           ),
           child: Center(
             child: Text(

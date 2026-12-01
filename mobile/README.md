@@ -1,4 +1,6 @@
-# Task Manager for Android
+# Work-Mind for Android
+
+The Android app name is **Work-Mind**. The purple W logo is shared by the launcher, sign-in, and onboarding screens. Editable artwork: [`docs/branding/work-mind.svg`](../docs/branding/work-mind.svg). Regenerate the PNG and Android adaptive icons with `python tools/generate-work-mind-logo.py` from the repository root (requires Pillow). Reinstall the Android build to refresh the launcher name and icon.
 
 Flutter app with a new Material 3 interface, connected to the existing Laravel database through `/api/mobile`.
 
@@ -31,7 +33,7 @@ From the repository root:
 ```powershell
 composer install
 php artisan migrate
-php artisan serve --host=0.0.0.0 --port=8000
+php artisan serve --host=0.0.0.0 --port=8001
 ```
 
 Use the existing Laravel `.env` database configuration. Review the configured database before migrating. The new migration adds `personal_access_tokens`; it does not replace task data. Never expose the development server directly to the internet.
@@ -41,6 +43,25 @@ The mobile API requires the token-table migration on the intended Laravel server
 ## Run Android
 
 Requires Flutter 3.47.1 / Dart 3.13.1 or compatible, Android Studio/SDK, and Java supported by Gradle 9.3.1.
+
+Use Android Emulator 37.3.10 or newer on this Intel hybrid CPU Windows machine. That release fixes CPU power-throttling/ANR storms and Windows startup hangs; see the [official emulator release notes](https://developer.android.com/studio/releases/emulator).
+
+From the repository root on this Windows machine:
+
+```powershell
+.\run_mobile.bat
+```
+
+The launcher selects the existing `Pixel_9a`, reuses a running instance, or cold-boots it without loading/saving snapshots. It waits for Android boot completion and the package manager before running Flutter, uses a project-local Java temporary directory, and prevents duplicate launches from this entrypoint. Emulator logs are in `mobile/.dart_tool/emulator*.log`. Gradle is limited to a 2GB heap and two workers to leave room for the emulator.
+
+`Pixel_9a` uses the installed Android 17 (API 37.0) image. Its repaired configuration uses cold boot, host GPU acceleration, four cores and 4GB guest RAM. A reversible Android display override uses 720x1616 at 280 dpi to reduce rendering work; the original physical display configuration and saved data are retained. Restore the original display with `adb -s emulator-5554 shell wm size reset` and `adb -s emulator-5554 shell wm density reset`. The launcher never creates a device or wipes its data. To select another existing AVD, pass its name:
+
+```powershell
+.\run_mobile.bat -AvdName Your_AVD_Name
+.\run_mobile.bat -CheckOnly
+```
+
+For VS Code, select `Pixel_9a` in the Flutter device selector before F5. Stop an existing Flutter run in its terminal before starting another. If ADB remains offline, cold-boot that AVD from Device Manager and retry; the launcher does not wipe device data or terminate other Flutter projects. The first build/first boot can take several minutes. API/network failures are separate from emulator startup failures.
 
 ```powershell
 cd mobile
@@ -60,17 +81,17 @@ curl.exe -H "Accept: application/json" https://taskflow-ai-kh.vercel.app/api/mob
 
 Expected after deploying the routing fix: HTTP 200 with `"status":"ok"`. An older Vercel PHP deployment may strip `/api` when inferring its script base path. On a route 404, the app verifies the compatibility endpoint `https://taskflow-ai-kh.vercel.app/api/api/mobile/ping` and automatically uses that API path for the session. It stays on the same HTTPS origin and can switch back to the canonical path after a later deployment. The backend fix is in `bootstrap/vercel-request.php`, loaded by `api/index.php`.
 
-For local backend development only, override the URL when building/running a debug app. For an emulator:
+For local backend development only, override the URL when building/running a debug app. In VS Code, select `mobile (Laravel 8001 emulator)` and the running Android emulator, then press F5. Laravel must already be running on port 8001. From a terminal, use:
 
 ```powershell
-flutter run -d <android-device-id> --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/mobile
+flutter run -d <android-device-id> --dart-define=API_BASE_URL=http://10.0.2.2:8001/api/mobile
 ```
 
 For a USB-connected physical phone:
 
 ```powershell
-adb -s <android-device-id> reverse tcp:8000 tcp:8000
-flutter run -d <android-device-id> --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/mobile
+adb -s <android-device-id> reverse tcp:8001 tcp:8001
+flutter run -d <android-device-id> --dart-define=API_BASE_URL=http://127.0.0.1:8001/api/mobile
 ```
 
 Local `php artisan serve` uses HTTP. Production Vercel uses HTTPS. Do not commit a local `API_BASE_URL` override into the normal IDE launch configuration. No Vercel access token or database password belongs in the app.

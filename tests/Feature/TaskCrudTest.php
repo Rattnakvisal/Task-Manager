@@ -45,6 +45,11 @@ test('the task show route displays task details and an edit link', function () {
         ->assertSee($task->title)
         ->assertSee($task->description)
         ->assertSee(route('tasks.edit', $task), false);
+
+    $this->getJson(route('tasks.show', $task))
+        ->assertOk()
+        ->assertJsonPath('task.due_date', '2026-08-20')
+        ->assertJsonPath('task.end_date', '2026-08-21');
 });
 
 test('a task can be updated from the edit form', function () {
@@ -130,6 +135,30 @@ test('a task can be pinned and unpinned', function () {
             'is_pinned' => false,
         ]);
     expect($task->fresh()->is_pinned)->toBeFalse();
+});
+
+test('inline date changes validate the resulting range and can clear a date', function () {
+    $task = createTaskForCrudTest(['user_id' => $this->user->id]);
+    $url = route('tasks.quick-update', $task);
+
+    $this->patchJson($url, ['due_date' => '2026-08-22'])->assertUnprocessable()->assertJsonValidationErrors('end_date');
+    $this->patchJson($url, ['end_date' => '2026-08-19'])->assertUnprocessable()->assertJsonValidationErrors('end_date');
+    expect($task->fresh()->due_date->toDateString())->toBe('2026-08-20');
+    expect($task->fresh()->end_date->toDateString())->toBe('2026-08-21');
+
+    $this->patchJson($url, ['due_date' => '2026-08-22', 'end_date' => '2026-08-24'])->assertOk();
+    $this->patchJson($url, ['due_date' => null, 'end_date' => '2026-08-25'])->assertOk();
+    expect($task->fresh()->due_date)->toBeNull();
+    expect($task->fresh()->end_date->toDateString())->toBe('2026-08-25');
+});
+
+test('an invalid status change leaves the task status intact', function () {
+    $task = createTaskForCrudTest(['user_id' => $this->user->id]);
+
+    $this->patchJson(route('tasks.toggle-status', $task), ['status' => 'unknown'])
+        ->assertUnprocessable()->assertJsonValidationErrors('status');
+
+    expect($task->fresh()->status)->toBe('pending');
 });
 
 test('subtasks can be toggled within a task', function () {

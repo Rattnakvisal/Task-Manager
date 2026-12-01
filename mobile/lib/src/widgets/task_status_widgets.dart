@@ -581,7 +581,9 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           const Text(
                             'Checklist & Steps',
@@ -592,7 +594,6 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                               letterSpacing: -0.2,
                             ),
                           ),
-                          const Spacer(),
                           Text(
                             '$done of $total ($percent%)',
                             style: TextStyle(

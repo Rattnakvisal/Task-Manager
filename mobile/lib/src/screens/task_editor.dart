@@ -165,6 +165,7 @@ class _TaskEditorState extends State<TaskEditor> {
         'completed': false,
         'points': <Map<String, dynamic>>[],
       });
+      _syncChecklistStatus();
       if (explicitTitle == null) _subtask.clear();
       _dirty = true;
     });
@@ -187,6 +188,8 @@ class _TaskEditorState extends State<TaskEditor> {
         'completed': false,
       });
       _subtasks[subtaskIndex]['points'] = points;
+      _subtasks[subtaskIndex]['completed'] = false;
+      _syncChecklistStatus();
       if (explicitText == null) controller.clear();
       _dirty = true;
     });
@@ -206,11 +209,9 @@ class _TaskEditorState extends State<TaskEditor> {
       points[pointIndex]['completed'] = !wasCompleted;
       _subtasks[subtaskIndex]['points'] = points;
 
-      // If all sub-points are done, mark the parent step as done
       final allPointsDone = points.every((p) => p['completed'] == true);
-      if (allPointsDone && _subtasks[subtaskIndex]['completed'] != true) {
-        _subtasks[subtaskIndex]['completed'] = true;
-      }
+      _subtasks[subtaskIndex]['completed'] = allPointsDone;
+      _syncChecklistStatus();
       _dirty = true;
     });
   }
@@ -227,6 +228,12 @@ class _TaskEditorState extends State<TaskEditor> {
     setState(() {
       points.removeAt(pointIndex);
       _subtasks[subtaskIndex]['points'] = points;
+      if (points.isNotEmpty) {
+        _subtasks[subtaskIndex]['completed'] = points.every(
+          (point) => point['completed'] == true,
+        );
+      }
+      _syncChecklistStatus();
       _dirty = true;
     });
   }
@@ -248,8 +255,18 @@ class _TaskEditorState extends State<TaskEditor> {
         p['completed'] = willComplete;
       }
       _subtasks[index]['points'] = points;
+      _syncChecklistStatus();
       _dirty = true;
     });
+  }
+
+  void _syncChecklistStatus() {
+    if (_subtasks.isEmpty) return;
+    if (_subtasks.every((step) => step['completed'] == true)) {
+      _status = 'completed';
+    } else if (_status == 'completed') {
+      _status = 'in_progress';
+    }
   }
 
   void _addTag(String rawTag) {
@@ -1479,7 +1496,9 @@ class _TaskEditorState extends State<TaskEditor> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
                       children: [
                         Text(
                           '$done of $total steps ($percent%)',
@@ -1493,7 +1512,6 @@ class _TaskEditorState extends State<TaskEditor> {
                           ),
                         ),
                         if (totalPoints > 0) ...[
-                          const SizedBox(width: 6),
                           Text(
                             '• $donePoints/$totalPoints sub-points',
                             style: const TextStyle(
@@ -1503,7 +1521,6 @@ class _TaskEditorState extends State<TaskEditor> {
                             ),
                           ),
                         ],
-                        const Spacer(),
                         if (allDone)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -1718,6 +1735,32 @@ class _TaskEditorState extends State<TaskEditor> {
                               HapticFeedback.selectionClick();
                               setState(() {
                                 _subtasks.removeAt(i);
+                                _syncChecklistStatus();
+                                final removed = _subPointControllers.remove(i);
+                                final controllers =
+                                    Map<int, TextEditingController>.from(
+                                      _subPointControllers,
+                                    );
+                                _subPointControllers.clear();
+                                for (final entry in controllers.entries) {
+                                  _subPointControllers[entry.key > i
+                                          ? entry.key - 1
+                                          : entry.key] =
+                                      entry.value;
+                                }
+                                final active = _activeSubPointInputs.toList();
+                                _activeSubPointInputs.clear();
+                                _activeSubPointInputs.addAll(
+                                  active
+                                      .where((index) => index != i)
+                                      .map(
+                                        (index) =>
+                                            index > i ? index - 1 : index,
+                                      ),
+                                );
+                                WidgetsBinding.instance.addPostFrameCallback(
+                                  (_) => removed?.dispose(),
+                                );
                                 _dirty = true;
                               });
                             },
@@ -1927,6 +1970,7 @@ class _TaskEditorState extends State<TaskEditor> {
                     'completed': false,
                     'points': <Map<String, dynamic>>[],
                   });
+                  _syncChecklistStatus();
                   _dirty = true;
                 });
               },
@@ -2203,13 +2247,17 @@ class _TaskEditorState extends State<TaskEditor> {
             children: const [
               Icon(Icons.delete_outline_rounded, color: Color(0xFFFF3B30), size: 18),
               SizedBox(width: 6),
-              Text(
-                'Delete Task',
-                style: TextStyle(
-                  color: Color(0xFFFF3B30),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
+              Flexible(
+                child: Text(
+                  'Delete Task',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Color(0xFFFF3B30),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
             ],

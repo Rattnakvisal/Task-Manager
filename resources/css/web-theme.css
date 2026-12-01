@@ -1,0 +1,403 @@
+/* Modern Web SaaS theme, duotone icon styling, and unified color palette across all pages. */
+.task-manager-ui {
+    --web-bg: #f5f7fb;
+    --web-surface: #ffffff;
+    --web-border: #e2e8f0;
+    --web-ink: #0f172a;
+    --web-muted: #64748b;
+
+    /* New vibrant web-only color palette */
+    --web-primary: #4f46e5;
+    --web-primary-hover: #4338ca;
+    --web-indigo: #4f46e5;
+    --web-violet: #7c3aed;
+    --web-cyan: #0891b2;
+    --web-emerald: #059669;
+    --web-amber: #d97706;
+    --web-rose: #e11d48;
+    --web-sky: #0284c7;
+    --web-icon: var(--web-indigo);
+
+    /* Keep dashboard variable aliases synced with the new web palette */
+    --dashboard-ink: var(--web-ink);
+    --dashboard-muted: var(--web-muted);
+    --dashboard-border: var(--web-border);
+    --dashboard-surface: var(--web-surface);
+    --dashboard-violet: var(--web-violet);
+    --dashboard-indigo: var(--web-indigo);
+    --dashboard-blue-accent: var(--web-sky);
+    --dashboard-teal: var(--web-cyan);
+    --dashboard-mint: var(--web-emerald);
+    --dashboard-amber: var(--web-amber);
+    --dashboard-rose: var(--web-rose);
+    --dashboard-blue: var(--web-primary);
+    --dashboard-icon: var(--web-icon);
+
+    --font-sans: 'Instrument Sans', 'Kantumruy Pro', ui-sans-serif, system-ui, sans-serif;
+    background: var(--web-bg);
+    font-family: var(--font-sans);
+    letter-spacing: -0.01em;
+}
+
+html.dark .task-manager-ui {
+    --web-bg: #0b1120;
+    --web-surface: #111827;
+    --web-border: #1e293b;
+    --web-ink: #f1f5f9;
+    --web-muted: #94a3b8;
+
+    --web-primary: #818cf8;
+    --web-primary-hover: #6366f1;
+    --web-indigo: #818cf8;
+    --web-violet: #a78bfa;
+    --web-cyan: #22d3ee;
+    --web-emerald: #34d399;
+    --web-amber: #fbbf24;
+    --web-rose: #fb7185;
+    --web-sky: #38bdf8;
+}
+
+/* Global Duotone Web Icon Fill (applies across every page, modal, card, and nav) */
+svg [data-icon-fill] {
+    fill: currentColor;
+    fill-opacity: 0.16;
+}
+
+html.dark svg [data-icon-fill] {
+    fill-opacity: 0.22;
+}
+
+/* Tone mapping across the entire website */
+:where([data-icon-tone='indigo']) { --web-icon: var(--web-indigo); --dashboard-icon: var(--web-indigo); }
+:where([data-icon-tone='violet']) { --web-icon: var(--web-violet); --dashboard-icon: var(--web-violet); }
+:where([data-icon-tone='cyan']),
+:where([data-icon-tone='teal']) { --web-icon: var(--web-cyan); --dashboard-icon: var(--web-cyan); }
+:where([data-icon-tone='emerald']),
+:where([data-icon-tone='mint']) { --web-icon: var(--web-emerald); --dashboard-icon: var(--web-emerald); }
+:where([data-icon-tone='amber']) { --web-icon: var(--web-amber); --dashboard-icon: var(--web-amber); }
+:where([data-icon-tone='rose']),
+:where([data-icon-tone='coral']) { --web-icon: var(--web-rose); --dashboard-icon: var(--web-rose); }
+:where([data-icon-tone='sky']),
+:where([data-icon-tone='blue']) { --web-icon: var(--web-sky); --dashboard-icon: var(--web-sky); }
+
+/* Clean Web Sidebar (replaces macOS frosted material) */
+.task-manager-ui #app-sidebar {
+    background: var(--web-surface);
+    border-right: 1px solid var(--web-border);
+}
+
+.task-manager-ui .sidebar-brand {
+    border-color: var(--web-border);
+}
+
+.task-manager-ui .sidebar-section-title {
+    color: var(--web-muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+/* Web Sidebar Navigation Items & Soft-Tinted Duotone Icon Badges */
+.task-manager-ui #app-sidebar [data-web-nav] {
+    position: relative;
+    height: 44px;
+    margin-block: 2px;
+    border-radius: 12px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #475569;
+    background: transparent;
+    transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+html.dark .task-manager-ui #app-sidebar [data-web-nav] {
+    color: #94a3b8;
+}
+
+.task-manager-ui #app-sidebar [data-web-nav]:hover {
+    color: #0f172a;
+    background: color-mix(in srgb, var(--web-icon) 7%, var(--web-surface));
+}
+
+html.dark .task-manager-ui #app-sidebar [data-web-nav]:hover {
+    color: #f8fafc;
+    background: color-mix(in srgb, var(--web-icon) 12%, var(--web-surface));
+}
+
+.task-manager-ui #app-sidebar [data-web-nav] > span:has(.web-nav-symbol) {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    color: var(--web-icon);
+    background: color-mix(in srgb, var(--web-icon) 11%, var(--web-surface));
+    border: 1px solid color-mix(in srgb, var(--web-icon) 20%, transparent);
+    box-shadow: none;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.task-manager-ui #app-sidebar [data-web-nav]:hover > span:has(.web-nav-symbol) {
+    background: color-mix(in srgb, var(--web-icon) 17%, var(--web-surface));
+    border-color: color-mix(in srgb, var(--web-icon) 32%, transparent);
+    transform: translateY(-1px);
+}
+
+.task-manager-ui .web-nav-symbol {
+    width: 18px;
+    height: 18px;
+    color: currentColor;
+    stroke-width: 1.85;
+}
+
+/* Active Web Nav Item */
+.task-manager-ui #app-sidebar [data-web-nav][aria-current='page'] {
+    color: var(--web-icon);
+    background: color-mix(in srgb, var(--web-icon) 10%, var(--web-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--web-icon) 22%, transparent);
+}
+
+html.dark .task-manager-ui #app-sidebar [data-web-nav][aria-current='page'] {
+    color: #f8fafc;
+    background: color-mix(in srgb, var(--web-icon) 16%, var(--web-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--web-icon) 30%, transparent);
+}
+
+.task-manager-ui #app-sidebar [data-web-nav][aria-current='page'] > span:has(.web-nav-symbol) {
+    color: #ffffff;
+    background: var(--web-icon);
+    border-color: transparent;
+    box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--web-icon) 45%, transparent);
+}
+
+html.dark .task-manager-ui #app-sidebar [data-web-nav][aria-current='page'] > span:has(.web-nav-symbol) {
+    color: #0f172a;
+    background: var(--web-icon);
+}
+
+.task-manager-ui #app-sidebar [data-web-nav][aria-current='page'] .web-active-indicator {
+    background: var(--web-icon);
+}
+
+.task-manager-ui #app-sidebar [data-web-nav][aria-current='page'] .web-active-dot {
+    background: var(--web-icon);
+}
+
+/* Collapsed sidebar icon sizing */
+body.sidebar-collapsed #app-sidebar [data-web-nav] > span:has(.web-nav-symbol) {
+    width: 38px;
+    height: 38px;
+}
+
+/* Mobile Nav Icon Pills */
+.task-manager-ui .mobile-nav-icon {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    border-radius: 7px;
+    color: var(--web-icon);
+    background: color-mix(in srgb, var(--web-icon) 12%, var(--web-surface));
+}
+
+.task-manager-ui header [data-mobile-nav][aria-current='page'] {
+    color: #ffffff;
+    background: var(--web-icon);
+    box-shadow: 0 3px 10px -2px color-mix(in srgb, var(--web-icon) 40%, transparent);
+}
+
+html.dark .task-manager-ui header [data-mobile-nav][aria-current='page'] {
+    color: #0f172a;
+}
+
+.task-manager-ui header [data-mobile-nav][aria-current='page'] .mobile-nav-icon {
+    color: currentColor;
+    background: rgb(255 255 255 / 20%);
+}
+
+/* Clean Web Header */
+.task-manager-ui header {
+    background: rgb(255 255 255 / 92%);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--web-border);
+}
+
+html.dark .task-manager-ui header {
+    background: rgb(15 23 42 / 90%);
+    border-color: var(--web-border);
+}
+
+.task-manager-ui header > div {
+    min-height: 66px;
+}
+
+.task-manager-ui [data-global-search] {
+    background: #f8fafc;
+    border: 1px solid var(--web-border);
+    border-radius: 12px;
+    box-shadow: none;
+}
+
+html.dark .task-manager-ui [data-global-search] {
+    background: #1e293b;
+    border-color: #334155;
+}
+
+.task-manager-ui [data-global-search-form] svg {
+    color: var(--web-icon);
+}
+
+.task-manager-ui [data-sidebar-toggle] svg {
+    color: var(--web-icon);
+}
+
+/* Header Action Buttons with Soft-Tinted Web Icon Colors */
+.task-manager-ui header :is([data-language-toggle], [data-theme-toggle], [data-toggle-notifications], [data-open-command-palette]) {
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--web-icon) 8%, var(--web-surface));
+    border: 1px solid color-mix(in srgb, var(--web-icon) 22%, var(--web-border));
+    box-shadow: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.task-manager-ui header :is([data-language-toggle], [data-theme-toggle], [data-toggle-notifications], [data-open-command-palette]):hover {
+    background: color-mix(in srgb, var(--web-icon) 15%, var(--web-surface));
+    border-color: color-mix(in srgb, var(--web-icon) 36%, var(--web-border));
+}
+
+.task-manager-ui header :is([data-language-toggle], [data-theme-toggle], [data-toggle-notifications], [data-open-command-palette]) svg,
+.task-manager-ui header [data-lang-text] {
+    color: var(--web-icon);
+}
+
+.task-manager-ui header [data-theme-toggle][aria-pressed='true'] {
+    --web-icon: var(--web-indigo);
+}
+
+/* Primary Web Action Buttons */
+.task-manager-ui header [data-open-task-modal],
+.task-manager-ui .dashboard-button.primary {
+    color: #ffffff;
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    border: 1px solid #4338ca;
+    border-radius: 12px;
+    font-weight: 650;
+    box-shadow: 0 6px 16px -4px rgb(79 70 229 / 36%);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.task-manager-ui header [data-open-task-modal]:hover,
+.task-manager-ui .dashboard-button.primary:hover {
+    filter: brightness(1.06);
+    box-shadow: 0 10px 22px -4px rgb(79 70 229 / 46%);
+}
+
+.task-manager-ui .dashboard-button.secondary {
+    background: var(--web-surface);
+    border: 1px solid var(--web-border);
+    border-radius: 12px;
+    color: #334155;
+    font-weight: 600;
+}
+
+.task-manager-ui .dashboard-button.secondary svg {
+    color: var(--web-icon);
+}
+
+html.dark .task-manager-ui .dashboard-button.secondary {
+    background: #1e293b;
+    border-color: #334155;
+    color: #e2e8f0;
+}
+
+/* Shared Web Tinted Icon Containers (Dashboard & App-wide) */
+.task-manager-ui :is(.metric-icon, .empty-icon, .dashboard-panel-title svg, .priority-flag, .activity-icon, .task-edit-link) {
+    color: var(--web-icon);
+    background: color-mix(in srgb, var(--web-icon) 12%, var(--web-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--web-icon) 22%, transparent);
+}
+
+.task-manager-ui :is(.task-row-copy > span, .task-due, .legend-icon) svg {
+    color: var(--web-icon);
+}
+
+/* Surfaces & Welcome Banner */
+.task-manager-ui .dashboard-surface {
+    background: var(--web-surface);
+    border: 1px solid var(--web-border);
+    border-radius: 16px;
+    box-shadow: 0 2px 10px rgb(15 23 42 / 3%);
+}
+
+.task-manager-ui .welcome-banner {
+    border: 1px solid #e0e7ff;
+    border-radius: 18px;
+    background:
+        radial-gradient(ellipse at 85% 0%, rgb(165 180 252 / 36%), transparent 60%),
+        linear-gradient(125deg, #eef2ff 0%, #f5f3ff 48%, #ecfeff 100%);
+    box-shadow: 0 8px 24px -10px rgb(79 70 229 / 12%);
+}
+
+html.dark .task-manager-ui .welcome-banner {
+    background:
+        radial-gradient(ellipse at 85% 0%, rgb(79 70 229 / 28%), transparent 60%),
+        linear-gradient(125deg, #1e1b4b 0%, #172554 55%, #0f172a 100%);
+    border-color: #312e81;
+}
+
+/* Sidebar Productivity Card & Avatars */
+.task-manager-ui .sidebar-productivity > div {
+    background: linear-gradient(135deg, #312e81 0%, #4338ca 55%, #0e7490 100%);
+}
+
+.task-manager-ui .sidebar-productivity .relative > span {
+    color: #e0e7ff;
+    background: rgb(255 255 255 / 14%);
+}
+
+.task-manager-ui :is(.header-avatar, .sidebar-user-avatar) {
+    border-radius: 12px;
+    color: var(--web-indigo);
+    background: color-mix(in srgb, var(--web-indigo) 13%, var(--web-surface));
+    border: 1px solid color-mix(in srgb, var(--web-indigo) 22%, transparent);
+}
+
+.task-manager-ui [data-confirm-logout] button svg {
+    color: var(--web-rose);
+}
+
+/* Focus & Form Accents */
+.task-manager-ui :is(input, select, textarea):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--web-primary) 45%, transparent);
+    outline-offset: 2px;
+}
+
+.task-manager-ui :is(button, a):focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--web-primary) 70%, transparent);
+    outline-offset: 2px;
+}
+
+.task-manager-ui input[type='checkbox'] {
+    accent-color: var(--web-primary);
+}
+
+.task-manager-ui .workmind-logo-shell {
+    filter: drop-shadow(0 4px 10px rgb(79 70 229 / 24%));
+}
+
+@media (max-width: 767px) {
+    .task-manager-ui header > div {
+        min-height: 58px;
+    }
+    .task-manager-ui .dashboard-surface {
+        border-radius: 14px;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .task-manager-ui header {
+        backdrop-filter: none;
+        background: var(--web-surface);
+    }
+}

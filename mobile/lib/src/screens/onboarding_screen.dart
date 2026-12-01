@@ -796,6 +796,7 @@ class _PlanIllustration extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                   child: Image.asset(
                     'assets/logo/app_logo.png',
+                    semanticLabel: 'Work-Mind logo',
                     width: 20,
                     height: 20,
                   ),

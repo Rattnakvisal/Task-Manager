@@ -166,6 +166,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                 borderRadius: BorderRadius.circular(22),
                                 child: Image.asset(
                                   'assets/logo/app_logo.png',
+                                  semanticLabel: 'Work-Mind logo',
                                   width: 72,
                                   height: 72,
                                   fit: BoxFit.contain,

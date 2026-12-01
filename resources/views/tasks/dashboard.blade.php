@@ -12,7 +12,13 @@
         $activePercent = $total ? $inProgress / $total * 100 : 0;
         $calendarStart = $calendarMonth->copy()->startOfWeek(\Carbon\Carbon::SUNDAY);
         $calendarDays = (int) (ceil(($calendarMonth->dayOfWeek + $calendarMonth->daysInMonth) / 7) * 7);
-        $tones = ['blue', 'amber', 'teal', 'purple'];
+        $tones = ['indigo', 'amber', 'cyan', 'emerald'];
+        $progressLegend = [
+            ['Completed', $completed, 'emerald', 'badge-check'],
+            ['In Progress', $inProgress, 'cyan', 'play-circle'],
+            ['Pending', $pending, 'amber', 'clock'],
+            ['Overdue', $overdueCount, 'rose', 'flag'],
+        ];
     @endphp
 
     <div class="reference-dashboard" data-dashboard>
@@ -25,37 +31,37 @@
                         <h1 id="welcome-heading">{{ auth()->user()->name }} <span class="welcome-wave">👋</span></h1>
                         <p class="welcome-description">Stay focused on what matters most. Track deadlines, priority tasks,<br class="wide-break"> and make progress every day.</p>
                         <div class="welcome-actions">
-                            <a href="{{ route('tasks.create') }}" data-open-task-modal class="dashboard-button primary"><x-icon name="plus" /> <span data-i18n="new_task">New Task</span></a>
-                            <a class="dashboard-button secondary" href="{{ route('calendar') }}"><x-icon name="calendar" /> Open Calendar</a>
+                            <a href="{{ route('tasks.create') }}" data-open-task-modal data-icon-tone="violet" class="dashboard-button primary"><x-icon name="plus" /> <span data-i18n="new_task">New Task</span></a>
+                            <a class="dashboard-button secondary" data-icon-tone="rose" href="{{ route('calendar') }}"><x-icon name="calendar" /> Open Calendar</a>
                         </div>
                     @else
                         <p class="welcome-greeting">Welcome to WorkMind</p>
                         <h1 id="welcome-heading">Plan smarter. Finish more. <span class="welcome-wave">👋</span></h1>
                         <p class="welcome-description">Explore the dashboard preview, then create a free account<br class="wide-break"> to manage tasks, projects, deadlines, and progress.</p>
                         <div class="welcome-actions">
-                            <a href="{{ route('register') }}" class="dashboard-button primary"><x-icon name="plus" /> Create account</a>
-                            <a class="dashboard-button secondary" href="{{ route('login') }}">Sign in</a>
+                            <a href="{{ route('register') }}" data-icon-tone="violet" class="dashboard-button primary"><x-icon name="plus" /> Create account</a>
+                            <a class="dashboard-button secondary" data-icon-tone="blue" href="{{ route('login') }}"><x-icon name="user" /> Sign in</a>
                         </div>
                     @endauth
                 </div>
             </section>
 
-            <section class="dashboard-surface mini-calendar" aria-label="Task calendar" data-mini-calendar data-month="{{ $calendarMonth->format('Y-m') }}" data-today="{{ now()->toDateString() }}" data-events="{{ $calendarEvents->toJson() }}" data-calendar-url="{{ route('calendar') }}">
+            <section class="dashboard-surface mini-calendar" data-icon-tone="rose" aria-label="Task calendar" data-mini-calendar data-month="{{ $calendarMonth->format('Y-m') }}" data-today="{{ now()->toDateString() }}" data-events="{{ $calendarEvents->toJson() }}" data-calendar-url="{{ route('calendar') }}">
                 <div class="panel-heading calendar-heading">
-                    <h2 data-calendar-title>{{ $calendarMonth->format('F Y') }}</h2>
+                    <h2 class="dashboard-panel-title"><x-icon name="calendar" /><span data-calendar-title>{{ $calendarMonth->format('F Y') }}</span></h2>
                     <div class="calendar-controls">
                         <div class="calendar-arrows">
-                            <button type="button" data-calendar-step="-1" aria-label="Previous month">‹</button>
-                            <button type="button" data-calendar-step="1" aria-label="Next month">›</button>
+                            <button type="button" data-calendar-step="-1" aria-label="Previous month"><x-icon name="chevron-left" /></button>
+                            <button type="button" data-calendar-step="1" aria-label="Next month"><x-icon name="chevron-right" /></button>
                         </div>
-                        <button type="button" class="subtle-button" data-calendar-today>Today</button>
+                        <button type="button" class="subtle-button" data-calendar-today><x-icon name="circle" /> Today</button>
                     </div>
                 </div>
                 <div class="calendar-weekdays">@foreach (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $day)<span>{{ $day }}</span>@endforeach</div>
                 <div class="calendar-dates" data-calendar-dates>
                     @for ($i = 0; $i < $calendarDays; $i++)
                         @php $date = $calendarStart->copy()->addDays($i); @endphp
-                        <a href="{{ route('calendar') }}#date-{{ $date->toDateString() }}" class="calendar-date {{ $date->month !== $calendarMonth->month ? 'outside-month' : '' }} {{ $date->isToday() ? 'is-today' : '' }}" aria-label="{{ $date->format('F j, Y') }}" @if($date->isToday()) aria-current="date" @endif>
+                        <a href="{{ route('calendar', ['date' => $date->toDateString()]) }}" class="calendar-date {{ $date->month !== $calendarMonth->month ? 'outside-month' : '' }} {{ $date->isToday() ? 'is-today' : '' }}" aria-label="{{ $date->format('F j, Y') }}" @if($date->isToday()) aria-current="date" @endif>
                             <span>{{ $date->day }}</span>
                             <span class="calendar-event-dots">@foreach (($calendarEvents[$date->toDateString()] ?? collect())->take(3) as $priority)<i class="priority-dot {{ $priority }}"></i>@endforeach</span>
                         </a>
@@ -75,7 +81,7 @@
                         $chartPath .= ' C '.($point * 20 - 10).' '.$chartValues[$point - 1].', '.($point * 20 - 10).' '.$chartValues[$point].', '.($point * 20).' '.$chartValues[$point];
                     }
                 @endphp
-                <article class="dashboard-surface metric-card {{ $tone }}">
+                <article class="dashboard-surface metric-card" data-icon-tone="{{ $tone }}">
                     <span class="metric-icon"><x-icon :name="$stat['icon']" /></span>
                     <div class="metric-copy">
                         <h2>{{ $label }}</h2>
@@ -93,10 +99,10 @@
         </section>
 
         <div class="dashboard-detail-grid">
-            <section class="dashboard-surface today-panel">
+            <section class="dashboard-surface today-panel" data-icon-tone="violet">
                 <div class="panel-heading today-heading">
-                    <div class="heading-with-count"><h2>Today's Tasks</h2><span class="count-badge">{{ $todayTasks->count() }} {{ \Illuminate\Support\Str::plural('task', $todayTasks->count()) }}</span></div>
-                    <a class="panel-link" href="{{ route('tasks.today') }}">View All <span>→</span></a>
+                    <div class="heading-with-count"><h2 class="dashboard-panel-title"><x-icon name="list" /> Today's Tasks</h2><span class="count-badge">{{ $todayTasks->count() }} {{ \Illuminate\Support\Str::plural('task', $todayTasks->count()) }}</span></div>
+                    <a class="panel-link" href="{{ route('tasks.today') }}">View All <x-icon name="arrow-right" /></a>
                 </div>
                 <div class="today-task-list">
                     @forelse ($todayTasks->take(5) as $task)
@@ -106,38 +112,38 @@
                                 <button class="task-check" type="submit" aria-label="{{ $task->status === 'completed' ? 'Reopen' : 'Complete' }} {{ $task->title }}" aria-pressed="{{ $task->status === 'completed' ? 'true' : 'false' }}">@if($task->status === 'completed')<x-icon name="check" />@endif</button>
                             </form>
                             <span class="priority-dot {{ $task->priority }}"></span>
-                            <a class="task-row-copy" href="{{ route('tasks.show', $task) }}"><strong>{{ $task->title }}</strong><span><x-icon name="clipboard" /> {{ $task->category ?: 'General' }}</span></a>
-                            <span class="task-due"><x-icon name="calendar" /> Today</span>
-                            <a href="{{ route('tasks.edit', $task) }}" data-edit-task-id="{{ $task->id }}" class="task-more" aria-label="Edit {{ $task->title }}"><x-icon name="more-vertical" /></a>
+                            <a class="task-row-copy" href="{{ route('tasks.show', $task) }}"><strong>{{ $task->title }}</strong><span data-icon-tone="indigo"><x-icon name="tag" /> {{ $task->category ?: 'General' }}</span></a>
+                            <span class="task-due" data-icon-tone="rose"><x-icon name="calendar" /> Today</span>
+                            <a href="{{ route('tasks.edit', $task) }}" data-edit-task-id="{{ $task->id }}" class="task-edit-link" aria-label="Edit {{ $task->title }}"><x-icon name="edit" /></a>
                         </div>
                     @empty
-                        <div class="dashboard-empty"><span class="empty-icon"><x-icon name="check-circle" /></span><h3>A little room to focus</h3><p>You have no tasks scheduled for today.</p><a href="{{ auth()->check() ? route('tasks.create') : route('login') }}" @auth data-open-task-modal @endauth class="panel-link">{{ auth()->check() ? 'Create a task' : 'Sign in to create tasks' }} <span>→</span></a></div>
+                        <div class="dashboard-empty"><span class="empty-icon" data-icon-tone="mint"><x-icon name="badge-check" /></span><h3>A little room to focus</h3><p>You have no tasks scheduled for today.</p><a href="{{ auth()->check() ? route('tasks.create') : route('login') }}" @auth data-open-task-modal @endauth class="panel-link">{{ auth()->check() ? 'Create a task' : 'Sign in to create tasks' }} <x-icon name="arrow-right" /></a></div>
                     @endforelse
                 </div>
-                @if($todayTasks->count() > 5)<a class="today-overflow panel-link" href="{{ route('tasks.today') }}">View {{ $todayTasks->count() - 5 }} more tasks →</a>@endif
+                @if($todayTasks->count() > 5)<a class="today-overflow panel-link" href="{{ route('tasks.today') }}">View {{ $todayTasks->count() - 5 }} more tasks <x-icon name="arrow-right" /></a>@endif
             </section>
 
-            <section class="dashboard-surface progress-panel" id="task-progress">
-                <div class="panel-heading"><h2>Task Progress</h2><a href="{{ route('all-tasks') }}" class="subtle-button">All Tasks</a></div>
+            <section class="dashboard-surface progress-panel" id="task-progress" data-icon-tone="teal">
+                <div class="panel-heading"><h2 class="dashboard-panel-title"><x-icon name="chart-pie" /> Task Progress</h2><a href="{{ route('all-tasks') }}" class="subtle-button">All Tasks</a></div>
                 <div class="progress-content">
                     <div class="task-donut {{ $total === 0 ? 'is-empty' : '' }}" style="--completed: {{ $completedPercent }}%; --active: {{ $completedPercent + $activePercent }}%" role="img" aria-label="{{ $total }} tasks: {{ $completed }} completed, {{ $inProgress }} in progress, {{ $pending }} pending"><div><strong>{{ $total }}</strong><span>Tasks</span></div></div>
                     <div class="progress-legend">
-                        @foreach ([['Completed', $completed, 'completed'], ['In Progress', $inProgress, 'in-progress'], ['Pending', $pending, 'pending'], ['Overdue', $overdueCount, 'overdue']] as [$label, $count, $status])
-                            <div><span class="legend-dot {{ $status }}"></span><span>{{ $label }}</span><strong>{{ $count }}</strong><span class="legend-percent">{{ $total ? round($count / $total * 100) : 0 }}%</span></div>
+                        @foreach ($progressLegend as [$label, $count, $tone, $icon])
+                            <div><span class="legend-icon" data-icon-tone="{{ $tone }}"><x-icon :name="$icon" /></span><span>{{ $label }}</span><strong>{{ $count }}</strong><span class="legend-percent">{{ $total ? round($count / $total * 100) : 0 }}%</span></div>
                         @endforeach
                     </div>
                 </div>
             </section>
 
-            <section class="dashboard-surface priority-panel">
-                <div class="panel-heading"><h2>Priority Tasks</h2><a class="panel-link" href="{{ route('priority') }}">View All <span>→</span></a></div>
+            <section class="dashboard-surface priority-panel" data-icon-tone="amber">
+                <div class="panel-heading"><h2 class="dashboard-panel-title"><x-icon name="flag" /> Priority Tasks</h2><a class="panel-link" href="{{ route('priority') }}">View All <x-icon name="arrow-right" /></a></div>
                 <div class="priority-task-list">
                     @forelse($priorityTasks as $task)
                         <div class="priority-task-row">
-                            <x-icon name="flag" class="priority-flag {{ $task->priority }}" />
+                            <span class="priority-flag" data-icon-tone="{{ $task->priority === 'high' ? 'rose' : 'amber' }}"><x-icon name="flag" /></span>
                             <a class="task-row-copy" href="{{ route('tasks.show', $task) }}"><strong>{{ $task->title }}</strong><span>{{ $task->due_date?->isToday() ? 'Today' : ($task->due_date?->isTomorrow() ? 'Tomorrow' : ($task->due_date?->format('M j') ?? 'No due date')) }}</span></a>
                             <span class="priority-badge {{ $task->priority }}">{{ ucfirst($task->priority) }}</span>
-                            <a class="task-more" href="{{ route('tasks.edit', $task) }}" data-edit-task-id="{{ $task->id }}" aria-label="Edit {{ $task->title }}"><x-icon name="more-vertical" /></a>
+                            <a class="task-edit-link" href="{{ route('tasks.edit', $task) }}" data-edit-task-id="{{ $task->id }}" aria-label="Edit {{ $task->title }}"><x-icon name="edit" /></a>
                         </div>
                     @empty
                         <p class="compact-empty">All clear. No priority tasks right now.</p>
@@ -145,20 +151,20 @@
                 </div>
             </section>
 
-            <section class="dashboard-surface activity-panel">
-                <div class="panel-heading"><h2>Recent Activity</h2><a class="panel-link" href="{{ route('all-tasks') }}">View All <span>→</span></a></div>
+            <section class="dashboard-surface activity-panel" data-icon-tone="indigo">
+                <div class="panel-heading"><h2 class="dashboard-panel-title"><x-icon name="activity" /> Recent Activity</h2><a class="panel-link" href="{{ route('all-tasks') }}">View All <x-icon name="arrow-right" /></a></div>
                 <div class="compact-list">
                     @forelse($recentTasks as $task)
                         @php $isNew = $task->created_at->equalTo($task->updated_at); $done = $task->status === 'completed'; @endphp
-                        <a class="activity-row" href="{{ route('tasks.edit', $task) }}"><span class="activity-icon {{ $done ? 'done' : ($isNew ? 'new' : 'updated') }}"><x-icon :name="$done ? 'check' : ($isNew ? 'clipboard' : 'edit')" /></span><span>You {{ $done ? 'completed' : ($isNew ? 'created' : 'updated') }} a task <strong>{{ $task->title }}</strong></span><time datetime="{{ $task->updated_at->toIso8601String() }}">{{ $task->updated_at->diffForHumans() }}</time></a>
+                        <a class="activity-row" href="{{ route('tasks.edit', $task) }}"><span class="activity-icon" data-icon-tone="{{ $done ? 'mint' : ($isNew ? 'indigo' : 'violet') }}"><x-icon :name="$done ? 'check' : ($isNew ? 'plus' : 'edit')" /></span><span>You {{ $done ? 'completed' : ($isNew ? 'created' : 'updated') }} a task <strong>{{ $task->title }}</strong></span><time datetime="{{ $task->updated_at->toIso8601String() }}">{{ $task->updated_at->diffForHumans() }}</time></a>
                     @empty
                         <p class="compact-empty">Your task activity will appear here.</p>
                     @endforelse
                 </div>
             </section>
 
-            <section class="dashboard-surface schedule-panel">
-                <div class="panel-heading"><h2>Upcoming Schedule</h2><a class="panel-link" href="{{ route('calendar') }}">View Calendar <span>→</span></a></div>
+            <section class="dashboard-surface schedule-panel" data-icon-tone="blue">
+                <div class="panel-heading"><h2 class="dashboard-panel-title"><x-icon name="clock" /> Upcoming Schedule</h2><a class="panel-link" href="{{ route('calendar') }}">View Calendar <x-icon name="arrow-right" /></a></div>
                 <div class="compact-list">
                     @forelse($upcomingTasks as $task)
                         <a class="schedule-row" href="{{ route('tasks.edit', $task) }}"><span class="priority-dot {{ $task->priority }}"></span><strong>{{ $task->title }}</strong><time datetime="{{ $task->due_date->toDateString() }}">{{ $task->due_date->isToday() ? 'Today' : ($task->due_date->isTomorrow() ? 'Tomorrow' : $task->due_date->format('M j')) }}</time></a>

@@ -1186,6 +1186,7 @@ const triggerConfetti = fireConfetti;
 // 4. KANBAN DRAG AND DROP
 // ============================================================================
 let draggedCard = null;
+let savingKanbanMove = false;
 
 function setupDragAndDrop() {
     const cards = document.querySelectorAll('.task-card[draggable="true"]');
@@ -1211,6 +1212,11 @@ function setupDragAndDrop() {
 }
 
 function handleDragStart(e) {
+    if (savingKanbanMove) {
+        e.preventDefault();
+        return;
+    }
+
     draggedCard = this;
     this.classList.add('is-dragging');
     e.dataTransfer.effectAllowed = 'move';
@@ -1226,6 +1232,8 @@ function handleDragEnd() {
 }
 
 function handleDragOver(e) {
+    if (!draggedCard) return;
+
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     this.classList.add('drag-over');
@@ -1241,7 +1249,7 @@ async function handleDrop(e) {
     e.preventDefault();
     this.classList.remove('drag-over');
 
-    if (!draggedCard) return;
+    if (!draggedCard || savingKanbanMove) return;
 
     const taskId = draggedCard.dataset.taskId;
     const targetStatus = this.dataset.statusCol;
@@ -1249,32 +1257,10 @@ async function handleDrop(e) {
 
     if (targetStatus === previousStatus) return;
 
-    // Move DOM element to new column
-    const cardsContainer = this.querySelector('[data-col-cards]');
-    const emptyPlaceholder = cardsContainer?.querySelector('.empty-drop-placeholder');
-    if (emptyPlaceholder) {
-        emptyPlaceholder.remove();
-    }
-    cardsContainer?.prepend(draggedCard);
-
-    // Update dataset and styling
-    draggedCard.dataset.taskStatus = targetStatus;
-    const titleEl = draggedCard.querySelector(`#card-title-${taskId}`);
-    if (targetStatus === 'completed') {
-        titleEl?.classList.add('task-completed-text');
-        playTaskChime();
-        fireConfetti();
-    } else {
-        titleEl?.classList.remove('task-completed-text');
-    }
-
-    // Update column counters
-    updateColumnCounters();
-
-    // Send API update
+    savingKanbanMove = true;
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
     try {
-        await fetch(`/tasks/${taskId}/toggle-status`, {
+        const response = await fetch(`/tasks/${taskId}/toggle-status`, {
             method: 'PATCH',
             headers: {
                 'Content-Type': 'application/json',
@@ -1283,8 +1269,16 @@ async function handleDrop(e) {
             },
             body: JSON.stringify({ status: targetStatus }),
         });
-    } catch (_err) {
-        // silent fail
+        if (!response.ok) throw new Error('Status update failed');
+        const result = await response.json();
+        if (!result.success) throw new Error('Status update failed');
+
+        if (result.status === 'completed') playTaskChime();
+        window.sessionStorage.setItem('swal_toast_success', result.message);
+        window.location.reload();
+    } catch {
+        savingKanbanMove = false;
+        showToast('error', 'Could not move the task. Try again.');
     }
 }
 
@@ -1299,6 +1293,7 @@ function updateColumnCounters() {
     });
 }
 
+setupDragAndDrop();
 
 // ============================================================================
 // 5. VIEW SWITCHER (KANBAN, LIST, GRID)
@@ -2001,7 +1996,7 @@ async function openEditById(taskId) {
         setVal('[name="due_date"]', task.due_date);
         setVal('[name="end_date"]', task.end_date);
 
-        const pinCheck = editForm.querySelector('[name="is_pinned"]');
+        const pinCheck = editForm.querySelector('#edit_is_pinned');
         if (pinCheck) pinCheck.checked = Boolean(task.is_pinned);
 
         editSubtasks = Array.isArray(task.subtasks) ? [...task.subtasks] : [];
@@ -2137,7 +2132,9 @@ if (miniCalendar) {
             cell.className = 'calendar-date';
             cell.classList.toggle('outside-month', date.getMonth() !== visibleMonth.getMonth());
             cell.classList.toggle('is-today', key === miniCalendar.dataset.today);
-            cell.href = `${miniCalendar.dataset.calendarUrl}#date-${key}`;
+            const calendarUrl = new URL(miniCalendar.dataset.calendarUrl);
+            calendarUrl.searchParams.set('date', key);
+            cell.href = calendarUrl.href;
             cell.setAttribute('aria-label', date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }));
             if (key === miniCalendar.dataset.today) cell.setAttribute('aria-current', 'date');
             const number = document.createElement('span');

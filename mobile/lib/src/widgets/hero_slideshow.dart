@@ -126,7 +126,9 @@ class _HomeHeroSlideshowState extends State<HomeHeroSlideshow> {
                   title: 'Keep The Fire,\nNever Break Streak',
                   subtitle:
                       '${widget.streak.streakCount} days active! Consistency drives real success.',
-                  badgeText: 'STREAK ACTIVE 🔥',
+                  badgeText: widget.streak.streakCount > 0
+                      ? 'DAILY STREAK 🔥'
+                      : 'START YOUR STREAK',
                   graphic: _buildStreakHeroGraphic(),
                   onTap: widget.onOpenStreak,
                 ),

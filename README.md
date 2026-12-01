@@ -4,6 +4,8 @@ A responsive task management application built with Laravel, Blade, Tailwind CSS
 
 The Flutter Android app lives in [`mobile/`](mobile/README.md), with a new Material 3 interface and Sanctum token authentication through `/api/mobile`.
 
+On Windows, run `.\run_mobile.bat` to start or reuse the configured Android emulator and launch the app. See the [Android run guide](mobile/README.md#run-android) for setup and troubleshooting.
+
 Architecture and code directory guide: [`docs/project-structure.md`](docs/project-structure.md).
 
 ## Features
@@ -41,9 +43,9 @@ All task pages require sign-in and show only the signed-in user's tasks. The old
 
 ## Requirements
 
-- PHP 8.3 or newer
+- PHP 8.4 or newer for development and the test suite
 - Composer
-- Node.js 20 or newer with npm
+- Node.js 20.19+ on the 20.x line, or Node.js 22.12+ with npm
 - The PHP SQLite extensions (`pdo_sqlite` and `sqlite3`)
 
 ## Installation
@@ -57,7 +59,7 @@ composer run dev
 
 The setup command installs dependencies, creates `.env`, generates the application key, prepares the SQLite database, runs migrations, and builds the frontend assets.
 
-Open `http://127.0.0.1:8000`, create an account, and start adding tasks.
+Open `http://127.0.0.1:8001`, create an account, and start adding tasks.
 
 ## Manual installation
 
@@ -70,7 +72,7 @@ php artisan key:generate
 php artisan migrate
 npm install
 npm run build
-php artisan serve
+php artisan serve --port=8001
 ```
 
 On Windows Command Prompt, replace `cp .env.example .env` with `copy .env.example .env`.

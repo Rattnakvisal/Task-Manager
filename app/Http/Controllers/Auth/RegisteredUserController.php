@@ -8,6 +8,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -23,9 +24,10 @@ class RegisteredUserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $request->merge([
-            'email' => Str::lower(trim((string) $request->input('email'))),
-        ]);
+        $email = $request->input('email');
+        if (is_string($email)) {
+            $request->merge(['email' => Str::lower(trim($email))]);
+        }
 
         $key = 'register|'.$request->ip();
 
@@ -43,10 +45,12 @@ class RegisteredUserController extends Controller
             'password' => ['required', 'confirmed', Password::min(8)->letters()->mixedCase()->numbers()->symbols()],
         ]);
 
-        $user = User::create($validated);
-        // A persisted, incomplete profile is the marker that this newly-created
-        // account still needs the one-time onboarding flow.
-        $user->profile()->create();
+        $user = DB::transaction(function () use ($validated) {
+            $user = User::create($validated);
+            $user->profile()->create();
+
+            return $user;
+        });
         event(new Registered($user));
         Auth::login($user);
         $request->session()->regenerate();

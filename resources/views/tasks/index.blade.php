@@ -7,7 +7,7 @@
         $activeStatus = $activeStatus ?? request('status');
         $activePriority = $activePriority ?? request('priority');
         $activeCategory = $activeCategory ?? request('category');
-        $activeView = request('view', 'kanban');
+        $activeView = $view;
 
         $pendingTasks = $tasks->where('status', 'pending');
         $inProgressTasks = $tasks->where('status', 'in_progress');
@@ -243,6 +243,12 @@
                         <input type="hidden" name="status" value="{{ $activeStatus }}">
                     @endif
                     <input type="hidden" name="view" value="{{ $activeView }}" id="current-view-input">
+                    @if (in_array(request('due'), ['today', 'overdue'], true))
+                        <input type="hidden" name="due" value="{{ request('due') }}">
+                    @endif
+                    @if (request()->boolean('pinned'))
+                        <input type="hidden" name="pinned" value="1">
+                    @endif
 
                     {{-- Search --}}
                     <div class="relative flex-1 sm:w-64">
