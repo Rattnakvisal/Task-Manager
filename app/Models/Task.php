@@ -24,6 +24,7 @@ class Task extends Model
         'tags',
         'is_pinned',
         'reminder_read_at',
+        'reminder_notified_date',
     ];
 
     protected $casts = [
@@ -34,6 +35,7 @@ class Task extends Model
         'tags' => 'array',
         'is_pinned' => 'boolean',
         'reminder_read_at' => 'datetime',
+        'reminder_notified_date' => 'date:Y-m-d',
     ];
 
     protected static function booted(): void

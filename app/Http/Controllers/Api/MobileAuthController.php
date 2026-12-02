@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\WorkspaceOnboardingService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,10 @@ use Illuminate\Validation\ValidationException;
 
 class MobileAuthController extends Controller
 {
+    public function __construct(
+        private readonly WorkspaceOnboardingService $onboarding,
+    ) {}
+
     public function register(Request $request): JsonResponse
     {
         $this->normalizeEmail($request);
@@ -27,7 +32,7 @@ class MobileAuthController extends Controller
 
         $user = DB::transaction(function () use ($data) {
             $user = User::create(collect($data)->only(['name', 'email', 'password'])->all());
-            $user->profile()->create(['onboarding_completed_at' => now()]);
+            $user->profile()->create();
 
             return $user;
         });
@@ -59,11 +64,18 @@ class MobileAuthController extends Controller
 
     public function me(Request $request): JsonResponse
     {
-        return response()->json(['user' => $request->user()->only(['id', 'name', 'email'])]);
+        return response()->json([
+            'user' => $this->onboarding->serializeMobileUser($request->user()),
+        ]);
     }
 
     public function logout(Request $request): JsonResponse
     {
+        $fcmToken = trim((string) $request->input('fcm_token', ''));
+        if ($fcmToken !== '') {
+            $request->user()->deviceTokens()->where('token', $fcmToken)->delete();
+        }
+
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Signed out successfully.']);
@@ -82,7 +94,7 @@ class MobileAuthController extends Controller
             'token' => $user->createToken($deviceName, ['*'], $expiresAt)->plainTextToken,
             'token_type' => 'Bearer',
             'expires_at' => $expiresAt->toIso8601String(),
-            'user' => $user->only(['id', 'name', 'email']),
+            'user' => $this->onboarding->serializeMobileUser($user),
         ], $status);
     }
 }

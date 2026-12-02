@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +7,7 @@ import '../app.dart';
 import '../models/task.dart';
 import '../utils/task_helpers.dart';
 import 'motion.dart';
+import 'sweet_alert.dart';
 import 'task_status_widgets.dart';
 
 Color priorityColor(String value) => switch (value) {
@@ -58,18 +59,18 @@ Color categoryBgColor(String category) {
 IconData categoryIcon(String category) {
   final c = category.toLowerCase();
   if (c.contains('ui') || c.contains('ux') || c.contains('design')) {
-    return Icons.local_offer_outlined;
+    return CupertinoIcons.paintbrush_fill;
   } else if (c.contains('dev') ||
       c.contains('code') ||
       c.contains('feature') ||
       c.contains('tech')) {
-    return Icons.code_rounded;
+    return CupertinoIcons.chevron_left_slash_chevron_right;
   } else if (c.contains('doc') || c.contains('write')) {
-    return Icons.description_outlined;
+    return CupertinoIcons.doc_text_fill;
   } else if (c.contains('plan') || c.contains('strategy')) {
-    return Icons.layers_outlined;
+    return CupertinoIcons.square_stack_3d_up_fill;
   }
-  return Icons.local_offer_outlined;
+  return CupertinoIcons.tag_fill;
 }
 
 class TaskCard extends StatelessWidget {
@@ -77,6 +78,7 @@ class TaskCard extends StatelessWidget {
     super.key,
     required this.task,
     required this.onTap,
+    this.onEdit,
     required this.onToggle,
     this.busy = false,
     this.onDelete,
@@ -89,6 +91,7 @@ class TaskCard extends StatelessWidget {
 
   final Task task;
   final VoidCallback onTap, onToggle;
+  final VoidCallback? onEdit;
   final bool busy;
   final VoidCallback? onDelete;
   final bool showLeftAccent;
@@ -340,8 +343,8 @@ class TaskCard extends StatelessWidget {
                                             ),
                                             child: isDone
                                                 ? const Icon(
-                                                    Icons.check_rounded,
-                                                    size: 17,
+                                                    CupertinoIcons.checkmark_alt,
+                                                    size: 16,
                                                     color: Colors.white,
                                                   )
                                                 : null,
@@ -389,8 +392,8 @@ class TaskCard extends StatelessWidget {
                                     const Padding(
                                       padding: EdgeInsets.only(left: 6),
                                       child: Icon(
-                                        Icons.push_pin_rounded,
-                                        size: 15,
+                                        CupertinoIcons.pin_fill,
+                                        size: 14,
                                         color: brandPurple,
                                       ),
                                     ),
@@ -407,7 +410,7 @@ class TaskCard extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
-                                        Icons.calendar_today_outlined,
+                                        CupertinoIcons.calendar,
                                         size: 13,
                                         color: task.overdue
                                             ? const Color(0xFFEF4444)
@@ -559,8 +562,8 @@ class TaskCard extends StatelessWidget {
                           // 1. Mark Done / Mark to do Action Button
                           _ActionPill(
                             icon: isDone
-                                ? Icons.restart_alt_rounded
-                                : Icons.check_circle_rounded,
+                                ? CupertinoIcons.arrow_counterclockwise
+                                : CupertinoIcons.checkmark_circle_fill,
                             label: isDone ? 'Mark to do' : 'Mark done',
                             textColor: isDone
                                 ? const Color(0xFF64748B)
@@ -583,7 +586,7 @@ class TaskCard extends StatelessWidget {
 
                           // 2. Edit Action Button
                           _ActionPill(
-                            icon: Icons.edit_outlined,
+                            icon: CupertinoIcons.pencil,
                             label: 'Edit',
                             textColor: const Color(0xFF2563EB),
                             bgColor: const Color(0xFFEFF6FF),
@@ -592,7 +595,7 @@ class TaskCard extends StatelessWidget {
                                 ? null
                                 : () {
                                     HapticFeedback.lightImpact();
-                                    onTap();
+                                    (onEdit ?? onTap)();
                                   },
                           ),
 
@@ -600,7 +603,7 @@ class TaskCard extends StatelessWidget {
                           if (onDelete != null) ...[
                             const SizedBox(width: 6),
                             _ActionPill(
-                              icon: Icons.delete_outline_rounded,
+                              icon: CupertinoIcons.trash,
                               label: 'Delete',
                               textColor: const Color(0xFFE11D48),
                               bgColor: const Color(0xFFFEF2F2),
@@ -634,148 +637,18 @@ class TaskCard extends StatelessWidget {
   }
 }
 
-Future<bool?> _showDeleteConfirmation(BuildContext context, String taskTitle) {
-  return showGeneralDialog<bool>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Dismiss',
-    barrierColor: Colors.black.withValues(alpha: 0.5),
-    transitionDuration: const Duration(milliseconds: 250),
-    pageBuilder: (ctx, anim1, anim2) => const SizedBox(),
-    transitionBuilder: (ctx, anim, secondaryAnim, child) {
-      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
-      return Transform.scale(
-        scale: 0.85 + (0.15 * curved.value),
-        child: Opacity(
-          opacity: anim.value.clamp(0.0, 1.0),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: 5 * anim.value,
-              sigmaY: 5 * anim.value,
-            ),
-            child: Center(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 28),
-                padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 30,
-                      offset: const Offset(0, 12),
-                    ),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEE2E2),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFEF4444)
-                                  .withValues(alpha: 0.25),
-                              blurRadius: 18,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: Color(0xFFDC2626),
-                          size: 30,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Delete Task?',
-                        style: TextStyle(
-                          fontSize: 18.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF1E293B),
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Are you sure you want to delete "$taskTitle"? This action cannot be undone.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          color: Color(0xFF64748B),
-                          height: 1.45,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                side:
-                                    const BorderSide(color: Color(0xFFE2E8F0)),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                backgroundColor: const Color(0xFFF8FAFC),
-                              ),
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text(
-                                'Cancel',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                                backgroundColor: const Color(0xFFDC2626),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                elevation: 0,
-                              ),
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text(
-                                'Delete',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
+Future<bool?> _showDeleteConfirmation(BuildContext context, String taskTitle) =>
+    showWorkMindConfirmDialog(
+      context,
+      badgeLabel: 'PLEASE CONFIRM',
+      title: 'Delete Task?',
+      message:
+          'Are you sure you want to delete "$taskTitle"? This action cannot be undone.',
+      icon: CupertinoIcons.trash_fill,
+      palette: WorkMindModalPalette.danger,
+      confirmText: 'Delete',
+      cancelText: 'Cancel',
+    );
 
 class _ActionPill extends StatelessWidget {
   const _ActionPill({
@@ -858,9 +731,9 @@ class EmptyTasks extends StatelessWidget {
             ],
           ),
           child: const Icon(
-            Icons.checklist_rounded,
+            CupertinoIcons.checkmark_rectangle_fill,
             color: brandPurple,
-            size: 38,
+            size: 36,
           ),
         ),
         const SizedBox(height: 18),
@@ -880,7 +753,7 @@ class EmptyTasks extends StatelessWidget {
             onTap: onAdd,
             child: FilledButton.icon(
               onPressed: onAdd,
-              icon: const Icon(Icons.add_rounded),
+              icon: const Icon(CupertinoIcons.add, size: 18),
               label: const Text(
                 'Create a task',
                 style: TextStyle(fontWeight: FontWeight.w700),

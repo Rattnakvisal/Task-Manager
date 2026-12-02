@@ -1,14 +1,526 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+
 import 'motion.dart';
 
-enum SweetAlertType {
-  success,
-  confirm,
-  danger,
-  warning,
-  info,
+enum SweetAlertType { success, confirm, danger, warning, info, error }
+
+/// Color and surface tokens shared across all Work-Mind modal cards and alerts.
+class WorkMindModalPalette {
+  const WorkMindModalPalette({
+    required this.primary,
+    required this.secondary,
+    required this.softBg,
+  });
+
+  final Color primary;
+  final Color secondary;
+  final Color softBg;
+
+  static const brand = WorkMindModalPalette(
+    primary: Color(0xFF5B4DFF),
+    secondary: Color(0xFF4338CA),
+    softBg: Color(0xFFEEF2FF),
+  );
+
+  static const info = WorkMindModalPalette(
+    primary: Color(0xFF0EA5E9),
+    secondary: Color(0xFF2563EB),
+    softBg: Color(0xFFF0F9FF),
+  );
+
+  static const success = WorkMindModalPalette(
+    primary: Color(0xFF10B981),
+    secondary: Color(0xFF059669),
+    softBg: Color(0xFFECFDF5),
+  );
+
+  static const warning = WorkMindModalPalette(
+    primary: Color(0xFFF59E0B),
+    secondary: Color(0xFFD97706),
+    softBg: Color(0xFFFFFBEB),
+  );
+
+  static const danger = WorkMindModalPalette(
+    primary: Color(0xFFEF4444),
+    secondary: Color(0xFFDC2626),
+    softBg: Color(0xFFFEF2F2),
+  );
+
+  static const rose = WorkMindModalPalette(
+    primary: Color(0xFFE11D48),
+    secondary: Color(0xFFBE123C),
+    softBg: Color(0xFFFFF1F2),
+  );
+}
+
+/// Shared blurred-backdrop + spring-scale entrance transition matching About Work-Mind.
+Widget buildWorkMindDialogTransition(
+  BuildContext context,
+  Animation<double> anim1,
+  Animation<double> anim2,
+  Widget child,
+) {
+  final fade = CurvedAnimation(parent: anim1, curve: Curves.easeOutCubic);
+  final scale = Tween<double>(
+    begin: 0.88,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: anim1, curve: Curves.easeOutBack));
+  final slide = Tween<Offset>(
+    begin: const Offset(0, 0.04),
+    end: Offset.zero,
+  ).animate(fade);
+
+  return FadeTransition(
+    opacity: fade,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+            child: ColoredBox(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.34),
+            ),
+          ),
+        ),
+        Center(
+          child: SlideTransition(
+            position: slide,
+            child: ScaleTransition(scale: scale, child: child),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Presents a Work-Mind styled modal card using the same visual language as About Work-Mind.
+Future<T?> showWorkMindModalCard<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  bool barrierDismissible = true,
+  String barrierLabel = 'Work-Mind dialog',
+}) {
+  final disableMotion = MediaQuery.disableAnimationsOf(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: barrierDismissible,
+    barrierLabel: barrierLabel,
+    barrierColor: Colors.transparent,
+    transitionDuration: disableMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 300),
+    pageBuilder: (ctx, anim1, anim2) => builder(ctx),
+    transitionBuilder: buildWorkMindDialogTransition,
+  );
+}
+
+/// Presents a confirmation card matching About Work-Mind (always shown, including in tests).
+Future<bool> showWorkMindConfirmDialog(
+  BuildContext context, {
+  required String badgeLabel,
+  required String title,
+  required String message,
+  required IconData icon,
+  WorkMindModalPalette palette = WorkMindModalPalette.danger,
+  String confirmText = 'Confirm',
+  String cancelText = 'Cancel',
+}) async {
+  final confirmed = await showWorkMindModalCard<bool>(
+    context,
+    barrierLabel: title,
+    builder: (ctx) => WorkMindModalCard(
+      badgeLabel: badgeLabel,
+      title: title,
+      subtitle: message,
+      icon: icon,
+      palette: palette,
+      maxWidth: 360,
+      footer: Row(
+        children: [
+          Expanded(
+            child: WorkMindSecondaryButton(
+              label: cancelText,
+              onTap: () => Navigator.of(ctx).pop(false),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: WorkMindGradientButton(
+              label: confirmText,
+              palette: palette,
+              onTap: () => Navigator.of(ctx).pop(true),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+  return confirmed ?? false;
+}
+
+/// Unified Work-Mind modal card shell modeled directly after the About Work-Mind dialog.
+class WorkMindModalCard extends StatefulWidget {
+  const WorkMindModalCard({
+    super.key,
+    required this.badgeLabel,
+    required this.title,
+    this.subtitle,
+    this.icon = CupertinoIcons.sparkles,
+    this.palette = WorkMindModalPalette.brand,
+    this.showSparkles = false,
+    this.customOrb,
+    this.body,
+    this.footer,
+    this.progressBar,
+    this.maxWidth = 380,
+    this.scrollableBody = true,
+    this.bodyPadding = const EdgeInsets.fromLTRB(22, 4, 22, 16),
+    this.footerPadding = const EdgeInsets.fromLTRB(22, 2, 22, 22),
+  });
+
+  final String badgeLabel;
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+  final WorkMindModalPalette palette;
+  final bool showSparkles;
+  final Widget? customOrb;
+  final Widget? body;
+  final Widget? footer;
+  final Widget? progressBar;
+  final double maxWidth;
+  final bool scrollableBody;
+  final EdgeInsetsGeometry bodyPadding;
+  final EdgeInsetsGeometry footerPadding;
+
+  @override
+  State<WorkMindModalCard> createState() => _WorkMindModalCardState();
+}
+
+class _WorkMindModalCardState extends State<WorkMindModalCard>
+    with TickerProviderStateMixin {
+  late final AnimationController _iconController;
+  late final AnimationController _pulseController;
+  bool _startedAnimations = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _iconController = AnimationController(
+      vsync: this,
+      duration: isRunningInTest
+          ? Duration.zero
+          : const Duration(milliseconds: 520),
+    );
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_startedAnimations) return;
+    _startedAnimations = true;
+    final disableMotion =
+        isRunningInTest || MediaQuery.disableAnimationsOf(context);
+    if (disableMotion) {
+      _iconController.value = 1.0;
+    } else {
+      _iconController.forward();
+      _pulseController.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _iconController.dispose();
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = widget.palette;
+    final iconScale = CurvedAnimation(
+      parent: _iconController,
+      curve: Curves.easeOutBack,
+    );
+    final iconPop = Tween<double>(begin: 0.45, end: 1.0).animate(iconScale);
+
+    final compactHeader = widget.body != null;
+    final header = Container(
+      width: double.infinity,
+      padding: compactHeader
+          ? const EdgeInsets.fromLTRB(22, 18, 22, 12)
+          : const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            palette.softBg.withValues(alpha: 0.92),
+            Colors.white,
+          ],
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          widget.customOrb ??
+              WorkMindStatusOrb(
+                pulseController: _pulseController,
+                popAnimation: iconPop,
+                primaryColor: palette.primary,
+                secondaryColor: palette.secondary,
+                softBg: palette.softBg,
+                icon: widget.icon,
+                showSparkles: widget.showSparkles,
+                scale: compactHeader ? 0.84 : 1.0,
+              ),
+          SizedBox(height: compactHeader ? 10 : 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: palette.primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              widget.badgeLabel,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.9,
+                color: palette.secondary,
+              ),
+            ),
+          ),
+          SizedBox(height: compactHeader ? 8 : 10),
+          Text(
+            widget.title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: compactHeader ? 19.5 : 21,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.45,
+              color: const Color(0xFF0F172A),
+              height: 1.2,
+            ),
+          ),
+          if (widget.subtitle != null && widget.subtitle!.trim().isNotEmpty) ...[
+            SizedBox(height: compactHeader ? 6 : 8),
+            Text(
+              widget.subtitle!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: compactHeader ? 13.5 : 14.5,
+                color: const Color(0xFF64748B),
+                height: 1.45,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final footer = widget.footer == null
+        ? null
+        : Padding(padding: widget.footerPadding, child: widget.footer);
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: widget.maxWidth),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: const Color(0xFFE7EAF3)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A).withValues(alpha: 0.16),
+                blurRadius: 36,
+                offset: const Offset(0, 18),
+              ),
+              BoxShadow(
+                color: palette.primary.withValues(alpha: 0.10),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: widget.scrollableBody
+              ? SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      header,
+                      if (widget.body != null)
+                        Padding(
+                          padding: widget.bodyPadding,
+                          child: widget.body,
+                        ),
+                      ?footer,
+                      ?widget.progressBar,
+                    ],
+                  ),
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    header,
+                    if (widget.body != null)
+                      Flexible(
+                        child: Padding(
+                          padding: widget.bodyPadding,
+                          child: widget.body,
+                        ),
+                      ),
+                    ?footer,
+                    ?widget.progressBar,
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Primary Work-Mind gradient CTA button with tactile bounce.
+class WorkMindGradientButton extends StatelessWidget {
+  const WorkMindGradientButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.palette = WorkMindModalPalette.brand,
+    this.icon,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final WorkMindModalPalette palette;
+  final IconData? icon;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = onTap == null || busy;
+    return Opacity(
+      opacity: disabled ? 0.65 : 1.0,
+      child: BouncingInteractive(
+        onTap: disabled ? null : onTap,
+        child: Container(
+          width: double.infinity,
+          height: 50,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [palette.primary, palette.secondary],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: palette.primary.withValues(alpha: 0.28),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (busy) ...[
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else if (icon != null) ...[
+                  Icon(icon, size: 17, color: Colors.white),
+                  const SizedBox(width: 7),
+                ],
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Secondary neutral Work-Mind button with tactile bounce.
+class WorkMindSecondaryButton extends StatelessWidget {
+  const WorkMindSecondaryButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: onTap == null ? 0.6 : 1.0,
+      child: BouncingInteractive(
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          height: 50,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF475569),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class SweetAlert extends StatefulWidget {
@@ -17,25 +529,24 @@ class SweetAlert extends StatefulWidget {
     required this.type,
     required this.title,
     required this.message,
-    this.confirmText,
-    this.cancelText,
+    this.confirmText = 'OK',
+    this.cancelText = 'Cancel',
     this.confirmColor,
     this.icon,
     this.autoCloseDuration,
-    this.showTimerProgress = true,
+    this.showTimerProgress = false,
   });
 
   final SweetAlertType type;
   final String title;
   final String message;
-  final String? confirmText;
-  final String? cancelText;
+  final String confirmText;
+  final String cancelText;
   final Color? confirmColor;
   final IconData? icon;
   final Duration? autoCloseDuration;
   final bool showTimerProgress;
 
-  // 1. Success Celebration Alert
   static Future<void> success(
     BuildContext context, {
     required String title,
@@ -44,15 +555,11 @@ class SweetAlert extends StatefulWidget {
     Duration? autoCloseDuration = const Duration(milliseconds: 2200),
     bool showTimerProgress = true,
   }) async {
-    if (!context.mounted || isRunningInTest) return;
-    HapticFeedback.mediumImpact();
-    await showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
+    if (isRunningInTest) return;
+    await showWorkMindModalCard<void>(
+      context,
       barrierLabel: 'SweetAlert',
-      barrierColor: Colors.black.withValues(alpha: 0.55),
-      transitionDuration: const Duration(milliseconds: 280),
-      pageBuilder: (ctx, anim1, anim2) => SweetAlert(
+      builder: (ctx) => SweetAlert(
         type: SweetAlertType.success,
         title: title,
         message: message,
@@ -60,11 +567,9 @@ class SweetAlert extends StatefulWidget {
         autoCloseDuration: autoCloseDuration,
         showTimerProgress: showTimerProgress,
       ),
-      transitionBuilder: _buildTransition,
     );
   }
 
-  // 2. Confirm Question Alert
   static Future<bool> confirm(
     BuildContext context, {
     required String title,
@@ -75,16 +580,11 @@ class SweetAlert extends StatefulWidget {
     IconData? icon,
     bool isDanger = false,
   }) async {
-    if (!context.mounted) return false;
     if (isRunningInTest) return true;
-    HapticFeedback.selectionClick();
-    final result = await showGeneralDialog<bool>(
-      context: context,
-      barrierDismissible: true,
+    final res = await showWorkMindModalCard<bool>(
+      context,
       barrierLabel: 'SweetAlert',
-      barrierColor: Colors.black.withValues(alpha: 0.55),
-      transitionDuration: const Duration(milliseconds: 280),
-      pageBuilder: (ctx, anim1, anim2) => SweetAlert(
+      builder: (ctx) => SweetAlert(
         type: isDanger ? SweetAlertType.danger : SweetAlertType.confirm,
         title: title,
         message: message,
@@ -93,32 +593,25 @@ class SweetAlert extends StatefulWidget {
         confirmColor: confirmColor,
         icon: icon,
       ),
-      transitionBuilder: _buildTransition,
     );
-    return result ?? false;
+    return res ?? false;
   }
 
-  // 3. Danger / Delete Alert
   static Future<bool> danger(
     BuildContext context, {
     required String title,
     required String message,
     String confirmText = 'Yes, Delete',
     String cancelText = 'Cancel',
-  }) async {
-    return confirm(
-      context,
-      title: title,
-      message: message,
-      confirmText: confirmText,
-      cancelText: cancelText,
-      confirmColor: const Color(0xFFEF4444),
-      icon: Icons.delete_forever_rounded,
-      isDanger: true,
-    );
-  }
+  }) => confirm(
+    context,
+    title: title,
+    message: message,
+    confirmText: confirmText,
+    cancelText: cancelText,
+    isDanger: true,
+  );
 
-  // 4. Warning Alert
   static Future<bool> warning(
     BuildContext context, {
     required String title,
@@ -126,61 +619,63 @@ class SweetAlert extends StatefulWidget {
     String confirmText = 'Continue',
     String cancelText = 'Cancel',
   }) async {
-    return confirm(
+    if (isRunningInTest) return true;
+    final res = await showWorkMindModalCard<bool>(
       context,
-      title: title,
-      message: message,
-      confirmText: confirmText,
-      cancelText: cancelText,
-      confirmColor: const Color(0xFFF59E0B),
-      icon: Icons.warning_amber_rounded,
-      isDanger: false,
+      barrierLabel: 'SweetAlert',
+      builder: (ctx) => SweetAlert(
+        type: SweetAlertType.warning,
+        title: title,
+        message: message,
+        confirmText: confirmText,
+        cancelText: cancelText,
+      ),
     );
+    return res ?? false;
   }
 
-  // 5. Info Alert
   static Future<void> info(
     BuildContext context, {
     required String title,
     required String message,
     String confirmText = 'Got It',
     Duration? autoCloseDuration,
+    bool showTimerProgress = false,
   }) async {
-    if (!context.mounted) return;
-    HapticFeedback.lightImpact();
-    await showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
+    if (isRunningInTest) return;
+    await showWorkMindModalCard<void>(
+      context,
       barrierLabel: 'SweetAlert',
-      barrierColor: Colors.black.withValues(alpha: 0.55),
-      transitionDuration: const Duration(milliseconds: 280),
-      pageBuilder: (ctx, anim1, anim2) => SweetAlert(
+      builder: (ctx) => SweetAlert(
         type: SweetAlertType.info,
         title: title,
         message: message,
         confirmText: confirmText,
         autoCloseDuration: autoCloseDuration,
+        showTimerProgress: showTimerProgress,
       ),
-      transitionBuilder: _buildTransition,
     );
   }
 
-  static Widget _buildTransition(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutBack,
-      reverseCurve: Curves.easeInBack,
-    );
-    return ScaleTransition(
-      scale: Tween<double>(begin: 0.82, end: 1.0).animate(curved),
-      child: FadeTransition(
-        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-        child: child,
+  static Future<void> error(
+    BuildContext context, {
+    required String title,
+    required String message,
+    String confirmText = 'OK',
+    Duration? autoCloseDuration,
+    bool showTimerProgress = false,
+  }) async {
+    if (isRunningInTest) return;
+    await showWorkMindModalCard<void>(
+      context,
+      barrierLabel: 'SweetAlert',
+      builder: (ctx) => SweetAlert(
+        type: SweetAlertType.error,
+        title: title,
+        message: message,
+        confirmText: confirmText,
+        autoCloseDuration: autoCloseDuration,
+        showTimerProgress: showTimerProgress,
       ),
     );
   }
@@ -189,350 +684,284 @@ class SweetAlert extends StatefulWidget {
   State<SweetAlert> createState() => _SweetAlertState();
 }
 
-class _SweetAlertState extends State<SweetAlert>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _animController;
-  late final Animation<double> _iconScale;
+class _SweetAlertState extends State<SweetAlert> with TickerProviderStateMixin {
+  late final AnimationController _progressController;
   Timer? _autoCloseTimer;
-  double _timerProgress = 1.0;
-  Timer? _progressTicker;
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
+    _progressController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 400),
+      duration: widget.autoCloseDuration ?? const Duration(milliseconds: 2200),
     );
-    _iconScale = Tween<double>(begin: 0.2, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animController,
-        curve: Curves.elasticOut,
-      ),
-    );
-    _animController.forward();
 
-    if (widget.autoCloseDuration != null) {
-      final totalMs = widget.autoCloseDuration!.inMilliseconds;
-      final stepMs = 30;
-      final decrement = stepMs / totalMs;
-
-      _progressTicker = Timer.periodic(Duration(milliseconds: stepMs), (timer) {
-        if (!mounted) {
-          timer.cancel();
-          return;
-        }
-        setState(() {
-          _timerProgress = (_timerProgress - decrement).clamp(0.0, 1.0);
-        });
-      });
-
+    if (!isRunningInTest && widget.autoCloseDuration != null) {
+      if (widget.showTimerProgress) {
+        _progressController.forward(from: 0);
+      }
       _autoCloseTimer = Timer(widget.autoCloseDuration!, () {
-        if (mounted) {
-          Navigator.of(context).pop(true);
-        }
+        if (mounted) Navigator.of(context).pop(true);
       });
     }
   }
 
   @override
   void dispose() {
-    _animController.dispose();
     _autoCloseTimer?.cancel();
-    _progressTicker?.cancel();
+    _progressController.dispose();
     super.dispose();
   }
 
-  Color get _themeColor {
-    if (widget.confirmColor != null) return widget.confirmColor!;
-    switch (widget.type) {
-      case SweetAlertType.success:
-        return const Color(0xFF10B981);
-      case SweetAlertType.confirm:
-        return const Color(0xFF6366F1);
-      case SweetAlertType.danger:
-        return const Color(0xFFEF4444);
-      case SweetAlertType.warning:
-        return const Color(0xFFF59E0B);
-      case SweetAlertType.info:
-        return const Color(0xFF3B82F6);
-    }
-  }
+  WorkMindModalPalette get _palette => switch (widget.type) {
+    SweetAlertType.success => WorkMindModalPalette.success,
+    SweetAlertType.confirm => WorkMindModalPalette(
+      primary: widget.confirmColor ?? const Color(0xFF5B4DFF),
+      secondary: const Color(0xFF4338CA),
+      softBg: const Color(0xFFEEF2FF),
+    ),
+    SweetAlertType.danger => WorkMindModalPalette(
+      primary: widget.confirmColor ?? const Color(0xFFEF4444),
+      secondary: const Color(0xFFDC2626),
+      softBg: const Color(0xFFFEF2F2),
+    ),
+    SweetAlertType.warning => WorkMindModalPalette(
+      primary: widget.confirmColor ?? const Color(0xFFF59E0B),
+      secondary: const Color(0xFFD97706),
+      softBg: const Color(0xFFFFFBEB),
+    ),
+    SweetAlertType.info => WorkMindModalPalette.info,
+    SweetAlertType.error => WorkMindModalPalette.rose,
+  };
 
-  Color get _bgCircleColor {
-    switch (widget.type) {
-      case SweetAlertType.success:
-        return const Color(0xFFECFDF5);
-      case SweetAlertType.confirm:
-        return const Color(0xFFEEF2FF);
-      case SweetAlertType.danger:
-        return const Color(0xFFFEE2E2);
-      case SweetAlertType.warning:
-        return const Color(0xFFFEF3C7);
-      case SweetAlertType.info:
-        return const Color(0xFFEFF6FF);
-    }
-  }
+  IconData get _iconData =>
+      widget.icon ??
+      switch (widget.type) {
+        SweetAlertType.success => CupertinoIcons.checkmark_alt,
+        SweetAlertType.confirm => CupertinoIcons.question_circle_fill,
+        SweetAlertType.danger => CupertinoIcons.trash_fill,
+        SweetAlertType.warning => CupertinoIcons.exclamationmark_triangle_fill,
+        SweetAlertType.info => CupertinoIcons.info_circle_fill,
+        SweetAlertType.error => CupertinoIcons.xmark_circle_fill,
+      };
 
-  Color get _borderColor {
-    switch (widget.type) {
-      case SweetAlertType.success:
-        return const Color(0xFFA7F3D0);
-      case SweetAlertType.confirm:
-        return const Color(0xFFC7D2FE);
-      case SweetAlertType.danger:
-        return const Color(0xFFFECACA);
-      case SweetAlertType.warning:
-        return const Color(0xFFFDE68A);
-      case SweetAlertType.info:
-        return const Color(0xFFBFDBFE);
-    }
-  }
+  String get _badgeLabel => switch (widget.type) {
+    SweetAlertType.success => 'SUCCESS',
+    SweetAlertType.confirm => 'CONFIRM ACTION',
+    SweetAlertType.danger => 'PLEASE CONFIRM',
+    SweetAlertType.warning => 'HEADS UP',
+    SweetAlertType.info => 'INFORMATION',
+    SweetAlertType.error => 'SOMETHING WENT WRONG',
+  };
 
-  IconData get _defaultIcon {
-    if (widget.icon != null) return widget.icon!;
-    switch (widget.type) {
-      case SweetAlertType.success:
-        return Icons.check_rounded;
-      case SweetAlertType.confirm:
-        return Icons.help_outline_rounded;
-      case SweetAlertType.danger:
-        return Icons.delete_outline_rounded;
-      case SweetAlertType.warning:
-        return Icons.warning_amber_rounded;
-      case SweetAlertType.info:
-        return Icons.info_outline_rounded;
-    }
-  }
+  bool get _isTwoButton =>
+      widget.type == SweetAlertType.confirm ||
+      widget.type == SweetAlertType.danger ||
+      widget.type == SweetAlertType.warning;
 
   @override
   Widget build(BuildContext context) {
-    final themeColor = _themeColor;
-    final isTwoButton = widget.type == SweetAlertType.confirm ||
-        widget.type == SweetAlertType.danger ||
-        widget.type == SweetAlertType.warning;
-
-    return Center(
-      child: Material(
-        color: Colors.transparent,
-        child: Container(
-          width: 330,
-          margin: const EdgeInsets.symmetric(horizontal: 24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(26),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.14),
-                blurRadius: 28,
-                offset: const Offset(0, 12),
-              ),
-              BoxShadow(
-                color: themeColor.withValues(alpha: 0.08),
-                blurRadius: 36,
-                offset: const Offset(0, 16),
-              ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Icon Circle with animation and soft glow
-                    ScaleTransition(
-                      scale: _iconScale,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          // Outer glow ring
-                          Container(
-                            width: 68,
-                            height: 68,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: _bgCircleColor,
-                              border: Border.all(
-                                color: _borderColor,
-                                width: 2,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: themeColor.withValues(alpha: 0.22),
-                                  blurRadius: 16,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Icon(
-                                _defaultIcon,
-                                color: themeColor,
-                                size: 34,
-                              ),
-                            ),
-                          ),
-                          // Subtle celebration sparkle decoration for success
-                          if (widget.type == SweetAlertType.success) ...[
-                            Positioned(
-                              top: 2,
-                              right: 2,
-                              child: Container(
-                                width: 14,
-                                height: 14,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFFBBF24),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.star_rounded,
-                                  size: 10,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-
-                    // Title
-                    Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 18.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
-                        letterSpacing: -0.3,
-                        height: 1.3,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Message
-                    Text(
-                      widget.message,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        color: Color(0xFF64748B),
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Actions
-                    if (isTwoButton)
-                      Row(
-                        children: [
-                          // Cancel Button
-                          Expanded(
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                side: const BorderSide(color: Color(0xFFE2E8F0)),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                backgroundColor: const Color(0xFFF8FAFC),
-                              ),
-                              onPressed: () {
-                                HapticFeedback.selectionClick();
-                                Navigator.of(context).pop(false);
-                              },
-                              child: Text(
-                                widget.cancelText ?? 'Cancel',
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF64748B),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          // Confirm Button
-                          Expanded(
-                            child: FilledButton(
-                              style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                backgroundColor: themeColor,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                elevation: 0,
-                              ),
-                              onPressed: () {
-                                HapticFeedback.mediumImpact();
-                                Navigator.of(context).pop(true);
-                              },
-                              child: Text(
-                                widget.confirmText ?? 'Confirm',
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      // Single Button (Success / Info)
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 13),
-                            backgroundColor: themeColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            elevation: 0,
-                          ),
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            Navigator.of(context).pop(true);
-                          },
-                          child: Text(
-                            widget.confirmText ?? 'OK',
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+    final palette = _palette;
+    return WorkMindModalCard(
+      badgeLabel: _badgeLabel,
+      title: widget.title,
+      subtitle: widget.message,
+      icon: _iconData,
+      palette: palette,
+      showSparkles: widget.type == SweetAlertType.success,
+      maxWidth: 360,
+      footerPadding: const EdgeInsets.fromLTRB(22, 6, 22, 22),
+      footer: _isTwoButton
+          ? Row(
+              children: [
+                Expanded(
+                  child: WorkMindSecondaryButton(
+                    label: widget.cancelText,
+                    onTap: () => Navigator.of(context).pop(false),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: WorkMindGradientButton(
+                    label: widget.confirmText,
+                    palette: palette,
+                    onTap: () => Navigator.of(context).pop(true),
+                  ),
+                ),
+              ],
+            )
+          : WorkMindGradientButton(
+              label: widget.confirmText,
+              palette: palette,
+              onTap: () => Navigator.of(context).pop(true),
+            ),
+      progressBar:
+          widget.autoCloseDuration != null && widget.showTimerProgress
+              ? AnimatedBuilder(
+                  animation: _progressController,
+                  builder: (context, _) {
+                    final remaining = (1.0 - _progressController.value).clamp(
+                      0.0,
+                      1.0,
+                    );
+                    return Container(
+                      height: 4,
+                      width: double.infinity,
+                      color: const Color(0xFFF1F5F9),
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: remaining,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [palette.primary, palette.secondary],
                             ),
                           ),
                         ),
                       ),
-                  ],
+                    );
+                  },
+                )
+              : null,
+    );
+  }
+}
+
+/// Pulsing orb icon badge featured at the top of every Work-Mind modal card.
+class WorkMindStatusOrb extends StatelessWidget {
+  const WorkMindStatusOrb({
+    super.key,
+    required this.pulseController,
+    required this.popAnimation,
+    required this.primaryColor,
+    required this.secondaryColor,
+    required this.softBg,
+    required this.icon,
+    required this.showSparkles,
+    this.scale = 1.0,
+  });
+
+  final AnimationController pulseController;
+  final Animation<double> popAnimation;
+  final Color primaryColor;
+  final Color secondaryColor;
+  final Color softBg;
+  final IconData icon;
+  final bool showSparkles;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 102 * scale,
+      height: 102 * scale,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AnimatedBuilder(
+            animation: pulseController,
+            builder: (context, _) {
+              final t = pulseController.value;
+              final ringScale = 0.78 + (0.34 * t);
+              final opacity = (1.0 - t) * 0.35;
+              return Transform.scale(
+                scale: ringScale,
+                child: Container(
+                  width: 88 * scale,
+                  height: 88 * scale,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: primaryColor.withValues(alpha: opacity),
+                      width: 2.5,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          Container(
+            width: 78 * scale,
+            height: 78 * scale,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: softBg,
+              border: Border.all(
+                color: primaryColor.withValues(alpha: 0.16),
+                width: 1.5,
+              ),
+            ),
+          ),
+          ScaleTransition(
+            scale: popAnimation,
+            child: Container(
+              width: 58 * scale,
+              height: 58 * scale,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [primaryColor, secondaryColor],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: primaryColor.withValues(alpha: 0.34),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Icon(icon, size: 28 * scale, color: Colors.white),
+            ),
+          ),
+          if (showSparkles)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _SparklesPainter(
+                  animation: popAnimation,
+                  color: primaryColor,
                 ),
               ),
-
-              // Auto-close progress bar at the bottom
-              if (widget.autoCloseDuration != null && widget.showTimerProgress)
-                LinearProgressIndicator(
-                  value: _timerProgress,
-                  backgroundColor: themeColor.withValues(alpha: 0.12),
-                  valueColor: AlwaysStoppedAnimation<Color>(themeColor),
-                  minHeight: 3.5,
-                ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }
+}
+
+class _SparklesPainter extends CustomPainter {
+  _SparklesPainter({required this.animation, required this.color})
+    : super(repaint: animation);
+
+  final Animation<double> animation;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = animation.value.clamp(0.0, 1.0);
+    if (t < 0.2) return;
+    final alpha = ((t - 0.2) / 0.8).clamp(0.0, 1.0);
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.width * 0.41) * (0.7 + 0.3 * t);
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    const angles = <double>[-0.85, -2.25, 0.55, 2.55, -0.15, 1.45];
+    for (var i = 0; i < angles.length; i++) {
+      final a = angles[i];
+      final dist = radius + (i.isEven ? 3.5 : -2.0);
+      final pos = Offset(
+        center.dx + math.cos(a) * dist,
+        center.dy + math.sin(a) * dist,
+      );
+      paint.color = (i.isEven ? color : const Color(0xFFF59E0B)).withValues(
+        alpha: alpha * 0.85,
+      );
+      canvas.drawCircle(pos, i.isEven ? 2.8 : 2.1, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparklesPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.animation != animation;
 }

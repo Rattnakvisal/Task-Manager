@@ -31,6 +31,12 @@
             "dest": "/api/index.php"
         }
     ],
+    "crons": [
+        {
+            "path": "/api/cron/task-reminders",
+            "schedule": "0 1 * * *"
+        }
+    ],
     "env": {
         "APP_ENV": "production",
         "APP_DEBUG": "false",

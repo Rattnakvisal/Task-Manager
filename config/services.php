@@ -48,4 +48,14 @@ return [
         'secret_key' => env('SUPABASE_SERVICE_ROLE_KEY'),
     ],
 
+    'fcm' => [
+        'project_id' => env('FIREBASE_PROJECT_ID'),
+        'client_email' => env('FIREBASE_CLIENT_EMAIL'),
+        'private_key' => env('FIREBASE_PRIVATE_KEY'),
+        'credentials_path' => env('FIREBASE_CREDENTIALS'),
+        'credentials_json' => env('FIREBASE_CREDENTIALS_JSON'),
+        'ca_bundle' => env('FIREBASE_CA_BUNDLE'),
+        'cron_secret' => env('CRON_SECRET'),
+    ],
+
 ];

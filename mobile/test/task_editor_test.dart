@@ -39,11 +39,14 @@ void main() {
 
     // Verify key headers and sections
     expect(find.text('New Task'), findsOneWidget);
+    expect(find.text('PLANNING NEW TASK'), findsOneWidget);
+    expect(find.text('TASK TITLE *'), findsOneWidget);
     expect(find.text('What needs to get done?'), findsOneWidget);
     expect(find.text('PRIORITY LEVEL'), findsOneWidget);
     expect(find.text('TASK STATUS'), findsOneWidget);
     expect(find.text('SCHEDULE & TIMELINE'), findsOneWidget);
     expect(find.text('CATEGORY'), findsOneWidget);
+    expect(find.text('Dev'), findsOneWidget);
     expect(find.text('TAGS'), findsOneWidget);
     expect(find.text('CHECKLIST & STEPS'), findsOneWidget);
     expect(find.text('PREFERENCES'), findsOneWidget);
@@ -77,7 +80,35 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Launch redesigned task UI'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
+    state.dispose();
+  });
+
+  testWidgets('TaskEditor renders cleanly on narrow screen with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final state = AppState(ApiClient(), _FakeStore());
+    state.user = const AppUser(id: 1, name: 'Visal', email: 'visal@test.com');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.4),
+          ),
+          child: TaskEditor(state: state),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     state.dispose();
   });
 }

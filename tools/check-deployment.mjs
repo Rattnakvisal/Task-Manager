@@ -25,6 +25,9 @@ try {
     if (JSON.parse(ping.body).status !== 'ok') throw new Error('Mobile health check failed.');
     await check('/api/mobile/me', 401);
     await check('/api/task-alerts', 401);
+    await check('/api/mobile/alerts', 401);
+    await check('/api/mobile/device-tokens', 401, { method: 'POST' });
+    await check('/api/cron/task-reminders', 403);
     const login = await check('/api/mobile/login', 422, {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -48,7 +51,14 @@ try {
             throw new Error(`${asset}: received HTML instead of a built asset.`);
         }
     }
-    await check('/index.php', [403, 404]);
+    const index = await check('/index.php', [302, 403, 404]);
+    if (index.response.status === 302) {
+        const location = index.response.headers.get('location');
+        const target = location && new URL(location, base);
+        if (!target || target.origin !== base.origin || target.pathname !== '/dashboard') {
+            throw new Error('/index.php redirected away from the application dashboard.');
+        }
+    }
     await check('/hot', 404);
     console.log(JSON.stringify({ origin: base.origin, passed: true, checks: results }, null, 2));
 } catch (error) {

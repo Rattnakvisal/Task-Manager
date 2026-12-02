@@ -1,6 +1,6 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,6 +8,7 @@ import '../app.dart';
 import '../models/task.dart';
 import '../state/app_state.dart';
 import '../state/focus_timer.dart';
+import '../widgets/motion.dart';
 import '../widgets/sweet_alert.dart';
 
 class FocusView extends StatefulWidget {
@@ -326,403 +327,253 @@ class _FocusViewState extends State<FocusView>
   }
 
   void _showCustomDurationDialog() {
-    int selected = _session.workMinutes;
-    showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss',
-      barrierColor: Colors.black.withValues(alpha: 0.52),
-      transitionDuration: const Duration(milliseconds: 320),
-      transitionBuilder: (ctx, anim, _, child) {
-        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
-        return BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: 10 * anim.value,
-            sigmaY: 10 * anim.value,
-          ),
-          child: FadeTransition(
-            opacity: anim,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.86, end: 1.0).animate(curved),
-              child: child,
-            ),
-          ),
-        );
-      },
-      pageBuilder: (ctx, _, anim) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Center(
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(maxWidth: 380),
-              margin: const EdgeInsets.symmetric(horizontal: 24),
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.24),
-                    blurRadius: 40,
-                    offset: const Offset(0, 16),
+    var selected = _session.workMinutes;
+    showWorkMindModalCard<void>(
+      context,
+      barrierLabel: 'Custom Focus Duration',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => WorkMindModalCard(
+          badgeLabel: 'CUSTOM TIMER',
+          title: 'Custom Focus Duration',
+          subtitle: 'Choose your ideal deep work interval',
+          icon: Icons.timer_outlined,
+          palette: WorkMindModalPalette.brand,
+          maxWidth: 390,
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Hero Animated Value Card
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 20,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFE2E8F0),
+                    width: 1.2,
                   ),
-                  BoxShadow(
-                    color: brandPurple.withValues(alpha: 0.14),
-                    blurRadius: 20,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // 1. Floating Animated Glowing Top Icon Badge
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(
-                            0xFF4F46E5,
-                          ).withValues(alpha: 0.38),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.timer_outlined,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 2. Title & Subtitle
-                  const Text(
-                    'Custom Focus Duration',
-                    style: TextStyle(
-                      fontSize: 18.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1E293B),
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Choose your ideal deep work interval',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Color(0xFF64748B),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // 3. Hero Animated Value Card
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 14,
-                      horizontal: 20,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: const Color(0xFFF1F5F9),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Column(
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
-                              transitionBuilder: (child, anim) =>
-                                  FadeTransition(
-                                    opacity: anim,
-                                    child: ScaleTransition(
-                                      scale: Tween<double>(
-                                        begin: 0.82,
-                                        end: 1.0,
-                                      ).animate(anim),
-                                      child: child,
-                                    ),
-                                  ),
-                              child: Text(
-                                '$selected',
-                                key: ValueKey<int>(selected),
-                                style: const TextStyle(
-                                  fontSize: 46,
-                                  fontWeight: FontWeight.w900,
-                                  color: brandPurple,
-                                  letterSpacing: -1.0,
-                                  height: 1.0,
-                                ),
-                              ),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          transitionBuilder: (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: ScaleTransition(
+                              scale: Tween<double>(
+                                begin: 0.82,
+                                end: 1.0,
+                              ).animate(anim),
+                              child: child,
                             ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'MINUTES',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
-                                color: Color(0xFF64748B),
-                              ),
+                          ),
+                          child: Text(
+                            '$selected',
+                            key: ValueKey<int>(selected),
+                            style: const TextStyle(
+                              fontSize: 44,
+                              fontWeight: FontWeight.w900,
+                              color: brandPurple,
+                              letterSpacing: -1.0,
+                              height: 1.0,
                             ),
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 8),
-                        // Session Intensity Badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _getSessionTypeColor(
-                              selected,
-                            ).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _getSessionTypeIcon(selected),
-                                size: 13,
-                                color: _getSessionTypeColor(selected),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                _getSessionTypeLabel(selected),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: _getSessionTypeColor(selected),
-                                ),
-                              ),
-                            ],
+                        const SizedBox(width: 8),
+                        const Text(
+                          'MINUTES',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: Color(0xFF64748B),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 4. Glowing Interactive Slider with Min/Max
-                  SliderTheme(
-                    data: SliderTheme.of(ctx).copyWith(
-                      trackHeight: 6,
-                      activeTrackColor: brandPurple,
-                      inactiveTrackColor: const Color(0xFFE2E8F0),
-                      thumbColor: brandPurple,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 10,
-                        elevation: 3,
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
                       ),
-                      overlayColor: brandPurple.withValues(alpha: 0.18),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 20,
+                      decoration: BoxDecoration(
+                        color: _getSessionTypeColor(
+                          selected,
+                        ).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    ),
-                    child: Slider(
-                      value: selected.toDouble(),
-                      min: 5,
-                      max: 120,
-                      divisions: 23,
-                      onChanged: (v) {
-                        final rounded = v.round();
-                        if (rounded != selected) {
-                          HapticFeedback.selectionClick();
-                          setDialogState(() => selected = rounded);
-                        }
-                      },
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '5m sprint',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF94A3B8),
-                            fontWeight: FontWeight.w600,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _getSessionTypeIcon(selected),
+                            size: 13,
+                            color: _getSessionTypeColor(selected),
                           ),
-                        ),
-                        Text(
-                          '120m deep',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF94A3B8),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 5. Preset Chips with Smooth Selection Animation
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    alignment: WrapAlignment.center,
-                    children: [15, 25, 45, 60, 90].map((m) {
-                      final active = selected == m;
-                      return GestureDetector(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setDialogState(() => selected = m);
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: active
-                                ? brandPurple
-                                : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: active
-                                  ? brandPurple
-                                  : const Color(0xFFE2E8F0),
-                              width: 1.2,
-                            ),
-                            boxShadow: active
-                                ? [
-                                    BoxShadow(
-                                      color: brandPurple.withValues(
-                                        alpha: 0.35,
-                                      ),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ]
-                                : null,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (active) ...[
-                                const Icon(
-                                  Icons.check_rounded,
-                                  color: Colors.white,
-                                  size: 14,
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              Text(
-                                '${m}m',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: active
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  color: active
-                                      ? Colors.white
-                                      : const Color(0xFF475569),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // 6. Action Buttons Row (iPhone style)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            side: const BorderSide(color: Color(0xFFE2E8F0)),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            backgroundColor: const Color(0xFFF8FAFC),
-                          ),
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text(
-                            'Cancel',
+                          const SizedBox(width: 5),
+                          Text(
+                            _getSessionTypeLabel(selected),
                             style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: _getSessionTypeColor(selected),
                             ),
                           ),
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Container(
-                          height: 48,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(
-                                  0xFF4F46E5,
-                                ).withValues(alpha: 0.35),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              _setCustomMinutes(selected);
-                              Navigator.pop(ctx);
-                            },
-                            child: const Text(
-                              'Set Duration',
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(height: 14),
+              SliderTheme(
+                data: SliderTheme.of(ctx).copyWith(
+                  trackHeight: 6,
+                  activeTrackColor: brandPurple,
+                  inactiveTrackColor: const Color(0xFFE2E8F0),
+                  thumbColor: brandPurple,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 10,
+                    elevation: 3,
+                  ),
+                  overlayColor: brandPurple.withValues(alpha: 0.18),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 20,
+                  ),
+                ),
+                child: Slider(
+                  value: selected.toDouble(),
+                  min: 5,
+                  max: 120,
+                  divisions: 23,
+                  onChanged: (v) {
+                    final rounded = v.round();
+                    if (rounded != selected) {
+                      HapticFeedback.selectionClick();
+                      setDialogState(() => selected = rounded);
+                    }
+                  },
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '5m sprint',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF94A3B8),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '120m deep',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF94A3B8),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [15, 25, 45, 60, 90].map((m) {
+                  final active = selected == m;
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setDialogState(() => selected = m);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: active ? brandPurple : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: active ? brandPurple : const Color(0xFFE2E8F0),
+                          width: 1.2,
+                        ),
+                        boxShadow: active
+                            ? [
+                                BoxShadow(
+                                  color: brandPurple.withValues(alpha: 0.30),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (active) ...[
+                            const Icon(
+                              Icons.check_rounded,
+                              color: Colors.white,
+                              size: 14,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            '${m}m',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight:
+                                  active ? FontWeight.w800 : FontWeight.w600,
+                              color: active
+                                  ? Colors.white
+                                  : const Color(0xFF475569),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+          footer: Row(
+            children: [
+              Expanded(
+                child: WorkMindSecondaryButton(
+                  label: 'Cancel',
+                  onTap: () => Navigator.pop(ctx),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: WorkMindGradientButton(
+                  label: 'Set Duration',
+                  palette: WorkMindModalPalette.brand,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    _setCustomMinutes(selected);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -730,180 +581,84 @@ class _FocusViewState extends State<FocusView>
   }
 
   void _showTaskPicker() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
+    showWorkMindModalCard<void>(
+      context,
+      barrierLabel: 'Select Focus Target',
       builder: (ctx) => ListenableBuilder(
         listenable: widget.state,
         builder: (ctx, _) {
           final pendingTasks = widget.state.tasks
               .where((t) => !t.completed)
               .toList();
-          return Container(
-            height: MediaQuery.of(ctx).size.height * 0.65,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
+          return WorkMindModalCard(
+            badgeLabel: 'FOCUS TARGET',
+            title: 'Select Focus Target',
+            subtitle: 'Pick a task to focus on during this block',
+            icon: Icons.track_changes_rounded,
+            palette: WorkMindModalPalette.brand,
+            maxWidth: 400,
+            scrollableBody: false,
+            body: pendingTasks.isEmpty
+                ? Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE2E8F0),
-                      borderRadius: BorderRadius.circular(2),
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: const Text(
+                      'No pending tasks found.\nTake a mindful break!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: Color(0xFF64748B),
+                        height: 1.45,
+                      ),
+                    ),
+                  )
+                : ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(ctx).height * 0.40,
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: pendingTasks.length + 1,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (ctx, index) {
+                        if (index == 0) {
+                          final isNone = _selectedTaskId == -1;
+                          return _FocusTargetOptionCard(
+                            icon: Icons.self_improvement_rounded,
+                            title: 'Mindful Flow / No Task',
+                            subtitle:
+                                'Open-ended focus without targeting a specific task',
+                            selected: isNone,
+                            onTap: () {
+                              widget.state.focus.selectTask(-1);
+                              Navigator.pop(ctx);
+                            },
+                          );
+                        }
+                        final task = pendingTasks[index - 1];
+                        final isSelected = task.id == _selectedTaskId;
+                        return _FocusTargetOptionCard(
+                          icon: Icons.task_alt_rounded,
+                          title: task.title,
+                          subtitle:
+                              '${task.category.isNotEmpty ? task.category : "General"} • ${task.priority.toUpperCase()} priority',
+                          selected: isSelected,
+                          onTap: () {
+                            widget.state.focus.selectTask(task.id);
+                            Navigator.pop(ctx);
+                          },
+                        );
+                      },
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Select Focus Target',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1B1D28),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Pick a task to focus on during this block',
-                  style: TextStyle(fontSize: 13, color: Color(0xFF8E95A5)),
-                ),
-                const SizedBox(height: 16),
-                Expanded(
-                  child: pendingTasks.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No pending tasks found.\nTake a mindful break!',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Color(0xFF8E95A5)),
-                          ),
-                        )
-                      : ListView.separated(
-                          itemCount: pendingTasks.length + 1,
-                          separatorBuilder: (_, index) => const Divider(
-                            height: 1,
-                            color: Color(0xFFF1F5F9),
-                          ),
-                          itemBuilder: (ctx, index) {
-                            if (index == 0) {
-                              final isNone = _selectedTaskId == -1;
-                              return ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 4,
-                                ),
-                                leading: Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: isNone
-                                        ? brandPurple
-                                        : const Color(0xFFF1F5F9),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Icon(
-                                    Icons.self_improvement_rounded,
-                                    size: 18,
-                                    color: isNone
-                                        ? Colors.white
-                                        : const Color(0xFF64748B),
-                                  ),
-                                ),
-                                title: Text(
-                                  'Mindful Flow / No Task',
-                                  style: TextStyle(
-                                    fontWeight: isNone
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: isNone
-                                        ? brandPurple
-                                        : const Color(0xFF1B1D28),
-                                  ),
-                                ),
-                                subtitle: const Text(
-                                  'Open-ended focus without targeting a specific task',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Color(0xFF8E95A5),
-                                  ),
-                                ),
-                                trailing: isNone
-                                    ? const Icon(
-                                        Icons.check_circle_rounded,
-                                        color: brandPurple,
-                                      )
-                                    : null,
-                                onTap: () {
-                                  widget.state.focus.selectTask(-1);
-                                  Navigator.pop(ctx);
-                                },
-                              );
-                            }
-                            final task = pendingTasks[index - 1];
-                            final isSelected = task.id == _selectedTaskId;
-                            return ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 4,
-                              ),
-                              leading: Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? brandPurple
-                                      : const Color(0xFFF1F5F9),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  Icons.task_alt_rounded,
-                                  size: 18,
-                                  color: isSelected
-                                      ? Colors.white
-                                      : const Color(0xFF64748B),
-                                ),
-                              ),
-                              title: Text(
-                                task.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: isSelected
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: isSelected
-                                      ? brandPurple
-                                      : const Color(0xFF1B1D28),
-                                ),
-                              ),
-                              subtitle: Text(
-                                '${task.category.isNotEmpty ? task.category : "General"} • ${task.priority.toUpperCase()} priority',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Color(0xFF8E95A5),
-                                ),
-                              ),
-                              trailing: isSelected
-                                  ? const Icon(
-                                      Icons.check_circle_rounded,
-                                      color: brandPurple,
-                                    )
-                                  : null,
-                              onTap: () {
-                                widget.state.focus.selectTask(task.id);
-                                Navigator.pop(ctx);
-                              },
-                            );
-                          },
-                        ),
-                ),
-              ],
+            footer: WorkMindSecondaryButton(
+              label: 'Close',
+              onTap: () => Navigator.pop(ctx),
             ),
           );
         },
@@ -913,152 +668,34 @@ class _FocusViewState extends State<FocusView>
 
   void _showFinishedDialog(String? completedMode) {
     final wasFocus = completedMode == 'work' || completedMode == 'flow';
-    showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss',
-      barrierColor: Colors.black.withValues(alpha: 0.52),
-      transitionDuration: const Duration(milliseconds: 320),
-      transitionBuilder: (ctx, anim, _, child) {
-        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
-        return BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: 10 * anim.value,
-            sigmaY: 10 * anim.value,
-          ),
-          child: FadeTransition(
-            opacity: anim,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.86, end: 1.0).animate(curved),
-              child: child,
-            ),
-          ),
-        );
-      },
-      pageBuilder: (ctx, _, anim) => Center(
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            width: double.infinity,
-            constraints: const BoxConstraints(maxWidth: 380),
-            margin: const EdgeInsets.symmetric(horizontal: 24),
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(28),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.24),
-                  blurRadius: 40,
-                  offset: const Offset(0, 16),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: wasFocus
-                          ? [const Color(0xFFF59E0B), const Color(0xFFD97706)]
-                          : [const Color(0xFF10B981), const Color(0xFF059669)],
-                    ),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color:
-                            (wasFocus
-                                    ? const Color(0xFFD97706)
-                                    : const Color(0xFF059669))
-                                .withValues(alpha: 0.35),
-                        blurRadius: 18,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    wasFocus
-                        ? Icons.emoji_events_rounded
-                        : Icons.coffee_rounded,
-                    color: Colors.white,
-                    size: 32,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  wasFocus ? '🎉 Focus Session Complete!' : '☕ Break Finished!',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1E293B),
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  wasFocus
-                      ? 'Incredible focus! Take a short 5-minute break to hydrate, stretch, and let your mind recharge.'
-                      : 'Break time is over. Ready to dive into another high-value deep work block?',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: Color(0xFF64748B),
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Container(
-                  width: double.infinity,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(
-                          0xFF4F46E5,
-                        ).withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      Navigator.pop(ctx);
-                      if (wasFocus) {
-                        _setMode('short_break');
-                      } else {
-                        _setMode('work');
-                      }
-                    },
-                    child: Text(
-                      wasFocus ? 'Take Break (5m)' : 'Start Next Focus',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final palette = wasFocus
+        ? WorkMindModalPalette.warning
+        : WorkMindModalPalette.success;
+    showWorkMindModalCard<void>(
+      context,
+      barrierLabel: wasFocus ? 'Focus Session Complete' : 'Break Finished',
+      builder: (ctx) => WorkMindModalCard(
+        badgeLabel: wasFocus ? 'SESSION COMPLETE' : 'BREAK FINISHED',
+        title: wasFocus ? '🎉 Focus Session Complete!' : '☕ Break Finished!',
+        subtitle: wasFocus
+            ? 'Incredible focus! Take a short 5-minute break to hydrate, stretch, and let your mind recharge.'
+            : 'Break time is over. Ready to dive into another high-value deep work block?',
+        icon: wasFocus ? Icons.emoji_events_rounded : Icons.coffee_rounded,
+        palette: palette,
+        showSparkles: wasFocus,
+        maxWidth: 360,
+        footer: WorkMindGradientButton(
+          label: wasFocus ? 'Take Break (5m)' : 'Start Next Focus',
+          palette: palette,
+          onTap: () {
+            HapticFeedback.lightImpact();
+            Navigator.pop(ctx);
+            if (wasFocus) {
+              _setMode('short_break');
+            } else {
+              _setMode('work');
+            }
+          },
         ),
       ),
     );
@@ -1067,10 +704,7 @@ class _FocusViewState extends State<FocusView>
   @override
   Widget build(BuildContext context) {
     if (widget.state.focus.loading) {
-      return const Padding(
-        padding: EdgeInsets.all(32),
-        child: Center(child: CircularProgressIndicator()),
-      );
+      return const FocusLoadingSkeleton();
     }
     if (_isZenMode) {
       return _buildZenMode();
@@ -1153,7 +787,7 @@ class _FocusViewState extends State<FocusView>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.tune_rounded, size: 20),
+                    icon: const Icon(CupertinoIcons.slider_horizontal_3, size: 19),
                     tooltip: 'Adjust Duration',
                     style: IconButton.styleFrom(
                       foregroundColor: const Color(0xFF64748B),
@@ -1169,7 +803,7 @@ class _FocusViewState extends State<FocusView>
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.fullscreen_rounded, size: 22),
+                    icon: const Icon(CupertinoIcons.fullscreen, size: 19),
                     tooltip: 'Zen Mode',
                     style: IconButton.styleFrom(
                       foregroundColor: brandPurple,
@@ -1463,7 +1097,7 @@ class _FocusViewState extends State<FocusView>
                       onPressed: _resetTimer,
                       iconSize: 22,
                       color: const Color(0xFF64748B),
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const Icon(CupertinoIcons.arrow_counterclockwise, size: 20),
                       tooltip: 'Reset timer',
                     ),
                   ),
@@ -1509,9 +1143,9 @@ class _FocusViewState extends State<FocusView>
                       onPressed: _isRunning ? _pauseTimer : _startTimer,
                       icon: Icon(
                         _isRunning
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        size: 26,
+                            ? CupertinoIcons.pause_fill
+                            : CupertinoIcons.play_fill,
+                        size: 21,
                         color: Colors.white,
                       ),
                       label: Text(
@@ -1567,7 +1201,7 @@ class _FocusViewState extends State<FocusView>
                       },
                       iconSize: 22,
                       color: const Color(0xFF64748B),
-                      icon: const Icon(Icons.skip_next_rounded),
+                      icon: const Icon(CupertinoIcons.forward_end_fill, size: 19),
                       tooltip: 'Finish / Skip interval',
                     ),
                   ),
@@ -2110,263 +1744,137 @@ class _FocusViewState extends State<FocusView>
 
   void _showDailyGoalDialog() {
     var goal = _session.dailyGoalSessions;
-    showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss',
-      barrierColor: Colors.black.withValues(alpha: 0.52),
-      transitionDuration: const Duration(milliseconds: 320),
-      transitionBuilder: (ctx, anim, _, child) {
-        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutBack);
-        return BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: 10 * anim.value,
-            sigmaY: 10 * anim.value,
-          ),
-          child: FadeTransition(
-            opacity: anim,
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.86, end: 1.0).animate(curved),
-              child: child,
-            ),
-          ),
-        );
-      },
-      pageBuilder: (ctx, _, anim) => StatefulBuilder(
-        builder: (ctx, setDialogState) => Center(
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(maxWidth: 380),
-              margin: const EdgeInsets.symmetric(horizontal: 24),
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.24),
-                    blurRadius: 40,
-                    offset: const Offset(0, 16),
+    showWorkMindModalCard<void>(
+      context,
+      barrierLabel: 'Daily Focus Target',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => WorkMindModalCard(
+          badgeLabel: 'DAILY TARGET',
+          title: 'Daily Focus Target',
+          subtitle: 'Set how many Pomodoro sessions you want each day',
+          icon: Icons.track_changes_rounded,
+          palette: WorkMindModalPalette.success,
+          maxWidth: 380,
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: 20,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFE2E8F0),
+                    width: 1.2,
                   ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF10B981), Color(0xFF059669)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(
-                            0xFF059669,
-                          ).withValues(alpha: 0.35),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.track_changes_rounded,
-                      color: Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Daily Focus Target',
-                    style: TextStyle(
-                      fontSize: 18.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1E293B),
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Set how many Pomodoro sessions you want each day',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 14,
-                      horizontal: 20,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: const Color(0xFFF1F5F9),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Column(
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
-                              transitionBuilder: (child, anim) =>
-                                  FadeTransition(
-                                    opacity: anim,
-                                    child: ScaleTransition(
-                                      scale: Tween<double>(
-                                        begin: 0.82,
-                                        end: 1.0,
-                                      ).animate(anim),
-                                      child: child,
-                                    ),
-                                  ),
-                              child: Text(
-                                '$goal',
-                                key: ValueKey<int>(goal),
-                                style: const TextStyle(
-                                  fontSize: 46,
-                                  fontWeight: FontWeight.w900,
-                                  color: Color(0xFF10B981),
-                                  letterSpacing: -1.0,
-                                  height: 1.0,
-                                ),
-                              ),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          transitionBuilder: (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: ScaleTransition(
+                              scale: Tween<double>(
+                                begin: 0.82,
+                                end: 1.0,
+                              ).animate(anim),
+                              child: child,
                             ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'BLOCKS / DAY',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
-                                color: Color(0xFF64748B),
-                              ),
+                          ),
+                          child: Text(
+                            '$goal',
+                            key: ValueKey<int>(goal),
+                            style: const TextStyle(
+                              fontSize: 44,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF10B981),
+                              letterSpacing: -1.0,
+                              height: 1.0,
                             ),
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '≈ ${(goal * _session.workMinutes / 60).toStringAsFixed(1)} hours of deep focus',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF10B981),
+                        const SizedBox(width: 8),
+                        const Text(
+                          'BLOCKS / DAY',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                            color: Color(0xFF64748B),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  SliderTheme(
-                    data: SliderTheme.of(ctx).copyWith(
-                      trackHeight: 6,
-                      activeTrackColor: const Color(0xFF10B981),
-                      inactiveTrackColor: const Color(0xFFE2E8F0),
-                      thumbColor: const Color(0xFF10B981),
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 10,
+                    const SizedBox(height: 8),
+                    Text(
+                      '≈ ${(goal * _session.workMinutes / 60).toStringAsFixed(1)} hours of deep focus',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF10B981),
                       ),
-                      overlayColor: const Color(
-                        0xFF10B981,
-                      ).withValues(alpha: 0.18),
                     ),
-                    child: Slider(
-                      value: goal.toDouble(),
-                      min: 1,
-                      max: 12,
-                      divisions: 11,
-                      onChanged: (v) {
-                        final rounded = v.round();
-                        if (rounded != goal) {
-                          HapticFeedback.selectionClick();
-                          setDialogState(() => goal = rounded);
-                        }
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            side: const BorderSide(color: Color(0xFFE2E8F0)),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            backgroundColor: const Color(0xFFF8FAFC),
-                          ),
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text(
-                            'Cancel',
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Container(
-                          height: 48,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF10B981), Color(0xFF059669)],
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(
-                                  0xFF059669,
-                                ).withValues(alpha: 0.35),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              _session.setDailyGoal(goal);
-                              Navigator.pop(ctx);
-                            },
-                            child: const Text(
-                              'Save Target',
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(height: 14),
+              SliderTheme(
+                data: SliderTheme.of(ctx).copyWith(
+                  trackHeight: 6,
+                  activeTrackColor: const Color(0xFF10B981),
+                  inactiveTrackColor: const Color(0xFFE2E8F0),
+                  thumbColor: const Color(0xFF10B981),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 10,
+                  ),
+                  overlayColor: const Color(0xFF10B981).withValues(alpha: 0.18),
+                ),
+                child: Slider(
+                  value: goal.toDouble(),
+                  min: 1,
+                  max: 12,
+                  divisions: 11,
+                  onChanged: (v) {
+                    final rounded = v.round();
+                    if (rounded != goal) {
+                      HapticFeedback.selectionClick();
+                      setDialogState(() => goal = rounded);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+          footer: Row(
+            children: [
+              Expanded(
+                child: WorkMindSecondaryButton(
+                  label: 'Cancel',
+                  onTap: () => Navigator.pop(ctx),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: WorkMindGradientButton(
+                  label: 'Save Target',
+                  palette: WorkMindModalPalette.success,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    _session.setDailyGoal(goal);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -2795,6 +2303,101 @@ class _FocusViewState extends State<FocusView>
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FocusTargetOptionCard extends StatelessWidget {
+  const _FocusTargetOptionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return BouncingInteractive(
+      scaleFactor: 0.98,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFEEF2FF) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected
+                ? brandPurple.withValues(alpha: 0.45)
+                : const Color(0xFFE2E8F0),
+            width: selected ? 1.5 : 1.1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: selected ? brandPurple : Colors.white,
+                borderRadius: BorderRadius.circular(11),
+                border: selected
+                    ? null
+                    : Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Icon(
+                icon,
+                size: 18,
+                color: selected ? Colors.white : const Color(0xFF64748B),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected ? brandPurple : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Padding(
+                padding: EdgeInsets.only(left: 8),
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  color: brandPurple,
+                  size: 20,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

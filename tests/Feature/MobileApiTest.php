@@ -48,15 +48,70 @@ it('registers a mobile account with a hashed expiring token and normalized email
         'name' => 'Android User', 'email' => ' Android@Example.com ',
         'password' => 'SecurePass1!', 'password_confirmation' => 'SecurePass1!',
         'device_name' => 'Pixel',
-    ])->assertCreated()->assertJsonPath('user.email', 'android@example.com');
+    ])->assertCreated()
+        ->assertJsonPath('user.email', 'android@example.com')
+        ->assertJsonPath('user.onboarding_completed', false);
     $user = User::firstOrFail();
     expect(Hash::check('SecurePass1!', $user->password))->toBeTrue();
-    expect($user->profile->onboarding_completed_at)->not->toBeNull();
+    expect($user->profile->onboarding_completed_at)->toBeNull();
     $token = PersonalAccessToken::firstOrFail();
     expect($token->token)->not->toBe($response->json('token'));
     expect($token->expires_at->isFuture())->toBeTrue();
     $this->withToken($response->json('token'))->getJson('/api/mobile/me')
-        ->assertOk()->assertJsonPath('user.id', $user->id)->assertJsonMissingPath('user.password');
+        ->assertOk()
+        ->assertJsonPath('user.id', $user->id)
+        ->assertJsonPath('user.onboarding_completed', false)
+        ->assertJsonMissingPath('user.password');
+});
+
+it('completes mobile workspace onboarding and updates extended user profile fields', function () {
+    $user = User::factory()->create(['name' => 'Old Mobile Name']);
+    $user->profile()->create();
+    $token = mobileToken($user);
+
+    $this->withToken($token)->getJson('/api/mobile/onboarding')
+        ->assertOk()
+        ->assertJsonPath('user.onboarding_completed', false);
+
+    $this->withToken($token)->postJson('/api/mobile/onboarding', [
+        'name' => 'Sok Dara',
+        'headline' => 'Mobile Software Developer',
+        'bio' => 'Learning clean architecture and APIs.',
+        'city' => 'Phnom Penh',
+        'country' => 'Cambodia',
+        'profile_sections' => ['work', 'study', 'other'],
+        'work_status' => 'employed',
+        'job_title' => 'Software Developer',
+        'company' => 'WorkMind',
+        'industry' => 'Technology',
+        'study_status' => 'student',
+        'education_level' => 'bachelor',
+        'institution' => 'AUB',
+        'field_of_study' => 'Software Engineering',
+        'skills' => ['Laravel', 'Flutter', 'Laravel'],
+        'interests' => ['AI', 'DevOps'],
+        'website' => 'https://example.com',
+        'occupation' => 'software_it',
+        'experience_level' => 'intermediate',
+        'learning_interests' => ['technology', 'languages'],
+        'assistance_areas' => ['technical', 'planning'],
+        'other_needs' => 'Help me structure weekly study milestones.',
+    ])->assertOk()
+        ->assertJsonPath('user.name', 'Sok Dara')
+        ->assertJsonPath('user.onboarding_completed', true)
+        ->assertJsonPath('user.profile.headline', 'Mobile Software Developer')
+        ->assertJsonPath('user.profile.skills', ['Laravel', 'Flutter'])
+        ->assertJsonPath('user.ai_preference.occupation', 'software_it')
+        ->assertJsonMissingPath('user.password');
+
+    $this->withToken($token)->patchJson('/api/mobile/profile', [
+        'name' => 'Sok Dara Updated',
+        'city' => 'Siem Reap',
+        'skills' => 'Flutter, PostgreSQL',
+    ])->assertOk()
+        ->assertJsonPath('user.name', 'Sok Dara Updated')
+        ->assertJsonPath('user.profile.city', 'Siem Reap')
+        ->assertJsonPath('user.profile.skills', ['Flutter', 'PostgreSQL']);
 });
 
 it('uses existing web accounts and rejects incorrect credentials', function () {

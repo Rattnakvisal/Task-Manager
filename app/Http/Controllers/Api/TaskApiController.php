@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Task;
+use App\Services\TaskAlertDispatcher;
 use Illuminate\Http\Request;
 
 class TaskApiController extends Controller
@@ -88,6 +89,13 @@ class TaskApiController extends Controller
             'user_id' => $request->user()->id,
         ]);
 
+        app(TaskAlertDispatcher::class)->notifyTaskCreated(
+            user: $request->user(),
+            task: $task,
+            source: $this->alertSource($request),
+            excludeDeviceToken: $this->senderDeviceToken($request),
+        );
+
         return response()->json([
             'message' => 'Task created successfully.',
             'task' => $this->serializeTask($task),
@@ -105,6 +113,16 @@ class TaskApiController extends Controller
     {
         $this->ensureTaskOwner($request, $task);
         $task->update($this->validated($request));
+
+        $dispatcher = app(TaskAlertDispatcher::class);
+        $source = $this->alertSource($request);
+        $excludeToken = $this->senderDeviceToken($request);
+
+        if ($task->wasChanged('status') && $task->status === 'completed') {
+            $dispatcher->notifyTaskCompleted($request->user(), $task, $source, $excludeToken);
+        } elseif ($task->wasChanged(['title', 'priority', 'status', 'due_date', 'end_date'])) {
+            $dispatcher->notifyTaskUpdated($request->user(), $task, $source, $excludeToken);
+        }
 
         return response()->json([
             'message' => 'Task updated successfully.',
@@ -243,5 +261,17 @@ class TaskApiController extends Controller
     private function ensureTaskOwner(Request $request, Task $task): void
     {
         abort_unless($task->user_id === $request->user()->id, 404);
+    }
+
+    private function alertSource(Request $request): string
+    {
+        return $request->is('api/mobile/*') ? 'mobile' : 'web';
+    }
+
+    private function senderDeviceToken(Request $request): ?string
+    {
+        $token = trim((string) $request->header('X-FCM-Token', ''));
+
+        return $token === '' ? null : $token;
     }
 }

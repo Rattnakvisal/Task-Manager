@@ -10,6 +10,7 @@ import '../app.dart';
 import '../models/app_user.dart';
 import '../models/task.dart';
 import '../services/api_exception.dart';
+import '../services/push_notification_service.dart';
 import '../state/app_state.dart';
 import '../state/streak_manager.dart';
 import '../utils/task_helpers.dart';
@@ -23,7 +24,9 @@ import '../widgets/task_clipboard_graphic.dart';
 import '../widgets/task_status_widgets.dart';
 
 import 'focus_view.dart';
+import 'notifications_sheet.dart';
 import 'profile_view.dart';
+import 'task_detail_screen.dart';
 import 'task_editor.dart';
 
 class HomeShell extends StatefulWidget {
@@ -38,10 +41,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   String _query = '', _status = 'all', _priority = 'all';
   String? _error;
   bool _requestedInitialTasks = false;
+  bool _pullRefreshTriggered = false;
   final _search = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final Set<String> _collapsedSections = {};
   Timer? _searchDebounce;
+  StreamSubscription<RealtimeAlertEvent>? _alertSub;
   DateTime? _lastRefresh;
   DateTime _selectedDay = dateOnly(DateTime.now());
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
@@ -51,12 +56,37 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _attachRealtimeListeners();
+  }
+
+  void _attachRealtimeListeners() {
+    _alertSub?.cancel();
+    _alertSub = state.incomingAlerts.listen(_onRealtimeAlert);
+    state.startRealtimeSync();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final pending = state.takePendingTapAlert();
+      if (pending != null) {
+        unawaited(_onRealtimeAlert(pending));
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.state != widget.state) {
+      oldWidget.state.stopRealtimeSync();
+      _attachRealtimeListeners();
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _searchDebounce?.cancel();
+    _alertSub?.cancel();
+    state.stopRealtimeSync();
     _search.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -64,12 +94,126 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
-    if (lifecycle == AppLifecycleState.resumed &&
-        state.user != null &&
-        (_lastRefresh == null ||
-            DateTime.now().difference(_lastRefresh!) >
-                const Duration(seconds: 30))) {
-      _refresh();
+    if (lifecycle == AppLifecycleState.resumed) {
+      state.startRealtimeSync();
+      if (state.user != null &&
+          (_lastRefresh == null ||
+              DateTime.now().difference(_lastRefresh!) >
+                  const Duration(seconds: 30))) {
+        _refresh();
+      } else if (state.user != null && state.enableRealtimePolling) {
+        unawaited(state.loadAlerts(detectNew: true));
+      }
+    } else if (lifecycle == AppLifecycleState.paused ||
+        lifecycle == AppLifecycleState.detached) {
+      state.stopRealtimeSync();
+    }
+  }
+
+  Future<void> _onRealtimeAlert(RealtimeAlertEvent event) async {
+    if (!mounted) return;
+    if (event.tapped) {
+      if (event.notificationId.isNotEmpty) {
+        unawaited(state.markAlertRead(event.notificationId));
+      }
+      await _openAlertTarget(event.taskId);
+      return;
+    }
+
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      unawaited(HapticFeedback.mediumImpact());
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+        backgroundColor: const Color(0xFF1E1B4B),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        content: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                CupertinoIcons.bell_fill,
+                color: Colors.white,
+                size: 18,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (event.body.trim().isNotEmpty)
+                    Text(
+                      event.body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withValues(alpha: 0.85),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        action: SnackBarAction(
+          label: event.taskId != null ? 'View' : 'Alerts',
+          textColor: const Color(0xFFA5B4FC),
+          onPressed: () {
+            if (event.notificationId.isNotEmpty) {
+              unawaited(state.markAlertRead(event.notificationId));
+            }
+            if (event.taskId != null) {
+              unawaited(_openAlertTarget(event.taskId));
+            } else {
+              _showReminders();
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAlertTarget(int? taskId) async {
+    if (!mounted) return;
+    if (taskId == null) {
+      _showReminders();
+      return;
+    }
+    var match = state.tasks.where((t) => t.id == taskId).firstOrNull;
+    if (match == null) {
+      try {
+        await state.refresh();
+      } catch (_) {}
+      if (!mounted) return;
+      match = state.tasks.where((t) => t.id == taskId).firstOrNull;
+    }
+    if (match != null) {
+      _viewDetail(match);
+    } else {
+      _message('This task is no longer available.');
     }
   }
 
@@ -109,6 +253,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           state.refresh(),
           state.streak.checkIn(userId: state.user?.id),
         ]);
+        if (state.enableRealtimePolling) {
+          unawaited(state.loadAlerts());
+        }
       }
       _lastRefresh = DateTime.now();
     } catch (e) {
@@ -222,10 +369,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _message(String value) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(value)));
+  void _viewDetail(Task task) {
+    if (state.isTaskBusy(task.id)) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TaskDetailScreen(state: state, task: task),
+      ),
+    );
+  }
+
   void _edit([Task? task]) {
     if (task != null && state.isTaskBusy(task.id)) return;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      CupertinoPageRoute<void>(
         builder: (_) => TaskEditor(state: state, task: task),
       ),
     );
@@ -271,7 +427,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             child: TaskCard(
               task: task,
               busy: state.isTaskBusy(task.id),
-              onTap: () => _edit(task),
+              onTap: () => _viewDetail(task),
+              onEdit: () => _edit(task),
               onToggle: () => _toggle(task),
               onDelete: () => _deleteTask(task),
               onToggleSubtask: (index) =>
@@ -355,17 +512,35 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     child: IndexedStack(
                       index: _tab == 3 ? 1 : 0,
                       children: [
-                        RefreshIndicator(
-                          color: brandPurple,
-                          backgroundColor: Colors.white,
-                          strokeWidth: 2.5,
-                          onRefresh: sessionReady ? _refresh : state.initialize,
+                        NotificationListener<ScrollNotification>(
+                          onNotification: (notification) {
+                            if (notification is ScrollUpdateNotification &&
+                                notification.metrics.axis == Axis.vertical &&
+                                notification.metrics.pixels <= -64 &&
+                                !_pullRefreshTriggered &&
+                                !state.busy) {
+                              _pullRefreshTriggered = true;
+                              HapticFeedback.mediumImpact();
+                              final action = sessionReady
+                                  ? _refresh()
+                                  : state.initialize();
+                              action.whenComplete(() {
+                                if (mounted) _pullRefreshTriggered = false;
+                              });
+                            } else if (notification is ScrollEndNotification &&
+                                !state.busy) {
+                              _pullRefreshTriggered = false;
+                            }
+                            return false;
+                          },
                           child: MotionSwitcher(
                             child: CustomScrollView(
                               key: PageStorageKey(
                                 'tab-$_tab-${state.hasLoadedTasks || state.tasks.isNotEmpty || _tab == 4}',
                               ),
-                              physics: const AlwaysScrollableScrollPhysics(),
+                              physics: const BouncingScrollPhysics(
+                                parent: AlwaysScrollableScrollPhysics(),
+                              ),
                               slivers: [
                                 SliverPadding(
                                   padding: EdgeInsets.fromLTRB(
@@ -435,38 +610,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 ],
               ),
             ),
-            // Refresh status floats above content; it never reserves header space.
-            if (state.busy && state.hasLoadedTasks && _tab != 3)
-              Positioned(
-                bottom: 16,
-                left: 16,
-                right: 16,
-                child: IgnorePointer(
-                  child: TaskEntrance(
-                    child: Center(
-                      child: Material(
-                        elevation: 4,
-                        shadowColor: const Color(0x185B4DFF),
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CupertinoActivityIndicator(radius: 7, color: brandPurple),
-                              SizedBox(width: 8),
-                              Text('Syncing workspace…', style: TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w600, color: brandPurple,
-                              )),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
         floatingActionButton: ExcludeSemantics(
@@ -503,7 +646,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       ],
                     ),
                     child: const Center(
-                      child: Icon(Icons.add_rounded, size: 34, color: Colors.white),
+                      child: Icon(CupertinoIcons.add, size: 28, color: Colors.white),
                     ),
                   ),
                 ),
@@ -516,13 +659,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           onItemSelected: (value) { if (sessionReady) _selectTab(value); },
           items: [
             const TaskbarItem(
-              icon: Icons.home_outlined,
-              selectedIcon: Icons.home_rounded,
+              icon: CupertinoIcons.house,
+              selectedIcon: CupertinoIcons.house_fill,
               label: 'Home',
             ),
             TaskbarItem(
-              icon: Icons.checklist_outlined,
-              selectedIcon: Icons.checklist_rounded,
+              icon: CupertinoIcons.checkmark_square,
+              selectedIcon: CupertinoIcons.checkmark_square_fill,
               label: 'Tasks',
               badge: state.tasks.any(
                 (t) => !t.completed && (t.priority == 'high' || t.overdue),
@@ -531,18 +674,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   : null,
             ),
             const TaskbarItem(
-              icon: Icons.calendar_month_outlined,
-              selectedIcon: Icons.calendar_month_rounded,
+              icon: CupertinoIcons.calendar,
+              selectedIcon: CupertinoIcons.calendar_today,
               label: 'Calendar',
             ),
             const TaskbarItem(
-              icon: Icons.center_focus_weak_rounded,
-              selectedIcon: Icons.center_focus_strong_rounded,
+              icon: CupertinoIcons.timer,
+              selectedIcon: CupertinoIcons.timer_fill,
               label: 'Focus',
             ),
             const TaskbarItem(
-              icon: Icons.person_outline_rounded,
-              selectedIcon: Icons.person_rounded,
+              icon: CupertinoIcons.person,
+              selectedIcon: CupertinoIcons.person_fill,
               label: 'Profile',
             ),
           ],
@@ -566,7 +709,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 20),
           if (state.starting || state.busy)
-            const TaskLoadingPlaceholder()
+            const HomeBodySkeleton()
           else
             const EmptyTasks(
               title: 'Let’s reconnect',
@@ -692,38 +835,57 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           children: [
             const SizedBox(height: 6),
             // 1. Header: Avatar + "Hello, Chun 👋" + "Plan · Organize · Get Things Done" + Bell
-            _buildHomeMockupHeader(user),
-            const SizedBox(height: 18),
-
-            // 2. Hero Slideshow / Carousel (Interactive, Auto-playing & Swipeable)
-            HomeHeroSlideshow(
-              total: total,
-              completed: completed,
-              streak: state.streak,
-              onOpenTasks: () => _selectTab(1),
-              onOpenFocus: () => _selectTab(3),
-              onOpenStreak: () =>
-                  showStreakCelebrationSheet(context, state.streak),
+            StaggeredSectionEntrance(
+              index: 0,
+              child: _buildHomeMockupHeader(user),
             ),
             const SizedBox(height: 18),
 
-            // 3. "Today's Plan" Timeline Card with connecting line & status badges
-            _buildTodaysPlanCard(state.tasks),
-            const SizedBox(height: 18),
+            if (state.busy)
+              const HomeBodySkeleton()
+            else ...[
+              // 2. Hero Slideshow / Carousel (Interactive, Auto-playing & Swipeable)
+              StaggeredSectionEntrance(
+                index: 1,
+                child: HomeHeroSlideshow(
+                  total: total,
+                  completed: completed,
+                  streak: state.streak,
+                  onOpenTasks: () => _selectTab(1),
+                  onOpenFocus: () => _selectTab(3),
+                  onOpenStreak: () =>
+                      showStreakCelebrationSheet(context, state.streak),
+                ),
+              ),
+              const SizedBox(height: 18),
 
-            // 4. Middle Row: "My Progress" (Donut Chart) + "Streak" (Live Animated Daily Streak)
-            _buildMockupProgressAndStreakRow(
-              total: total,
-              completed: completed,
-              inProgress: inProgressCount,
-              pending: pendingCount,
-              progressRatio: progressRatio,
-              streak: state.streak,
-            ),
-            const SizedBox(height: 18),
+              // 3. "Today's Plan" Timeline Card with connecting line & status badges
+              StaggeredSectionEntrance(
+                index: 2,
+                child: _buildTodaysPlanCard(state.tasks),
+              ),
+              const SizedBox(height: 18),
 
-            // 6. "Upcoming Tasks" Card with bullet dots & category tags
-            _buildUpcomingTasksCard(state.tasks),
+              // 4. Middle Row: "My Progress" (Donut Chart) + "Streak" (Live Animated Daily Streak)
+              StaggeredSectionEntrance(
+                index: 3,
+                child: _buildMockupProgressAndStreakRow(
+                  total: total,
+                  completed: completed,
+                  inProgress: inProgressCount,
+                  pending: pendingCount,
+                  progressRatio: progressRatio,
+                  streak: state.streak,
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // 6. "Upcoming Tasks" Card with bullet dots & category tags
+              StaggeredSectionEntrance(
+                index: 4,
+                child: _buildUpcomingTasksCard(state.tasks),
+              ),
+            ],
             const SizedBox(height: 28),
           ],
         ),
@@ -814,52 +976,81 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
 
         // Notification Bell Button
-        BouncingInteractive(
-          onTap: _showReminders,
-          scaleFactor: 0.92,
-          child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFFE2E8F0),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Icon(
-                  Icons.notifications_outlined,
-                  color: Color(0xFF1E293B),
-                  size: 22,
-                ),
-                if (_reminders.isNotEmpty)
-                  Positioned(
-                    top: 10,
-                    right: 11,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5),
-                      ),
-                    ),
+        Builder(
+          builder: (context) {
+            final badgeCount = state.unreadAlertCount + state.unreadReminderCount;
+            final hasBellActivity = badgeCount > 0;
+
+            return BouncingInteractive(
+              key: const ValueKey('home-notification-bell'),
+              onTap: _showReminders,
+              scaleFactor: 0.92,
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: const Color(0xFFE2E8F0),
+                    width: 1,
                   ),
-              ],
-            ),
-          ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    Icon(
+                      hasBellActivity
+                          ? CupertinoIcons.bell_fill
+                          : CupertinoIcons.bell,
+                      color: const Color(0xFF1E293B),
+                      size: 21,
+                      semanticLabel: 'Open notifications',
+                    ),
+                    if (hasBellActivity)
+                      Positioned(
+                        top: 5,
+                        right: 5,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF3B30),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: Colors.white,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              badgeCount > 99 ? '99+' : '$badgeCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                height: 1.1,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -897,13 +1088,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEEF2FF),
-                  borderRadius: BorderRadius.circular(12),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFEEF2FF), Color(0xFFE0E7FF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(11),
                 ),
                 child: const Icon(
-                  Icons.calendar_month_rounded,
+                  CupertinoIcons.calendar_today,
                   color: Color(0xFF4F46E5),
-                  size: 20,
+                  size: 19,
                 ),
               ),
               const SizedBox(width: 12),
@@ -950,8 +1145,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         fontSize: 13,
                       ),
                     ),
-                    SizedBox(width: 4),
-                    Icon(Icons.arrow_forward_rounded, size: 14),
+                    SizedBox(width: 3),
+                    Icon(CupertinoIcons.chevron_right, size: 13),
                   ],
                 ),
               ),
@@ -960,27 +1155,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           const SizedBox(height: 18),
 
           // Timeline items
-          if (state.busy && !state.hasLoadedTasks)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    CupertinoActivityIndicator(radius: 8, color: Color(0xFF4F46E5)),
-                    SizedBox(width: 10),
-                    Text(
-                      'Loading today\'s schedule…',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
+          if (state.busy)
+            const TaskLoadingPlaceholder(itemCount: 2)
           else if (planTasks.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -998,7 +1174,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     const SizedBox(height: 8),
                     TextButton.icon(
                       onPressed: () => _edit(),
-                      icon: const Icon(Icons.add_rounded, size: 16),
+                      icon: const Icon(CupertinoIcons.add, size: 16),
                       label: const Text('Add Task to Today'),
                       style: TextButton.styleFrom(foregroundColor: brandPurple),
                     ),
@@ -1024,7 +1200,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final timeStr = _formatTimelineTime(task.dueDate, index);
 
     return InkWell(
-      onTap: () => _edit(task),
+      onTap: () => _viewDetail(task),
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1051,9 +1227,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
-                                Icons.check_rounded,
+                                CupertinoIcons.checkmark_alt,
                                 color: Colors.white,
-                                size: 15,
+                                size: 14,
                               ),
                             )
                           : isInProgress
@@ -1160,7 +1336,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    Icons.checklist_rounded,
+                                    CupertinoIcons.list_bullet,
                                     size: 11,
                                     color: task.completedSubtasks ==
                                             task.subtasks.length
@@ -1243,144 +1419,163 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         // Left: My Progress Card
         Expanded(
           flex: 6,
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0xFFF1F5F9), width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.025),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEEF2FF),
-                        borderRadius: BorderRadius.circular(8),
+          child: BouncingInteractive(
+            onTap: () => _selectTab(1),
+            scaleFactor: 0.97,
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFF1F5F9), width: 1.2),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.025),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEEF2FF),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: const Icon(
+                          CupertinoIcons.chart_bar_alt_fill,
+                          color: Color(0xFF5B4DFF),
+                          size: 15,
+                        ),
                       ),
-                      child: const Icon(
-                        Icons.bar_chart_rounded,
-                        color: Color(0xFF6366F1),
-                        size: 16,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'My Progress',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF0F172A),
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          Text(
-                            "This week's completion",
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    // Donut circular progress ring
-                    SizedBox(
-                      width: 78,
-                      height: 78,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          SizedBox(
-                            width: 78,
-                            height: 78,
-                            child: CircularProgressIndicator(
-                              value: progressRatio > 0 ? progressRatio : 0.05,
-                              strokeWidth: 8,
-                              strokeCap: StrokeCap.round,
-                              backgroundColor: const Color(0xFFEEF2FF),
-                              valueColor: const AlwaysStoppedAnimation<Color>(
-                                Color(0xFF4F46E5),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'My Progress',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF0F172A),
+                                letterSpacing: -0.2,
                               ),
                             ),
+                            Text(
+                              "This week's completion",
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      // Animated Donut circular progress ring
+                      SizedBox(
+                        width: 78,
+                        height: 78,
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(
+                            begin: 0.0,
+                            end: progressRatio > 0 ? progressRatio : 0.04,
                           ),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${(progressRatio * 100).toInt()}%',
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF0F172A),
-                                  letterSpacing: -0.4,
+                          duration: motionDuration(context, 750),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, animRatio, _) {
+                            final pct = (progressRatio * 100).round();
+                            return Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 78,
+                                  height: 78,
+                                  child: CircularProgressIndicator(
+                                    value: animRatio,
+                                    strokeWidth: 8,
+                                    strokeCap: StrokeCap.round,
+                                    backgroundColor: const Color(0xFFEEF2FF),
+                                    valueColor:
+                                        const AlwaysStoppedAnimation<Color>(
+                                      Color(0xFF4F46E5),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              const Text(
-                                'Completed',
-                                style: TextStyle(
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF64748B),
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AnimatedNumericText(
+                                      value: pct,
+                                      builder: (context, animatedPct) => Text(
+                                        '$animatedPct%',
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF0F172A),
+                                          letterSpacing: -0.4,
+                                        ),
+                                      ),
+                                    ),
+                                    const Text(
+                                      'Completed',
+                                      style: TextStyle(
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            );
+                          },
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    // Legend
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _progressLegendItem(
-                            icon: Icons.check_circle_rounded,
-                            iconColor: const Color(0xFF10B981),
-                            count: completed,
-                            label: 'Done',
-                          ),
-                          const SizedBox(height: 6),
-                          _progressLegendItem(
-                            icon: Icons.radio_button_checked_rounded,
-                            iconColor: const Color(0xFF7C3AED),
-                            count: inProgress,
-                            label: 'In Progress',
-                          ),
-                          const SizedBox(height: 6),
-                          _progressLegendItem(
-                            icon: Icons.radio_button_unchecked_rounded,
-                            iconColor: const Color(0xFF94A3B8),
-                            count: pending,
-                            label: 'To Do',
-                          ),
-                        ],
+                      const SizedBox(width: 14),
+                      // Legend with Cupertino iOS Icons
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _progressLegendItem(
+                              icon: CupertinoIcons.checkmark_circle_fill,
+                              iconColor: const Color(0xFF10B981),
+                              count: completed,
+                              label: 'Done',
+                            ),
+                            const SizedBox(height: 6),
+                            _progressLegendItem(
+                              icon: CupertinoIcons.play_circle_fill,
+                              iconColor: const Color(0xFF7C3AED),
+                              count: inProgress,
+                              label: 'In Progress',
+                            ),
+                            const SizedBox(height: 6),
+                            _progressLegendItem(
+                              icon: CupertinoIcons.circle,
+                              iconColor: const Color(0xFF94A3B8),
+                              count: pending,
+                              label: 'To Do',
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1500,9 +1695,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   ],
                 ),
                 child: const Icon(
-                  Icons.event_note_rounded,
+                  CupertinoIcons.calendar_badge_plus,
                   color: Color(0xFF4F46E5),
-                  size: 20,
+                  size: 19,
                 ),
               ),
               const SizedBox(width: 12),
@@ -1547,7 +1742,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                icon: const Icon(Icons.calendar_month_rounded, size: 14),
+                icon: const Icon(CupertinoIcons.calendar, size: 14),
                 label: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1560,7 +1755,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       ),
                     ),
                     SizedBox(width: 3),
-                    Icon(Icons.arrow_forward_rounded, size: 13),
+                    Icon(CupertinoIcons.chevron_right, size: 12),
                   ],
                 ),
               ),
@@ -1569,28 +1764,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           const SizedBox(height: 16),
 
           // Items
-          if (state.busy && !state.hasLoadedTasks)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    CupertinoActivityIndicator(
-                        radius: 8, color: Color(0xFF4F46E5)),
-                    SizedBox(width: 10),
-                    Text(
-                      'Loading upcoming tasks…',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
+          if (state.busy)
+            const TaskLoadingPlaceholder(itemCount: 2)
           else if (upcoming.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1605,9 +1780,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: const Icon(
-                        Icons.event_available_rounded,
+                        CupertinoIcons.calendar_today,
                         color: Color(0xFF64748B),
-                        size: 24,
+                        size: 22,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -1636,7 +1811,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       children: [
                         FilledButton.icon(
                           onPressed: () => _edit(),
-                          icon: const Icon(Icons.add_rounded, size: 16),
+                          icon: const Icon(CupertinoIcons.add, size: 15),
                           label: const Text('Add Task',
                               style: TextStyle(
                                   fontSize: 12.5, fontWeight: FontWeight.w700)),
@@ -1651,7 +1826,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         ),
                         OutlinedButton.icon(
                           onPressed: () => _openCalendarForDate(today),
-                          icon: const Icon(Icons.calendar_month_rounded,
+                          icon: const Icon(CupertinoIcons.calendar,
                               size: 15),
                           label: const Text('Open Calendar',
                               style: TextStyle(
@@ -1699,7 +1874,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => _edit(task),
+          onTap: () => _viewDetail(task),
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -1805,7 +1980,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.access_time_rounded,
+                                CupertinoIcons.clock,
                                 size: 12.5,
                                 color: dateMeta.accentColor,
                               ),
@@ -1909,8 +2084,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                             mainAxisSize: MainAxisSize.min,
                             children: const [
                               Icon(
-                                Icons.calendar_month_outlined,
-                                size: 12.5,
+                                CupertinoIcons.calendar,
+                                size: 12,
                                 color: Color(0xFF4F46E5),
                               ),
                               SizedBox(width: 3),
@@ -2097,8 +2272,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               duration: motionDuration(context, 240),
               curve: Curves.easeOutCubic,
               child: const Icon(
-                Icons.keyboard_arrow_up_rounded,
-                size: 22,
+                CupertinoIcons.chevron_up,
+                size: 19,
                 color: Color(0xFF6B7280),
               ),
             ),
@@ -2142,7 +2317,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 child: TaskCard(
                   task: task,
                   busy: state.isTaskBusy(task.id),
-                  onTap: () => _edit(task),
+                  onTap: () => _viewDetail(task),
+                  onEdit: () => _edit(task),
                   onToggle: () => _toggle(task),
                   onDelete: () => _deleteTask(task),
                   onToggleSubtask: (index) =>
@@ -2162,93 +2338,73 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 
   void _showPriorityFilterSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE5E7EB),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Filter by Priority',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF1B1D28),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  leading: const Icon(Icons.all_inclusive_rounded, color: brandPurple),
-                  title: const Text('All priorities', style: TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: _priority == 'all'
-                      ? const Icon(Icons.check_rounded, color: brandPurple)
-                      : null,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  onTap: () {
-                    setState(() => _priority = 'all');
-                    Navigator.pop(context);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.flag_rounded, color: Color(0xFFEF4444)),
-                  title: const Text('High priority', style: TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: _priority == 'high'
-                      ? const Icon(Icons.check_rounded, color: brandPurple)
-                      : null,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  onTap: () {
-                    setState(() => _priority = 'high');
-                    Navigator.pop(context);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.outlined_flag_rounded, color: Color(0xFFF59E0B)),
-                  title: const Text('Medium priority', style: TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: _priority == 'medium'
-                      ? const Icon(Icons.check_rounded, color: brandPurple)
-                      : null,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  onTap: () {
-                    setState(() => _priority = 'medium');
-                    Navigator.pop(context);
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(Icons.flag_outlined, color: Color(0xFF10B981)),
-                  title: const Text('Low priority', style: TextStyle(fontWeight: FontWeight.w600)),
-                  trailing: _priority == 'low'
-                      ? const Icon(Icons.check_rounded, color: brandPurple)
-                      : null,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  onTap: () {
-                    setState(() => _priority = 'low');
-                    Navigator.pop(context);
-                  },
-                ),
-              ],
+    showWorkMindModalCard<void>(
+      context,
+      barrierLabel: 'Filter by Priority',
+      builder: (ctx) => WorkMindModalCard(
+        badgeLabel: 'FILTER TASKS',
+        title: 'Filter by Priority',
+        subtitle: 'Focus on tasks matching your selected priority level.',
+        icon: CupertinoIcons.slider_horizontal_3,
+        palette: WorkMindModalPalette.brand,
+        maxWidth: 380,
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _PriorityFilterOptionCard(
+              icon: CupertinoIcons.sparkles,
+              tint: brandPurple,
+              label: 'All priorities',
+              subtitle: 'Show every task regardless of priority',
+              selected: _priority == 'all',
+              onTap: () {
+                setState(() => _priority = 'all');
+                Navigator.pop(ctx);
+              },
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 8),
+            _PriorityFilterOptionCard(
+              icon: CupertinoIcons.flag_fill,
+              tint: const Color(0xFFEF4444),
+              label: 'High priority',
+              subtitle: 'Urgent and time-critical tasks first',
+              selected: _priority == 'high',
+              onTap: () {
+                setState(() => _priority = 'high');
+                Navigator.pop(ctx);
+              },
+            ),
+            const SizedBox(height: 8),
+            _PriorityFilterOptionCard(
+              icon: CupertinoIcons.flag_fill,
+              tint: const Color(0xFFF59E0B),
+              label: 'Medium priority',
+              subtitle: 'Important regular work and study items',
+              selected: _priority == 'medium',
+              onTap: () {
+                setState(() => _priority = 'medium');
+                Navigator.pop(ctx);
+              },
+            ),
+            const SizedBox(height: 8),
+            _PriorityFilterOptionCard(
+              icon: CupertinoIcons.flag,
+              tint: const Color(0xFF10B981),
+              label: 'Low priority',
+              subtitle: 'Flexible tasks for spare momentum',
+              selected: _priority == 'low',
+              onTap: () {
+                setState(() => _priority = 'low');
+                Navigator.pop(ctx);
+              },
+            ),
+          ],
+        ),
+        footer: WorkMindSecondaryButton(
+          label: 'Close',
+          onTap: () => Navigator.pop(ctx),
+        ),
+      ),
     );
   }
 
@@ -2345,9 +2501,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         ],
                       ),
                       child: const Icon(
-                        Icons.search_rounded,
+                        CupertinoIcons.search,
                         color: Color(0xFF1B1D28),
-                        size: 20,
+                        size: 19,
                       ),
                     ),
                   ),
@@ -2374,9 +2530,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         ],
                       ),
                       child: const Icon(
-                        Icons.tune_rounded,
+                        CupertinoIcons.slider_horizontal_3,
                         color: Color(0xFF1B1D28),
-                        size: 20,
+                        size: 19,
                       ),
                     ),
                   ),
@@ -2393,7 +2549,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   _tasksFilterPill(
                     label: 'All',
                     count: totalTasks,
-                    icon: Icons.layers_rounded,
+                    icon: CupertinoIcons.square_grid_2x2_fill,
                     iconColor: brandPurple,
                     isSelected: _status == 'all',
                     onTap: () => setState(() => _status = 'all'),
@@ -2402,7 +2558,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   _tasksFilterPill(
                     label: 'Todo',
                     count: todoTasksCount,
-                    icon: Icons.radio_button_unchecked_rounded,
+                    icon: CupertinoIcons.circle,
                     iconColor: const Color(0xFF3864ED),
                     isSelected: _status == 'pending',
                     onTap: () => setState(() => _status = 'pending'),
@@ -2411,7 +2567,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   _tasksFilterPill(
                     label: 'In Progress',
                     count: inProgressTasksCount,
-                    icon: Icons.play_arrow_outlined,
+                    icon: CupertinoIcons.play_circle,
                     iconColor: const Color(0xFFF59E0B),
                     isSelected: _status == 'in_progress',
                     onTap: () => setState(() => _status = 'in_progress'),
@@ -2420,7 +2576,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   _tasksFilterPill(
                     label: 'Done',
                     count: doneTasksCount,
-                    icon: Icons.check_circle_outline_rounded,
+                    icon: CupertinoIcons.checkmark_circle,
                     iconColor: const Color(0xFF10B981),
                     isSelected: _status == 'completed',
                     onTap: () => setState(() => _status = 'completed'),
@@ -2523,13 +2679,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                     color: Color(0xFF9CA3AF),
                   ),
                   prefixIcon: const Icon(
-                    Icons.search_rounded,
+                    CupertinoIcons.search,
                     color: Color(0xFF7E8494),
-                    size: 20,
+                    size: 19,
                   ),
                   suffixIcon: _query.isNotEmpty
                       ? IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18),
+                          icon: const Icon(CupertinoIcons.xmark_circle_fill, size: 17),
                           onPressed: () {
                             _search.clear();
                             _searchTasks('');
@@ -2579,7 +2735,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
       ),
 
-      if (!hasAnyTasks)
+      if (state.busy)
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: TaskLoadingPlaceholder(),
+          ),
+        )
+      else if (!hasAnyTasks)
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.only(top: 32),
@@ -2597,28 +2760,28 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           sectionKey: 'high',
           title: 'High Priority',
           tasks: sectionHigh,
-          icon: Icons.flag_rounded,
+          icon: CupertinoIcons.flag_fill,
           iconColor: const Color(0xFFEF4444),
         ),
         ..._buildTaskSection(
           sectionKey: 'in_progress',
           title: 'In Progress',
           tasks: sectionInProgress,
-          icon: Icons.play_arrow_outlined,
+          icon: CupertinoIcons.play_circle_fill,
           iconColor: const Color(0xFFF59E0B),
         ),
         ..._buildTaskSection(
           sectionKey: 'todo',
           title: 'Todo',
           tasks: sectionTodo,
-          icon: Icons.radio_button_unchecked_rounded,
+          icon: CupertinoIcons.circle,
           iconColor: const Color(0xFF3864ED),
         ),
         ..._buildTaskSection(
           sectionKey: 'done',
           title: 'Done',
           tasks: sectionDone,
-          icon: Icons.check_circle_outline_rounded,
+          icon: CupertinoIcons.checkmark_circle_fill,
           iconColor: const Color(0xFF10B981),
         ),
       ],
@@ -2692,7 +2855,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                         ),
                         onPressed: () =>
                             _openCalendarForDate(DateTime.now()),
-                        icon: const Icon(Icons.today_rounded, size: 14),
+                        icon: const Icon(CupertinoIcons.calendar_today, size: 14),
                         label: const Text('Today',
                             style: TextStyle(
                                 fontWeight: FontWeight.w700, fontSize: 12)),
@@ -2716,7 +2879,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                   _month.month - 1,
                                 ),
                               ),
-                              icon: const Icon(Icons.chevron_left_rounded, size: 22, color: Color(0xFF1C1C1E)),
+                              icon: const Icon(CupertinoIcons.chevron_left, size: 18, color: Color(0xFF1C1C1E)),
                             ),
                             Container(width: 0.5, height: 18, color: const Color(0x22000000)),
                             IconButton(
@@ -2729,7 +2892,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                                   _month.month + 1,
                                 ),
                               ),
-                              icon: const Icon(Icons.chevron_right_rounded, size: 22, color: Color(0xFF1C1C1E)),
+                              icon: const Icon(CupertinoIcons.chevron_right, size: 18, color: Color(0xFF1C1C1E)),
                             ),
                           ],
                         ),
@@ -2879,11 +3042,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           ],
         ),
       ),
-      _cards(
-        selected,
-        emptyTitle: 'Your day is clear',
-        emptyMessage: 'No tasks are due on this date.',
-      ),
+      if (state.busy)
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(top: 18),
+            child: TaskLoadingPlaceholder(),
+          ),
+        )
+      else
+        _cards(
+          selected,
+          emptyTitle: 'Your day is clear',
+          emptyMessage: 'No tasks are due on this date.',
+        ),
     ];
   }
 
@@ -2892,66 +3063,108 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     onOpenFocus: () => _selectTab(3),
   );
 
-  List<Task> get _reminders {
-    final today = dateOnly(DateTime.now());
-    final tomorrow = today.add(const Duration(days: 1));
-    return _sorted(
-      state.tasks.where(
-        (t) => !t.completed && (t.endDate == today || t.endDate == tomorrow),
+  void _showReminders() {
+    unawaited(state.loadAlerts());
+    showWorkMindModalCard<void>(
+      context,
+      barrierLabel: 'Notifications',
+      builder: (_) => NotificationsSheet(
+        state: state,
+        onOpenTask: (taskId) => unawaited(_openAlertTarget(taskId)),
       ),
     );
   }
+}
 
-  void _showReminders() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .65,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+class _PriorityFilterOptionCard extends StatelessWidget {
+  const _PriorityFilterOptionCard({
+    required this.icon,
+    required this.tint,
+    required this.label,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color tint;
+  final String label;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return BouncingInteractive(
+      scaleFactor: 0.98,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFEEF2FF) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected
+                ? brandPurple.withValues(alpha: 0.45)
+                : const Color(0xFFE2E8F0),
+            width: selected ? 1.5 : 1.1,
+          ),
+        ),
+        child: Row(
           children: [
-            const Text(
-              'Due reminders',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Tasks ending today or tomorrow.',
-              style: TextStyle(color: Colors.blueGrey),
-            ),
-            const SizedBox(height: 20),
-            if (_reminders.isEmpty)
-              const EmptyTasks(
-                title: 'You’re all caught up',
-                message: 'No tasks are ending today or tomorrow.',
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: tint.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(11),
               ),
-            for (final task in _reminders)
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFFEAF0FF),
-                  child: Icon(
-                    Icons.notifications_active_outlined,
-                    color: brandBlue,
+              child: Icon(icon, size: 18, color: tint),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                      color: selected ? brandPurple : const Color(0xFF0F172A),
+                    ),
                   ),
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              const Padding(
+                padding: EdgeInsets.only(left: 8),
+                child: Icon(
+                  CupertinoIcons.checkmark_alt_circle_fill,
+                  size: 20,
+                  color: brandPurple,
                 ),
-                title: Text(task.title),
-                subtitle: Text(
-                  'Ends ${DateFormat('MMM d').format(task.endDate!)}',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _edit(task);
-                },
               ),
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _CircularProgressDonut extends StatelessWidget {

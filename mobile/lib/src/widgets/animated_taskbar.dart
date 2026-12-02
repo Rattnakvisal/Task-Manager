@@ -1,4 +1,5 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -33,50 +34,53 @@ class AnimatedTaskbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final disableMotion =
+        MediaQuery.disableAnimationsOf(context) || isRunningInTest;
+
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.85),
+        color: Colors.white.withValues(alpha: 0.88),
         border: const Border(
           top: BorderSide(
-            color: Color(0x22000000), // iOS 0.5px hairline top border
+            color: Color(0x1F000000), // iOS 0.5px hairline top border
             width: 0.5,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, -2),
+            color: Colors.black.withValues(alpha: 0.035),
+            blurRadius: 16,
+            offset: const Offset(0, -3),
           ),
         ],
       ),
       child: ClipRect(
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
           child: SafeArea(
             top: false,
             child: NavigationBarTheme(
               data: NavigationBarThemeData(
-                height: 72,
+                height: 70,
                 backgroundColor: Colors.transparent,
-                indicatorColor: const Color(0xFFECE9FF),
+                indicatorColor: const Color(0xFFEDE9FE),
                 indicatorShape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 labelTextStyle: WidgetStateProperty.resolveWith((states) {
                   final isSelected = states.contains(WidgetState.selected);
                   return TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 11,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? brandPurple : const Color(0xFF8E95A5),
+                    color: isSelected ? brandPurple : const Color(0xFF8E8E93),
                     letterSpacing: -0.2,
                   );
                 }),
                 iconTheme: WidgetStateProperty.resolveWith((states) {
                   final isSelected = states.contains(WidgetState.selected);
                   return IconThemeData(
-                    size: 24,
-                    color: isSelected ? brandPurple : const Color(0xFF8E95A5),
+                    size: 23,
+                    color: isSelected ? brandPurple : const Color(0xFF8E8E93),
                   );
                 }),
               ),
@@ -90,23 +94,21 @@ class AnimatedTaskbar extends StatelessWidget {
                 },
                 animationDuration: motionDuration(context, 300),
                 destinations: [
-                  for (final item in items)
+                  for (var i = 0; i < items.length; i++)
                     NavigationDestination(
-                      icon: item.badge != null
-                          ? Badge(
-                              label: Text(item.badge!),
-                              backgroundColor: const Color(0xFFEF4444),
-                              child: Icon(item.icon),
-                            )
-                          : Icon(item.icon),
-                      selectedIcon: item.badge != null
-                          ? Badge(
-                              label: Text(item.badge!),
-                              backgroundColor: const Color(0xFFEF4444),
-                              child: Icon(item.selectedIcon),
-                            )
-                          : Icon(item.selectedIcon),
-                      label: item.label,
+                      icon: _buildIcon(
+                        items[i].icon,
+                        items[i].badge,
+                        isSelected: false,
+                        disableMotion: disableMotion,
+                      ),
+                      selectedIcon: _buildIcon(
+                        items[i].selectedIcon,
+                        items[i].badge,
+                        isSelected: true,
+                        disableMotion: disableMotion,
+                      ),
+                      label: items[i].label,
                     ),
                 ],
               ),
@@ -114,6 +116,32 @@ class AnimatedTaskbar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildIcon(
+    IconData iconData,
+    String? badge, {
+    required bool isSelected,
+    required bool disableMotion,
+  }) {
+    final iconWidget = disableMotion || !isSelected
+        ? Icon(iconData)
+        : TweenAnimationBuilder<double>(
+            key: ValueKey('tab-bounce-$selectedIndex'),
+            tween: Tween<double>(begin: 0.84, end: 1.0),
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutBack,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: Icon(iconData),
+          );
+
+    if (badge == null) return iconWidget;
+    return Badge(
+      label: Text(badge),
+      backgroundColor: const Color(0xFFFF3B30), // Apple iOS System Red
+      child: iconWidget,
     );
   }
 }

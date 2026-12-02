@@ -68,9 +68,10 @@ class ApiClient {
     String method,
     String path, [
     Map<String, dynamic>? body,
+    Map<String, String>? headers,
   ]) async {
     try {
-      return await _requestWithRouteRecovery(method, path, body);
+      return await _requestWithRouteRecovery(method, path, body, headers);
     } on HandshakeException {
       throw const ApiException(
         'Could not establish a secure connection. Please try again.',
@@ -90,36 +91,46 @@ class ApiClient {
     String method,
     String path,
     Map<String, dynamic>? body,
+    Map<String, String>? headers,
   ) async {
     final attemptedBaseUrl = baseUrl;
     try {
-      return await _execute(method, path, body);
+      return await _execute(method, path, body, null, headers);
     } on ApiException catch (error) {
       // Older Vercel PHP deployments infer /api as the script's base path.
       // Resolve that compatibility path only on our known production origin.
-      if (error.statusCode != 404 ||
-          !const {
+      final endpoint = path.split('?').first;
+      final supportsRecovery =
+          const {
             '/login',
             '/register',
             '/me',
+            '/onboarding',
             '/profile',
             '/tasks',
             '/dashboard',
             '/calendar',
             '/notifications',
+            '/alerts',
+            '/alerts/read-all',
+            '/alerts/sync-reminders',
+            '/device-tokens',
             '/logout',
             '/ping',
-          }.contains(path)) {
+          }.contains(endpoint) ||
+          endpoint.startsWith('/alerts/') ||
+          endpoint.startsWith('/reminders/');
+      if (error.statusCode != 404 || !supportsRecovery) {
         rethrow;
       }
       if (baseUrl != attemptedBaseUrl) {
-        return _execute(method, path, body);
+        return _execute(method, path, body, null, headers);
       }
       final resolved = await (_routeResolution ??= _resolveProductionRoute()
           .whenComplete(() => _routeResolution = null));
       if (resolved == null || _closed) rethrow;
       _baseUrl = resolved;
-      return _execute(method, path, body);
+      return _execute(method, path, body, null, headers);
     }
   }
 
@@ -152,6 +163,7 @@ class ApiClient {
     String path, [
     Map<String, dynamic>? body,
     String? server,
+    Map<String, String>? extraHeaders,
   ]) async {
     if (_closed) throw const ApiException('This connection has been closed.');
     final base = validateBaseUrl(server ?? baseUrl);
@@ -166,6 +178,7 @@ class ApiClient {
           ..headers.addAll({
             'Accept': 'application/json',
             'Content-Type': 'application/json',
+            if (extraHeaders != null && server == null) ...extraHeaders,
             if (token != null && server == null)
               'Authorization': 'Bearer $token',
           });

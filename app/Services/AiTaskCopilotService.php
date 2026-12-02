@@ -1939,12 +1939,20 @@ SYS;
             ->values()
             ->all();
 
-        return DB::transaction(function () use ($user, $attributes) {
+        $notificationId = (string) Str::uuid();
+        $task = DB::transaction(function () use ($user, $attributes, $notificationId) {
             $task = Task::create($attributes);
-            $user->notify(new AiTaskCreatedNotification($task));
+            $notification = new AiTaskCreatedNotification($task);
+            $notification->id = $notificationId;
+            $user->notify($notification);
 
             return $task;
         });
+
+        $savedNotification = $user->notifications()->whereKey($notificationId)->first();
+        app(TaskAlertDispatcher::class)->pushExistingAiTaskNotification($user, $task, $savedNotification);
+
+        return $task;
     }
 
     /**

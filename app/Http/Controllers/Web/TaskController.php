@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Task;
+use App\Services\TaskAlertDispatcher;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -425,6 +426,7 @@ class TaskController extends Controller
         $validated['user_id'] = $request->user()->id;
 
         $task = Task::create($validated);
+        app(TaskAlertDispatcher::class)->notifyTaskCreated($request->user(), $task, 'web');
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -464,6 +466,7 @@ class TaskController extends Controller
             'subtasks' => [],
             'tags' => $validated['tags'] ?? [],
         ]);
+        app(TaskAlertDispatcher::class)->notifyTaskCreated($request->user(), $task, 'web');
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -510,6 +513,7 @@ class TaskController extends Controller
         $this->validateTaskDateRange($task, $validated);
 
         $task->update($validated);
+        $this->dispatchTaskChangeAlert($request, $task);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -533,6 +537,7 @@ class TaskController extends Controller
         $task->status = $validated['status'] ?? ($task->status === 'completed' ? 'pending' : 'completed');
 
         $task->save();
+        $this->dispatchTaskChangeAlert($request, $task);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -600,6 +605,7 @@ class TaskController extends Controller
 
         $task->fill(array_filter($validated, fn ($val, $key) => $val !== null || in_array($key, ['description', 'category', 'due_date', 'end_date']), ARRAY_FILTER_USE_BOTH));
         $task->save();
+        $this->dispatchTaskChangeAlert($request, $task);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -817,6 +823,21 @@ class TaskController extends Controller
 
         if ($dueDate !== null && $endDate !== null && Carbon::parse($endDate)->startOfDay()->lt(Carbon::parse($dueDate)->startOfDay())) {
             throw ValidationException::withMessages(['end_date' => __('The end date must be a date after or equal to the due date.')]);
+        }
+    }
+
+    private function dispatchTaskChangeAlert(Request $request, Task $task): void
+    {
+        $dispatcher = app(TaskAlertDispatcher::class);
+
+        if ($task->wasChanged('status') && $task->status === 'completed') {
+            $dispatcher->notifyTaskCompleted($request->user(), $task, 'web');
+
+            return;
+        }
+
+        if ($task->wasChanged(['title', 'priority', 'status', 'due_date', 'end_date'])) {
+            $dispatcher->notifyTaskUpdated($request->user(), $task, 'web');
         }
     }
 }

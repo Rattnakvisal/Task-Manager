@@ -1,11 +1,16 @@
 import 'dart:math' as math;
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+
 import '../state/streak_manager.dart';
 import 'motion.dart';
+import 'sweet_alert.dart';
 
-/// Renders the Flame - Streak.json Lottie animation with safe asset fallback.
-class StreakFlameLottie extends StatelessWidget {
+/// Renders the Flame - Streak.json Lottie animation with an explicit controller
+/// so it never freezes or loops onto the invisible scale-0 intro frame.
+class StreakFlameLottie extends StatefulWidget {
   const StreakFlameLottie({
     super.key,
     this.width = 32,
@@ -18,24 +23,77 @@ class StreakFlameLottie extends StatelessWidget {
   final BoxFit fit;
 
   @override
+  State<StreakFlameLottie> createState() => _StreakFlameLottieState();
+}
+
+class _StreakFlameLottieState extends State<StreakFlameLottie>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      value: 0.42,
+      duration: const Duration(milliseconds: 2200),
+    );
+  }
+
+  void _syncAnimation(BuildContext context) {
+    if (!_loaded) return;
+    final shouldAnimate =
+        !isRunningInTest && !MediaQuery.disableAnimationsOf(context);
+    if (shouldAnimate) {
+      if (!_controller.isAnimating) {
+        // Skip frames 0..12 (0.0..0.16) where the Lottie scale intro starts at 0.
+        _controller.repeat(min: 0.18, max: 0.98, reverse: false);
+      }
+    } else {
+      _controller.stop();
+      _controller.value = 0.42;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation(context);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final shouldAnimate = !isRunningInTest && !MediaQuery.disableAnimationsOf(context);
     return SizedBox(
-      width: width,
-      height: height,
+      width: widget.width,
+      height: widget.height,
       child: Lottie.asset(
         'assets/animations/Flame - Streak.json',
-        fit: fit,
-        repeat: shouldAnimate,
-        animate: shouldAnimate,
+        controller: _controller,
+        fit: widget.fit,
+        onLoaded: (composition) {
+          _loaded = true;
+          _controller.duration = composition.duration;
+          if (mounted) _syncAnimation(context);
+        },
         errorBuilder: (context, error, stackTrace) {
           return Lottie.asset(
             'assets/animation/Flame - Streak.json',
-            fit: fit,
-            repeat: shouldAnimate,
-            animate: shouldAnimate,
+            controller: _controller,
+            fit: widget.fit,
+            onLoaded: (composition) {
+              _loaded = true;
+              _controller.duration = composition.duration;
+              if (mounted) _syncAnimation(context);
+            },
             errorBuilder: (ctx, err, st) => const Icon(
-              Icons.local_fire_department_rounded,
+              CupertinoIcons.flame_fill,
               color: Color(0xFFEA580C),
             ),
           );
@@ -77,11 +135,11 @@ class _AnimatedStreakCardState extends State<AnimatedStreakCard>
       _pulseController.repeat(reverse: true);
     }
 
-    _glowAnimation = Tween<double>(begin: 0.15, end: 0.42).animate(
+    _glowAnimation = Tween<double>(begin: 0.16, end: 0.44).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOutSine),
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.98, end: 1.04).animate(
+    _scaleAnimation = Tween<double>(begin: 0.97, end: 1.05).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOutSine),
     );
   }
@@ -95,9 +153,12 @@ class _AnimatedStreakCardState extends State<AnimatedStreakCard>
   @override
   Widget build(BuildContext context) {
     final count = widget.streak.streakCount;
-    final increasedToday = widget.streak.getWeeklyStatus().any(
+    final weeklyDays = widget.streak.getWeeklyStatus();
+    final increasedToday = weeklyDays.any(
       (day) => day.isToday && day.isCompleted,
     );
+    final disableMotion =
+        MediaQuery.disableAnimationsOf(context) || isRunningInTest;
 
     return BouncingInteractive(
       onTap: () {
@@ -111,24 +172,35 @@ class _AnimatedStreakCardState extends State<AnimatedStreakCard>
       child: AnimatedBuilder(
         animation: _pulseController,
         builder: (context, child) {
+          final pulse = disableMotion ? 0.3 : _pulseController.value;
+          final glow = disableMotion ? 0.25 : _glowAnimation.value;
+          final flameScale = disableMotion ? 1.0 : _scaleAnimation.value;
+
           return Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
-              color: Colors.white,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white,
+                  Color(0xFFFFFBEB),
+                ],
+              ),
               borderRadius: BorderRadius.circular(22),
               border: Border.all(
                 color: const Color(0xFFFDE68A).withValues(
-                  alpha: 0.5 + 0.5 * _pulseController.value,
+                  alpha: 0.55 + 0.45 * pulse,
                 ),
-                width: 1.4,
+                width: 1.3,
               ),
               boxShadow: [
                 BoxShadow(
                   color: const Color(0xFFF59E0B).withValues(
-                    alpha: _glowAnimation.value * 0.4,
+                    alpha: glow * 0.34,
                   ),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
+                  blurRadius: 18,
+                  offset: const Offset(0, 5),
                 ),
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.025),
@@ -140,7 +212,7 @@ class _AnimatedStreakCardState extends State<AnimatedStreakCard>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Header with live breathing flame
+                // Header with iOS-style squircle flame badge
                 Row(
                   children: [
                     Container(
@@ -150,25 +222,23 @@ class _AnimatedStreakCardState extends State<AnimatedStreakCard>
                         gradient: const LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
+                          colors: [Color(0xFFFFEDD5), Color(0xFFFDE68A)],
                         ),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(9),
                         boxShadow: [
                           BoxShadow(
                             color: const Color(0xFFF59E0B).withValues(
-                              alpha: _glowAnimation.value,
+                              alpha: glow * 0.65,
                             ),
                             blurRadius: 8,
                           ),
                         ],
                       ),
-                      child: Center(
-                        child: Transform.scale(
-                          scale: _scaleAnimation.value,
-                          child: const StreakFlameLottie(
-                            width: 20,
-                            height: 20,
-                          ),
+                      child: const Center(
+                        child: Icon(
+                          CupertinoIcons.flame_fill,
+                          color: Color(0xFFEA580C),
+                          size: 16,
                         ),
                       ),
                     ),
@@ -186,74 +256,176 @@ class _AnimatedStreakCardState extends State<AnimatedStreakCard>
                               letterSpacing: -0.2,
                             ),
                           ),
-                          Text(
-                            count == 0
-                                ? 'Start today! 🔥'
-                                : increasedToday
-                                    ? 'Active Today! 🔥'
-                                    : 'Keep it up!',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: increasedToday || count == 0
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: increasedToday || count == 0
-                                  ? const Color(0xFFD97706)
-                                  : const Color(0xFF64748B),
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          Row(
+                            children: [
+                              if (increasedToday)
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  margin: const EdgeInsets.only(right: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981),
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFF10B981)
+                                            .withValues(alpha: 0.6),
+                                        blurRadius: 4,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              Flexible(
+                                child: Text(
+                                  count == 0
+                                      ? 'Start today'
+                                      : increasedToday
+                                          ? 'Active today'
+                                          : 'Keep it up',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: increasedToday || count == 0
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: increasedToday
+                                        ? const Color(0xFF059669)
+                                        : count == 0
+                                            ? const Color(0xFFD97706)
+                                            : const Color(0xFF64748B),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
 
-                // Center animated Flame - Streak.json & Count (completely borderless)
+                // Centerpiece Flame - Streak.json with glowing radial aura & mini sparks
                 Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      Transform.scale(
-                        scale: _scaleAnimation.value,
-                        child: const StreakFlameLottie(
-                          width: 62,
-                          height: 66,
-                          fit: BoxFit.contain,
+                      // Soft warm halo behind Flame - Streak.json
+                      Container(
+                        width: 70 * flameScale,
+                        height: 70 * flameScale,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              const Color(0xFFF59E0B)
+                                  .withValues(alpha: glow * 0.45),
+                              const Color(0xFFEA580C)
+                                  .withValues(alpha: glow * 0.14),
+                              Colors.transparent,
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            '$count',
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFFEA580C),
-                              letterSpacing: -0.5,
-                              height: 1.0,
+                      if (count > 0 && !disableMotion)
+                        SizedBox(
+                          width: 82,
+                          height: 74,
+                          child: CustomPaint(
+                            painter: _MiniSparksPainter(
+                              controller: _pulseController,
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            count == 1 ? 'Day' : 'Days',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFFD97706),
-                              height: 1.0,
-                            ),
+                        ),
+                      Transform.translate(
+                        offset: Offset(0, disableMotion ? 0 : -2.5 * pulse),
+                        child: Transform.scale(
+                          scale: flameScale,
+                          child: const StreakFlameLottie(
+                            width: 62,
+                            height: 68,
+                            fit: BoxFit.contain,
                           ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 2),
+
+                // Animated Count
+                Center(
+                  child: AnimatedNumericText(
+                    value: count,
+                    builder: (context, animatedCount) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          '$animatedCount',
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFFEA580C),
+                            letterSpacing: -0.6,
+                            height: 1.0,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          count == 1 ? 'Day' : 'Days',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFFD97706),
+                            height: 1.0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // Compact 7-day weekly momentum dots
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: weeklyDays.map((day) {
+                    final active = day.isCompleted;
+                    return Tooltip(
+                      message: day.dayLabel,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        width: day.isToday ? 10 : 7,
+                        height: day.isToday ? 10 : 7,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: active
+                              ? (day.isToday
+                                    ? const Color(0xFFEA580C)
+                                    : const Color(0xFFF59E0B))
+                              : const Color(0xFFE2E8F0),
+                          border: day.isToday && !active
+                              ? Border.all(
+                                  color: const Color(0xFFF59E0B),
+                                  width: 1.5,
+                                )
+                              : null,
+                          boxShadow: active && day.isToday
+                              ? [
+                                  BoxShadow(
+                                    color: const Color(0xFFEA580C)
+                                        .withValues(alpha: 0.45),
+                                    blurRadius: 5,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
               ],
             ),
@@ -264,10 +436,42 @@ class _AnimatedStreakCardState extends State<AnimatedStreakCard>
   }
 }
 
+/// Lightweight spark particles floating around the Home Streak Flame.
+class _MiniSparksPainter extends CustomPainter {
+  _MiniSparksPainter({required this.controller}) : super(repaint: controller);
+
+  final Animation<double> controller;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = controller.value;
+    final sparks = [
+      (dx: 0.22, dy: 0.72, speed: 1.0, r: 2.0, color: const Color(0xFFFBBF24)),
+      (dx: 0.78, dy: 0.65, speed: 1.3, r: 1.8, color: const Color(0xFFEA580C)),
+      (dx: 0.30, dy: 0.42, speed: 0.85, r: 1.6, color: const Color(0xFFFDE047)),
+      (dx: 0.72, dy: 0.36, speed: 1.15, r: 2.1, color: const Color(0xFFF59E0B)),
+    ];
+
+    for (final s in sparks) {
+      final phase = (t * s.speed) % 1.0;
+      final x = size.width * s.dx + math.sin(phase * math.pi * 2) * 3.5;
+      final y = size.height * s.dy - phase * 18;
+      final alpha = math.sin(phase * math.pi).clamp(0.0, 1.0);
+      final paint = Paint()
+        ..color = s.color.withValues(alpha: alpha * 0.85)
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(x, y), s.r * (0.6 + 0.4 * alpha), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniSparksPainter oldDelegate) => false;
+}
+
 /// Particle model for realistic fire ember floating animation
 class _FireEmber {
   _FireEmber({
-    required this.x,
+    required this.xFrac,
     required this.y,
     required this.vx,
     required this.vy,
@@ -277,7 +481,7 @@ class _FireEmber {
     required this.maxLife,
   });
 
-  double x;
+  double xFrac;
   double y;
   double vx;
   double vy;
@@ -286,26 +490,44 @@ class _FireEmber {
   double life;
   double maxLife;
 
-  void update() {
-    x += vx;
+  void update(math.Random rng) {
+    xFrac += vx;
     y += vy;
     life -= 0.018;
+    if (life <= 0) {
+      const emberColors = [
+        Color(0xFFFDE047),
+        Color(0xFFF59E0B),
+        Color(0xFFEA580C),
+        Color(0xFFEF4444),
+      ];
+      xFrac = 0.5 + (rng.nextDouble() - 0.5) * 0.32;
+      y = 112 + rng.nextDouble() * 30;
+      vx = (rng.nextDouble() - 0.5) * 0.0045;
+      vy = -1.0 - rng.nextDouble() * 2.1;
+      life = 1.0;
+      size = 2.8 + rng.nextDouble() * 3.8;
+      color = emberColors[rng.nextInt(emberColors.length)];
+    }
   }
 }
 
-/// Custom painter for animated particles & flames in celebration modal
+/// Custom painter for animated particles & flames in celebration modal (repaints without rebuilding tree)
 class _EmberParticlesPainter extends CustomPainter {
   _EmberParticlesPainter({
     required this.embers,
-    required this.flamePulse,
-  });
+    required this.controller,
+    required this.rng,
+  }) : super(repaint: controller);
 
   final List<_FireEmber> embers;
-  final double flamePulse;
+  final Animation<double> controller;
+  final math.Random rng;
 
   @override
   void paint(Canvas canvas, Size size) {
     for (final ember in embers) {
+      ember.update(rng);
       if (ember.life <= 0) continue;
       final progress = (ember.life / ember.maxLife).clamp(0.0, 1.0);
       final paint = Paint()
@@ -313,7 +535,7 @@ class _EmberParticlesPainter extends CustomPainter {
         ..style = PaintingStyle.fill;
 
       canvas.drawCircle(
-        Offset(ember.x, ember.y),
+        Offset(ember.xFrac * size.width, ember.y),
         ember.size * progress,
         paint,
       );
@@ -321,15 +543,14 @@ class _EmberParticlesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _EmberParticlesPainter old) => true;
+  bool shouldRepaint(covariant _EmberParticlesPainter old) => false;
 }
 
-/// Displays the full animated Daily Streak Experience Modal Sheet
+/// Displays the full animated Daily Streak modal card
 void showStreakCelebrationSheet(BuildContext context, StreakManager streak) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
+  showWorkMindModalCard<void>(
+    context,
+    barrierLabel: 'Daily Streak',
     builder: (ctx) => _StreakCelebrationSheetContent(streak: streak),
   );
 }
@@ -346,11 +567,8 @@ class _StreakCelebrationSheetContent extends StatefulWidget {
 
 class _StreakCelebrationSheetContentState
     extends State<_StreakCelebrationSheetContent>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   late final AnimationController _flameController;
-  late final AnimationController _entryController;
-  late final Animation<double> _scaleAnimation;
-  late final Animation<double> _fadeAnimation;
 
   final List<_FireEmber> _embers = [];
   final math.Random _rng = math.Random();
@@ -367,24 +585,6 @@ class _StreakCelebrationSheetContentState
       _flameController.repeat();
     }
 
-    _flameController.addListener(_updateEmbers);
-
-    _entryController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 700),
-    );
-
-    _scaleAnimation = CurvedAnimation(
-      parent: _entryController,
-      curve: Curves.easeOutBack,
-    );
-
-    _fadeAnimation = CurvedAnimation(
-      parent: _entryController,
-      curve: Curves.easeOut,
-    );
-
-    _entryController.forward();
     _spawnEmbers();
   }
 
@@ -399,9 +599,9 @@ class _StreakCelebrationSheetContentState
     for (int i = 0; i < 28; i++) {
       _embers.add(
         _FireEmber(
-          x: 140 + (_rng.nextDouble() - 0.5) * 90,
+          xFrac: 0.5 + (_rng.nextDouble() - 0.5) * 0.34,
           y: 90 + _rng.nextDouble() * 50,
-          vx: (_rng.nextDouble() - 0.5) * 1.5,
+          vx: (_rng.nextDouble() - 0.5) * 0.0045,
           vy: -1.0 - _rng.nextDouble() * 2.2,
           size: 3.0 + _rng.nextDouble() * 4.0,
           color: emberColors[_rng.nextInt(emberColors.length)],
@@ -412,34 +612,9 @@ class _StreakCelebrationSheetContentState
     }
   }
 
-  void _updateEmbers() {
-    const emberColors = [
-      Color(0xFFFDE047),
-      Color(0xFFF59E0B),
-      Color(0xFFEA580C),
-      Color(0xFFEF4444),
-    ];
-
-    for (final e in _embers) {
-      e.update();
-      if (e.life <= 0) {
-        e.x = 140 + (_rng.nextDouble() - 0.5) * 80;
-        e.y = 110 + _rng.nextDouble() * 30;
-        e.vx = (_rng.nextDouble() - 0.5) * 1.4;
-        e.vy = -1.0 - _rng.nextDouble() * 2.2;
-        e.life = 1.0;
-        e.size = 3.0 + _rng.nextDouble() * 4.0;
-        e.color = emberColors[_rng.nextInt(emberColors.length)];
-      }
-    }
-    setState(() {});
-  }
-
   @override
   void dispose() {
-    _flameController.removeListener(_updateEmbers);
     _flameController.dispose();
-    _entryController.dispose();
     super.dispose();
   }
 
@@ -449,211 +624,179 @@ class _StreakCelebrationSheetContentState
     final weeklyDays = widget.streak.getWeeklyStatus();
     final nextMilestone = widget.streak.nextMilestone;
     final progress = widget.streak.milestoneProgress;
+    final disableMotion =
+        MediaQuery.disableAnimationsOf(context) || isRunningInTest;
 
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black26,
-            blurRadius: 30,
-            offset: Offset(0, -5),
-          ),
-        ],
-      ),
-      padding: EdgeInsets.fromLTRB(
-        24,
-        14,
-        24,
-        MediaQuery.of(context).padding.bottom + 24,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return WorkMindModalCard(
+      badgeLabel: 'DAILY STREAK',
+      title: count == 0 ? 'Start Your Streak!' : '$count Day Streak!',
+      subtitle: count == 0
+          ? 'Save or complete a task, or finish a focus session to start! 🔥'
+          : weeklyDays.any((day) => day.isToday && day.isCompleted)
+          ? "You're on fire! 🔥 Keep it going tomorrow!"
+          : 'Take action on a task today to keep your streak going.',
+      palette: WorkMindModalPalette.warning,
+      maxWidth: 400,
+      customOrb: SizedBox(
+        height: 136,
+        width: 240,
+        child: Stack(
+          alignment: Alignment.center,
           children: [
-            // Drag Handle Indicator
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE2E8F0),
-                  borderRadius: BorderRadius.circular(10),
+            if (!disableMotion)
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: _EmberParticlesPainter(
+                    embers: _embers,
+                    controller: _flameController,
+                    rng: _rng,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
+            AnimatedBuilder(
+              animation: _flameController,
+              builder: (context, child) {
+                final breath = disableMotion
+                    ? 0.0
+                    : math.sin(_flameController.value * 2 * math.pi);
+                final scale = 1.0 + 0.08 * breath;
+                final glow = 0.4 + 0.25 * breath;
 
-            // Animated Hero Flame with rising ember particles
-            SizedBox(
-              height: 160,
-              width: 280,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Ember particles
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _EmberParticlesPainter(
-                        embers: _embers,
-                        flamePulse: _flameController.value,
-                      ),
-                    ),
-                  ),
-
-                  // Giant Glowing Flame Icon with Radial Aura
-                  AnimatedBuilder(
-                    animation: _flameController,
-                    builder: (context, child) {
-                      final breath =
-                          math.sin(_flameController.value * 2 * math.pi);
-                      final scale = 1.0 + 0.08 * breath;
-                      final glow = 0.4 + 0.25 * breath;
-
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          // Outer glow halo
-                          Container(
-                            width: 130 * scale,
-                            height: 130 * scale,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  const Color(0xFFF59E0B)
-                                      .withValues(alpha: glow * 0.5),
-                                  const Color(0xFFEA580C)
-                                      .withValues(alpha: glow * 0.25),
-                                  Colors.transparent,
-                                ],
-                              ),
-                            ),
-                          ),
-
-                          // Hero Lottie Flame (borderless & natural)
-                          Transform.scale(
-                            scale: scale,
-                            child: const StreakFlameLottie(
-                              width: 100,
-                              height: 120,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-
-            // Headline with Animated Spring Scale
-            ScaleTransition(
-              scale: _scaleAnimation,
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: Column(
+                return Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Text(
-                      count == 0
-                          ? 'Start Your Streak!'
-                          : '$count Day Streak!',
-                      style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                        color: Color(0xFF0F172A),
-                        letterSpacing: -0.6,
+                    Container(
+                      width: 124 * scale,
+                      height: 124 * scale,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            const Color(
+                              0xFFF59E0B,
+                            ).withValues(alpha: glow * 0.48),
+                            const Color(
+                              0xFFEA580C,
+                            ).withValues(alpha: glow * 0.22),
+                            Colors.transparent,
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      count == 0
-                          ? 'Save or complete a task, or finish a focus session to start! 🔥'
-                          : weeklyDays.any(
-                              (day) => day.isToday && day.isCompleted,
-                            )
-                              ? "You're on fire! 🔥 Keep it going tomorrow!"
-                              : 'Take action on a task today to keep your streak going.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF64748B),
+                    Container(
+                      width: 84 * (1.0 - 0.04 * breath),
+                      height: 84 * (1.0 - 0.04 * breath),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFFEF3C7).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    Transform.scale(
+                      scale: scale,
+                      child: const StreakFlameLottie(
+                        width: 92,
+                        height: 108,
+                        fit: BoxFit.contain,
                       ),
                     ),
                   ],
-                ),
-              ),
+                );
+              },
             ),
-            const SizedBox(height: 24),
-
-            // 7-Day Activity Week Strip
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          ],
+        ),
+      ),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 7-Day Activity Week Strip
+          StaggeredSectionEntrance(
+            index: 0,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               decoration: BoxDecoration(
                 color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFFE2E8F0),
+                  width: 1.2,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Weekly Activity',
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '$count Active Days',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFB45309),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        const Text(
+                          'Weekly Activity',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF1E293B),
                           ),
                         ),
-                      ),
-                    ],
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '$count Active Days',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFB45309),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // 7 Days Circles Row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: weeklyDays.map((day) {
-                      return _buildWeekDayCircle(day);
-                    }).toList(),
+                  const SizedBox(height: 14),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (var i = 0; i < weeklyDays.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 6),
+                          _buildWeekDayCircle(weeklyDays[i]),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 18),
+          ),
+          const SizedBox(height: 14),
 
-            // Milestone Banner with Progress
-            Container(
-              padding: const EdgeInsets.all(16),
+          // Milestone Banner with Animated Progress
+          StaggeredSectionEntrance(
+            index: 1,
+            child: Container(
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFFDE68A), width: 1.2),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: const Color(0xFFFDE68A),
+                  width: 1.2,
+                ),
               ),
               child: Column(
                 children: [
@@ -661,7 +804,7 @@ class _StreakCelebrationSheetContentState
                     children: [
                       Text(
                         nextMilestone.icon,
-                        style: const TextStyle(fontSize: 24),
+                        style: const TextStyle(fontSize: 22),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -671,7 +814,7 @@ class _StreakCelebrationSheetContentState
                             Text(
                               'Next Goal: ${nextMilestone.title}',
                               style: const TextStyle(
-                                fontSize: 13.5,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w800,
                                 color: Color(0xFF92400E),
                               ),
@@ -688,111 +831,86 @@ class _StreakCelebrationSheetContentState
                           ],
                         ),
                       ),
-                      Text(
-                        '${(progress * 100).toInt()}%',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF92400E),
+                      AnimatedNumericText(
+                        value: (progress * 100).toInt(),
+                        builder: (context, pct) => Text(
+                          '$pct%',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF92400E),
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 7,
-                      backgroundColor: const Color(0xFFFDE68A),
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        Color(0xFFEA580C),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: progress.clamp(0, 1)),
+                    duration: motionDuration(context, 700),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, val, _) => ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: val,
+                        minHeight: 7,
+                        backgroundColor: const Color(0xFFFDE68A),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Color(0xFFEA580C),
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 18),
+          ),
+          const SizedBox(height: 14),
 
-            // Stats 3-Grid
-            Row(
+          // Stats 3-Grid with iOS Cupertino Icons
+          StaggeredSectionEntrance(
+            index: 2,
+            child: Row(
               children: [
                 _buildStatPill(
                   label: 'Current',
                   value: '$count Days',
-                  icon: Icons.local_fire_department_rounded,
+                  icon: CupertinoIcons.flame_fill,
                   iconColor: const Color(0xFFEA580C),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 _buildStatPill(
                   label: 'Longest',
                   value: '${widget.streak.longestStreak} Days',
-                  icon: Icons.emoji_events_rounded,
+                  icon: CupertinoIcons.rosette,
                   iconColor: const Color(0xFFF59E0B),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 _buildStatPill(
                   label: 'Total',
                   value: '${widget.streak.totalActiveDays} Days',
-                  icon: Icons.calendar_today_rounded,
+                  icon: CupertinoIcons.calendar_today,
                   iconColor: const Color(0xFF6366F1),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            const Text(
-              'Save or complete a task, or finish a focus session to earn one active day. Multiple actions count once. History is saved for this account on this device.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 22),
-
-            // Celebratory "Keep It Burning" Action Button
-            BouncingInteractive(
-              onTap: () => Navigator.pop(context),
-              scaleFactor: 0.95,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFEA580C), Color(0xFFF59E0B)],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFEA580C).withValues(alpha: 0.35),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    StreakFlameLottie(
-                      width: 22,
-                      height: 22,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      'Keep It Burning 🔥',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          ),
+          const SizedBox(height: 10),
+          const Text(
+            'Save or complete a task, or finish a focus session to earn one active day. Multiple actions count once. History is saved for this account on this device.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+      footer: WorkMindGradientButton(
+        label: 'Keep It Burning 🔥',
+        palette: const WorkMindModalPalette(
+          primary: Color(0xFFEA580C),
+          secondary: Color(0xFFF59E0B),
+          softBg: Color(0xFFFFFBEB),
         ),
+        onTap: () => Navigator.pop(context),
       ),
     );
   }
@@ -852,9 +970,9 @@ class _StreakCelebrationSheetContentState
             ),
             child: const Center(
               child: Icon(
-                Icons.check_rounded,
+                CupertinoIcons.checkmark_alt,
                 color: Color(0xFFB45309),
-                size: 20,
+                size: 19,
               ),
             ),
           ),
@@ -918,7 +1036,7 @@ class _StreakCelebrationSheetContentState
   }) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
         decoration: BoxDecoration(
           color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(16),
@@ -928,20 +1046,28 @@ class _StreakCelebrationSheetContentState
           children: [
             Icon(icon, color: iconColor, size: 18),
             const SizedBox(height: 4),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF0F172A),
+                ),
               ),
             ),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 10.5,
-                color: Color(0xFF64748B),
-                fontWeight: FontWeight.w500,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],

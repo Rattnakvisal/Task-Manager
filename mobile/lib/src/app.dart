@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/workspace_onboarding_screen.dart';
 import 'state/app_state.dart';
 
 const brandBlue = Color(0xFF5B4DFF);
@@ -93,6 +94,7 @@ class _SessionGateState extends State<_SessionGate> {
     widget.state.api.token != null,
     widget.state.startupError,
     widget.state.user,
+    widget.state.user?.onboardingCompleted,
   );
 
   @override
@@ -163,6 +165,12 @@ class _SessionGateState extends State<_SessionGate> {
           }
         },
         child: AuthScreen(state: state, initialRegister: _initialRegister),
+      );
+    }
+    if (state.user != null && !state.user!.onboardingCompleted) {
+      return WorkspaceOnboardingScreen(
+        key: const ValueKey('workspace-onboarding'),
+        state: state,
       );
     }
     return HomeShell(key: const ValueKey('workspace'), state: state);

@@ -97,7 +97,14 @@
                     <p class="text-xs font-extrabold uppercase tracking-widest text-blue-600 dark:text-blue-400">Step 1 of 3</p>
                     <h2 class="mt-2 text-2xl font-black">About you</h2>
                     <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Start with the identity you want to use across your workspace.</p>
-                    <div class="mt-7 grid gap-5 sm:grid-cols-2">
+                    <div class="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/90 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/60">
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Account Email</p>
+                            <p class="truncate text-xs font-bold text-slate-700 dark:text-slate-200">{{ $user->email }}</p>
+                        </div>
+                        <span class="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">Verified Member</span>
+                    </div>
+                    <div class="mt-6 grid gap-5 sm:grid-cols-2">
                         <label class="block sm:col-span-2"><span class="profile-label">Full name <b>*</b></span><input name="name" value="{{ old('name', $user->name) }}" required maxlength="100" autocomplete="name" class="profile-input"></label>
                         <label class="block sm:col-span-2"><span class="profile-label">Headline</span><input name="headline" value="{{ old('headline', $profile->headline) }}" maxlength="160" placeholder="e.g. Developer, student, or business owner" class="profile-input"></label>
                         <label class="block sm:col-span-2"><span class="profile-label">A little about you</span><textarea name="bio" rows="4" maxlength="1500" placeholder="Your goals, background, and what matters to you..." class="profile-input resize-none">{{ old('bio', $profile->bio) }}</textarea></label>

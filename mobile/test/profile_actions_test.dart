@@ -9,6 +9,7 @@ import 'package:task_manager_mobile/src/screens/home_shell.dart';
 import 'package:task_manager_mobile/src/screens/profile_view.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
 import 'package:task_manager_mobile/src/state/app_state.dart';
+import 'package:task_manager_mobile/src/widgets/sweet_alert.dart';
 
 import 'app_test.dart' show MemoryStore, jsonResponse, user;
 
@@ -140,37 +141,102 @@ void main() {
     state.dispose();
   });
 
-  testWidgets('failed cloud sync never displays a success alert', (
+  testWidgets(
+    'profile displays essential account info without cloud sync or stats cards',
+    (tester) async {
+      final state = signedInState(
+        MockClient((_) async => jsonResponse({'tasks': []})),
+      );
+      await openProfile(tester, state);
+      expect(find.text('PERSONAL INFORMATION'), findsOneWidget);
+      expect(find.text('ACCOUNT & SUPPORT'), findsOneWidget);
+      expect(find.text('Account details'), findsOneWidget);
+      expect(find.text('Data & session'), findsOneWidget);
+      expect(find.text('About Work-Mind'), findsOneWidget);
+      expect(find.text('Cloud Sync & Linked Storage'), findsNothing);
+      expect(find.text('Focus preferences'), findsNothing);
+      expect(find.text('Active tasks'), findsNothing);
+      expect(find.text('Focus today'), findsNothing);
+
+      await tester.tap(find.text('Account details'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkMindModalCard), findsOneWidget);
+      expect(find.text('ACCOUNT PROFILE'), findsOneWidget);
+      expect(find.text('FULL NAME'), findsOneWidget);
+      expect(find.text('SIGN-IN EMAIL'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkMindModalCard), findsNothing);
+
+      await tester.drag(
+        find.byType(CustomScrollView).hitTestable().first,
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Data & session'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkMindModalCard), findsOneWidget);
+      expect(find.text('PRIVACY & SESSION'), findsOneWidget);
+      expect(find.text('Data & Session'), findsOneWidget);
+      await tester.tap(find.text('Got It'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkMindModalCard), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      state.dispose();
+    },
+  );
+
+  testWidgets('SweetAlert renders success, confirm, and error variants cleanly', (
     tester,
   ) async {
-    var failSync = false;
-    var failedRequests = 0;
-    final state = signedInState(
-      MockClient((_) async {
-        if (failSync) {
-          failedRequests++;
-          return jsonResponse({'message': 'Cloud unavailable'}, 500);
-        }
-        return jsonResponse({'tasks': []});
-      }),
-    );
-    await openProfile(tester, state);
-    failSync = true;
-    await tester.drag(
-      find.byType(CustomScrollView).hitTestable().first,
-      const Offset(0, -550),
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SweetAlert(
+            type: SweetAlertType.success,
+            title: 'Profile Updated!',
+            message: 'Changes saved cleanly.',
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cloud Sync & Linked Storage'));
+    expect(find.text('SUCCESS'), findsOneWidget);
+    expect(find.text('Profile Updated!'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SweetAlert(
+            type: SweetAlertType.confirm,
+            title: 'Confirm Action',
+            message: 'Proceed with change?',
+            confirmText: 'Yes',
+            cancelText: 'No',
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Sync Workspace Now'));
+    expect(find.text('CONFIRM ACTION'), findsOneWidget);
+    expect(find.text('Yes'), findsOneWidget);
+    expect(find.text('No'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SweetAlert(
+            type: SweetAlertType.error,
+            title: 'Request Failed',
+            message: 'Unable to connect right now.',
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(failedRequests, 1);
-    expect(find.text('Synchronized!'), findsNothing);
-    expect(find.textContaining('Cloud unavailable'), findsOneWidget);
+    expect(find.text('SOMETHING WENT WRONG'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    state.dispose();
   });
 
   testWidgets('pending sign-out blocks duplicate requests and allows retry', (
@@ -195,9 +261,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign Out'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign Out'));
+    expect(find.byType(WorkMindModalCard), findsOneWidget);
+    expect(find.text('SIGN OUT'), findsOneWidget);
+    await tester.tap(
+      find.widgetWithText(WorkMindGradientButton, 'Sign Out'),
+    );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 350));
     expect(
       find.byWidgetPredicate(
         (widget) => widget is ButtonStyleButton && widget.onPressed == null,
@@ -206,12 +276,12 @@ void main() {
     );
     await tester.pump();
     expect(requests, 1);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(WorkMindModalCard), findsNothing);
     response.complete(jsonResponse({'message': 'Try again'}, 500));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign Out'));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(WorkMindModalCard), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     state.dispose();

@@ -158,4 +158,4 @@ flutter analyze
 flutter test
 ```
 
-The app uses live API data, with pull-to-refresh. Network failures show retry messages; edits are not saved offline. Reminders are displayed inside the app when opened, based on task end dates. Background push/local notifications, AI features, and profile editing are outside this initial Android version. UI text is English in this first version.
+The app uses live API data with pull-to-refresh. The notification bell opens due reminders and notification history, with an unread filter and older activity available on demand. The app keeps a secure copy of recent notifications for the signed-in account when a refresh fails. Android push requires notification permission and a Laravel backend with Firebase configured. See [Vercel deployment](../docs/vercel-deployment.md) for setup and verification.

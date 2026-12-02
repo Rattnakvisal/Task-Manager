@@ -117,15 +117,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                     _IntroPage(
                       index: 2,
-                      eyebrow: 'EVERY SMALL WIN COUNTS',
-                      title: 'Small steps.\n',
-                      highlight: 'Real progress.',
+                      eyebrow: 'PERSONALIZED TO YOU',
+                      title: 'Your profile.\n',
+                      highlight: 'Synced with Nova.',
                       description:
-                          'See how far you have come, celebrate completed '
-                          'tasks, and keep your momentum going.',
+                          'Set up your work, study, and learning focus just '
+                          'like on the web — with real-time alerts and Nova guidance.',
                       features: [
-                        (Icons.donut_large_rounded, 'Progress at a glance'),
-                        (Icons.insights_rounded, 'Task insights'),
+                        (Icons.person_outline_rounded, 'Profile & Nova setup'),
+                        (Icons.notifications_active_outlined, 'Real-time alerts'),
                       ],
                       illustration: _ProgressIllustration(),
                     ),

@@ -559,15 +559,20 @@
 
                             <div data-notifications-panel class="absolute right-0 top-12 z-50 hidden w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/10 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                                 <div class="border-b border-slate-100 dark:border-slate-700 px-4 py-3">
-                                    <div class="flex items-center justify-between gap-3">
-                                        <div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
                                             <p class="text-sm font-bold text-slate-950 dark:text-white">Notifications</p>
-                                            <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-400">Nova activity and upcoming task reminders.</p>
+                                            <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-400">Real-time task alerts and due reminders.</p>
                                         </div>
-                                        <button type="button" data-mark-all-task-alerts-read class="{{ $headerNotificationCount > 0 ? 'inline-flex' : 'hidden' }} shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/50 transition">
-                                            <svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                                            <span data-i18n="mark_all_read">Mark all read</span>
-                                        </button>
+                                        <div class="flex shrink-0 items-center gap-1">
+                                            <button type="button" data-send-test-task-alert class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 transition" title="Send a test real-time alert">
+                                                <span data-i18n="send_test_alert">Test</span>
+                                            </button>
+                                            <button type="button" data-mark-all-task-alerts-read class="{{ $headerNotificationCount > 0 ? 'inline-flex' : 'hidden' }} shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/50 transition">
+                                                <svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                                                <span data-i18n="mark_all_read">Mark all read</span>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -575,14 +580,30 @@
                                     @foreach ($aiTaskNotifications as $alert)
                                         @php
                                             $alertData = $alert->data;
+                                            $alertEvent = $alertData['event'] ?? 'ai_task_created';
+                                            $alertTone = match ($alertEvent) {
+                                                'task_completed' => 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400',
+                                                'task_reminder' => 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400',
+                                                'test_alert' => 'bg-violet-50 text-violet-600 dark:bg-violet-950 dark:text-violet-400',
+                                                'task_updated' => 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400',
+                                                default => 'bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400',
+                                            };
+                                            $alertIcon = match ($alertEvent) {
+                                                'task_completed', 'ai_task_created' => 'check',
+                                                default => 'bell',
+                                            };
+                                            $alertSubtitle = match ($alertEvent) {
+                                                'ai_task_created' => 'Created by Nova · '.$alert->created_at->diffForHumans(),
+                                                default => ($alertData['message'] ?? 'Task alert').' · '.$alert->created_at->diffForHumans(),
+                                            };
                                         @endphp
-                                        <a href="{{ $alertData['task_url'] ?? route('tasks.index') }}" data-ai-task-alert-id="ai-task-{{ $alertData['task_id'] ?? $alert->id }}" data-notification-id="{{ $alert->id }}" class="flex gap-3 border-b border-slate-100 px-4 py-3 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50 last:border-b-0 {{ $alert->read_at ? 'opacity-65' : '' }}">
-                                            <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-                                                <x-icon name="check" class="h-4 w-4" />
+                                        <a href="{{ $alertData['task_url'] ?? route('tasks.index') }}" data-ai-task-alert-id="notif-{{ $alert->id }}" data-notification-id="{{ $alert->id }}" class="flex gap-3 border-b border-slate-100 px-4 py-3 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50 last:border-b-0 {{ $alert->read_at ? 'opacity-65' : '' }}">
+                                            <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl {{ $alertTone }}">
+                                                <x-icon :name="$alertIcon" class="h-4 w-4" />
                                             </span>
                                             <span class="min-w-0 flex-1">
                                                 <span class="block truncate text-sm font-bold text-slate-950 dark:text-white">{{ $alertData['title'] ?? 'New task' }}</span>
-                                                <span class="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">Created by Nova · {{ $alert->created_at->diffForHumans() }}</span>
+                                                <span class="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">{{ $alertSubtitle }}</span>
                                             </span>
                                             @if (! $alert->read_at)
                                                 <span class="mt-2 h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-label="Unread"></span>

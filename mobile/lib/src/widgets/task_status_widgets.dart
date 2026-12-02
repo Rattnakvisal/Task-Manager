@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'motion.dart';
+import 'sweet_alert.dart';
 
 /// Style and configuration for task statuses: 'pending' (Todo), 'in_progress', and 'completed' (Done).
 class TaskStatusStyle {
@@ -27,7 +29,7 @@ class TaskStatusStyle {
   static const pending = TaskStatusStyle(
     id: 'pending',
     label: 'To do',
-    icon: Icons.radio_button_unchecked_rounded,
+    icon: CupertinoIcons.circle,
     color: Color(0xFF3864ED),
     bgColor: Color(0xFFEFF6FF),
     borderColor: Color(0xFFBFDBFE),
@@ -37,7 +39,7 @@ class TaskStatusStyle {
   static const inProgress = TaskStatusStyle(
     id: 'in_progress',
     label: 'In Progress',
-    icon: Icons.play_arrow_rounded,
+    icon: CupertinoIcons.play_circle_fill,
     color: Color(0xFF7C3AED),
     bgColor: Color(0xFFF5F3FF),
     borderColor: Color(0xFFDDD6FE),
@@ -47,7 +49,7 @@ class TaskStatusStyle {
   static const done = TaskStatusStyle(
     id: 'completed',
     label: 'Done',
-    icon: Icons.check_circle_rounded,
+    icon: CupertinoIcons.checkmark_circle_fill,
     color: Color(0xFF10B981),
     bgColor: Color(0xFFECFDF5),
     borderColor: Color(0xFFA7F3D0),
@@ -313,9 +315,9 @@ class InteractiveTaskStatusBadge extends StatelessWidget {
           if (onTap != null) ...[
             const SizedBox(width: 3),
             Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: dense ? 13 : 14,
-              color: style.color.withValues(alpha: 0.7),
+              CupertinoIcons.chevron_down,
+              size: dense ? 11.5 : 12.5,
+              color: style.color.withValues(alpha: 0.75),
             ),
           ],
         ],
@@ -571,8 +573,10 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
-                    allDone ? Icons.done_all_rounded : Icons.checklist_rounded,
-                    size: 16,
+                    allDone
+                        ? CupertinoIcons.checkmark_seal_fill
+                        : CupertinoIcons.list_bullet,
+                    size: 15,
                     color: allDone ? Colors.white : const Color(0xFF5B4DFF),
                   ),
                 ),
@@ -627,8 +631,8 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                   turns: _expanded ? 0.5 : 0.0,
                   duration: const Duration(milliseconds: 200),
                   child: const Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 20,
+                    CupertinoIcons.chevron_down,
+                    size: 16,
                     color: Color(0xFF94A3B8),
                   ),
                 ),
@@ -997,126 +1001,98 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
   }
 }
 
-/// Helper modal sheet to quickly switch task status with animated options.
+/// Helper modal card to quickly switch task status with animated options.
 Future<String?> showTaskStatusPickerSheet(
   BuildContext context, {
   required String currentStatus,
 }) {
-  return showModalBottomSheet<String>(
-    context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (ctx) {
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE2E8F0),
-                    borderRadius: BorderRadius.circular(2),
+  return showWorkMindModalCard<String>(
+    context,
+    barrierLabel: 'Change Task Status',
+    builder: (ctx) => WorkMindModalCard(
+      badgeLabel: 'UPDATE STATUS',
+      title: 'Change Task Status',
+      subtitle: 'Select a progress state for this task',
+      icon: CupertinoIcons.arrow_2_circlepath,
+      palette: WorkMindModalPalette.brand,
+      maxWidth: 380,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ...TaskStatusStyle.all.map((st) {
+            final isSelected = st.id == currentStatus;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: BouncingInteractive(
+                scaleFactor: 0.98,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  Navigator.pop(ctx, st.id);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 13,
                   ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Change Task Status',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF1E293B),
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Select a progress state for this task',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ...TaskStatusStyle.all.map((st) {
-                final isSelected = st.id == currentStatus;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: InkWell(
+                  decoration: BoxDecoration(
+                    color: isSelected ? st.bgColor : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.pop(ctx, st.id);
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isSelected ? st.bgColor : const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isSelected
-                              ? st.borderColor
-                              : const Color(0xFFF1F5F9),
-                          width: isSelected ? 1.6 : 1.2,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: st.bgColor,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: st.borderColor,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Icon(st.icon, size: 18, color: st.color),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Text(
-                              st.label,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: isSelected
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                                color: isSelected
-                                    ? st.color
-                                    : const Color(0xFF1E293B),
-                              ),
-                            ),
-                          ),
-                          if (isSelected)
-                            Icon(
-                              Icons.check_circle_rounded,
-                              size: 20,
-                              color: st.color,
-                            ),
-                        ],
-                      ),
+                    border: Border.all(
+                      color: isSelected
+                          ? st.borderColor
+                          : const Color(0xFFE2E8F0),
+                      width: isSelected ? 1.6 : 1.1,
                     ),
                   ),
-                );
-              }),
-            ],
-          ),
-        ),
-      );
-    },
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: st.bgColor,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: st.borderColor,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Icon(st.icon, size: 18, color: st.color),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          st.label,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: isSelected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            color: isSelected
+                                ? st.color
+                                : const Color(0xFF1E293B),
+                          ),
+                        ),
+                      ),
+                      if (isSelected)
+                        Icon(
+                          Icons.check_circle_rounded,
+                          size: 20,
+                          color: st.color,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+      footer: WorkMindSecondaryButton(
+        label: 'Cancel',
+        onTap: () => Navigator.pop(ctx),
+      ),
+    ),
   );
 }

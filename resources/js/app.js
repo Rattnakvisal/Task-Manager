@@ -149,6 +149,13 @@ const i18n = {
         ai_task_created_alert_text: 'កិច្ចការថ្មីត្រូវបានបន្ថែមភ្លាមៗទៅ WorkMind។',
         ai_task_created_view: 'មើលកិច្ចការ',
         ai_task_created_now: 'ទើបតែបង្កើតដោយ Nova',
+        task_created_alert_title: 'មានកិច្ចការថ្មី!',
+        task_updated_alert_title: 'កិច្ចការត្រូវបានកែប្រែ!',
+        task_completed_alert_title: 'កិច្ចការបានបញ្ចប់!',
+        task_reminder_alert_title: 'រំលឹកថ្ងៃផុតកំណត់!',
+        test_alert_title: 'សាកល្បង Real-Time Alert',
+        send_test_alert: 'សាកល្បង',
+        test_alert_sent: 'បានផ្ញើការជូនដំណឹងសាកល្បង!',
         ai_clear_confirm: 'តើអ្នកប្រាកដជាចង់លុបប្រវត្តិជជែកទាំងអស់មែនទេ?',
         done_save: 'រួចរាល់ (Done)',
         mark_done_btn: 'រួចរាល់ (Mark Done)',
@@ -319,6 +326,13 @@ const i18n = {
         ai_task_created_alert_text: 'The new task was added to WorkMind immediately.',
         ai_task_created_view: 'View task',
         ai_task_created_now: 'Created by Nova just now',
+        task_created_alert_title: 'New task added!',
+        task_updated_alert_title: 'Task updated!',
+        task_completed_alert_title: 'Task completed!',
+        task_reminder_alert_title: 'Task deadline reminder!',
+        test_alert_title: 'Test Real-Time Alert',
+        send_test_alert: 'Test',
+        test_alert_sent: 'Test real-time alert sent!',
         ai_clear_confirm: 'Are you sure you want to clear your chat history?',
         done_save: 'Done',
         mark_done_btn: 'Mark as Done',
@@ -2886,7 +2900,14 @@ let isAiResponding = false;
 let aiPreferencesLoaded = false;
 let aiPreferencesConfigured = false;
 const deliveredAiTaskAlerts = new Set();
+const pageAlertBootTimestamp = Date.now() - 10000;
 let aiTaskAlertChannel = null;
+
+document.querySelectorAll('[data-notification-id]').forEach((node) => {
+    if (node.dataset.notificationId) {
+        deliveredAiTaskAlerts.add(String(node.dataset.notificationId));
+    }
+});
 
 try {
     if ('BroadcastChannel' in window) {
@@ -2906,6 +2927,62 @@ function getAiTaskUrl(task) {
     }
 }
 
+function getAlertKey(task) {
+    if (task?.notification_id) return String(task.notification_id);
+    if (task?.task_id) return `task-${task.task_id}-${task.event || 'alert'}`;
+    return `alert-${Date.now()}`;
+}
+
+function getAlertVisuals(task) {
+    const dict = i18n[currentLang] || i18n.en;
+    const event = task?.event || 'ai_task_created';
+
+    switch (event) {
+        case 'task_completed':
+            return {
+                heading: dict.task_completed_alert_title || 'Task completed!',
+                tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400',
+                iconPath: '<path d="M20 6 9 17l-5-5"/>',
+                subtitle: task?.message || 'Marked as completed',
+            };
+        case 'task_reminder':
+            return {
+                heading: dict.task_reminder_alert_title || 'Task deadline reminder!',
+                tone: 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400',
+                iconPath: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+                subtitle: task?.message || 'Task reminder',
+            };
+        case 'test_alert':
+            return {
+                heading: dict.test_alert_title || 'Test Real-Time Alert',
+                tone: 'bg-violet-50 text-violet-600 dark:bg-violet-950 dark:text-violet-400',
+                iconPath: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+                subtitle: task?.message || 'Test notification delivered',
+            };
+        case 'task_updated':
+            return {
+                heading: dict.task_updated_alert_title || 'Task updated!',
+                tone: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400',
+                iconPath: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+                subtitle: task?.message || 'Task updated',
+            };
+        case 'task_created':
+            return {
+                heading: dict.task_created_alert_title || 'New task added!',
+                tone: 'bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400',
+                iconPath: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+                subtitle: task?.message || 'New task created',
+            };
+        default:
+            return {
+                heading: dict.ai_task_created_alert_title || 'Nova created a task!',
+                tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400',
+                iconPath: '<path d="M20 6 9 17l-5-5"/>',
+                subtitle: task?.time_ago ? `Created by Nova · ${task.time_ago}` : dict.ai_task_created_now,
+            };
+    }
+}
+
 function addAiTaskToNotificationPanel(task) {
     const notificationList = document.querySelector('[data-notification-list]');
     const notificationCount = document.querySelector('[data-notification-count]');
@@ -2913,25 +2990,35 @@ function addAiTaskToNotificationPanel(task) {
 
     notificationList.querySelector('[data-notifications-empty]')?.remove();
 
-    const alertId = `ai-task-${task.task_id ?? Date.now()}`;
-    if (notificationList.querySelector(`[data-ai-task-alert-id="${alertId}"]`)) return;
+    const alertKey = getAlertKey(task);
+    const alertId = `notif-${alertKey}`;
+    if (
+        (task?.notification_id && notificationList.querySelector(`[data-notification-id="${CSS.escape(String(task.notification_id))}"]`))
+        || notificationList.querySelector(`[data-ai-task-alert-id="${CSS.escape(alertId)}"]`)
+    ) {
+        return;
+    }
 
-    const dict = i18n[currentLang] || i18n.en;
+    const visuals = getAlertVisuals(task);
+    const subtitleText = task?.time_ago && (task?.event || 'ai_task_created') !== 'ai_task_created'
+        ? `${visuals.subtitle} · ${task.time_ago}`
+        : visuals.subtitle;
+
     const item = document.createElement('a');
     item.href = getAiTaskUrl(task);
     item.dataset.aiTaskAlertId = alertId;
-    if (task.notification_id) item.dataset.notificationId = task.notification_id;
-    item.className = `flex gap-3 border-b border-slate-100 px-4 py-3 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50 last:border-b-0 ${task.read ? 'opacity-65' : ''}`;
+    if (task?.notification_id) item.dataset.notificationId = task.notification_id;
+    item.className = `flex gap-3 border-b border-slate-100 px-4 py-3 transition hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50 last:border-b-0 ${task?.read ? 'opacity-65' : ''}`;
     item.innerHTML = `
-        <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        <span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${visuals.tone}">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">${visuals.iconPath}</svg>
         </span>
         <span class="min-w-0 flex-1">
-            <span class="block truncate text-sm font-bold text-slate-950 dark:text-white">${escapeHtml(task.title || 'New task')}</span>
-            <span class="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">${escapeHtml(task.time_ago ? `Created by Nova · ${task.time_ago}` : dict.ai_task_created_now)}</span>
+            <span class="block truncate text-sm font-bold text-slate-950 dark:text-white">${escapeHtml(task?.title || 'New task')}</span>
+            <span class="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">${escapeHtml(subtitleText)}</span>
         </span>
-        ${task.read
-            ? '<span class="mt-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200">AI</span>'
+        ${task?.read
+            ? '<span class="mt-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200">Read</span>'
             : '<span class="mt-2 h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-label="Unread"></span>'}
     `;
     notificationList.prepend(item);
@@ -2942,7 +3029,7 @@ function addAiTaskToNotificationPanel(task) {
     notificationCount.classList.remove('hidden');
     notificationCount.classList.add('flex');
 
-    if (!task.read) {
+    if (!task?.read) {
         const markAllBtn = document.querySelector('[data-mark-all-task-alerts-read]');
         if (markAllBtn) {
             markAllBtn.classList.remove('hidden');
@@ -2971,10 +3058,9 @@ function setPersistentTaskAlertCount(unreadAiCount, unreadReminderCount = null) 
 let taskAlertSyncInFlight = false;
 let lastTaskAlertSync = 0;
 
-async function syncPersistentAiTaskAlerts() {
+async function syncPersistentAiTaskAlerts({ force = false } = {}) {
     if (!document.querySelector('[data-notifications-root]') || document.hidden || taskAlertSyncInFlight) return;
-    // Avoid repeated downloads when switching browser tabs frequently.
-    if (Date.now() - lastTaskAlertSync < 60000) return;
+    if (!force && Date.now() - lastTaskAlertSync < 3500) return;
 
     taskAlertSyncInFlight = true;
     lastTaskAlertSync = Date.now();
@@ -2990,15 +3076,21 @@ async function syncPersistentAiTaskAlerts() {
         if (!data.success) return;
 
         (data.notifications || []).slice().reverse().forEach((task) => {
-            const taskKey = String(task.task_id ?? '');
+            const alertKey = getAlertKey(task);
             const createdAt = task.created_at ? Date.parse(task.created_at) : 0;
-            const isRecentUnread = !task.read && createdAt > 0 && (Date.now() - createdAt) < 30000;
+            const isRecentUnread = !task.read && createdAt > pageAlertBootTimestamp;
+            const shouldToast = isRecentUnread && (
+                task.source === 'mobile'
+                || task.source === 'system'
+                || task.event === 'ai_task_created'
+                || task.event === 'test_alert'
+            );
 
-            if (isRecentUnread && taskKey && !deliveredAiTaskAlerts.has(taskKey)) {
+            if (shouldToast && !deliveredAiTaskAlerts.has(alertKey)) {
                 showAiTaskCreatedAlert(task, { broadcast: false, celebrate: false });
             } else {
                 addAiTaskToNotificationPanel(task);
-                if (taskKey) deliveredAiTaskAlerts.add(taskKey);
+                deliveredAiTaskAlerts.add(alertKey);
             }
         });
         setPersistentTaskAlertCount(data.unread_count, data.unread_reminder_count);
@@ -3010,35 +3102,42 @@ async function syncPersistentAiTaskAlerts() {
 }
 
 function showAiTaskCreatedAlert(task, { broadcast = true, celebrate = true } = {}) {
-    if (!task?.task_id || deliveredAiTaskAlerts.has(String(task.task_id))) return;
-    deliveredAiTaskAlerts.add(String(task.task_id));
+    if (!task) return;
+    const alertKey = getAlertKey(task);
+    if (deliveredAiTaskAlerts.has(alertKey)) return;
+    deliveredAiTaskAlerts.add(alertKey);
 
     const dict = i18n[currentLang] || i18n.en;
+    const visuals = getAlertVisuals(task);
     const taskUrl = getAiTaskUrl(task);
     addAiTaskToNotificationPanel(task);
     window.dispatchEvent(new CustomEvent('workmind:task-created', { detail: task }));
 
     if (celebrate) {
         playTaskChime();
-        triggerConfetti();
+        if ((task.event || 'ai_task_created') === 'ai_task_created' || task.event === 'task_completed') {
+            triggerConfetti();
+        }
+    } else {
+        playTaskChime();
     }
 
     Swal.fire({
         toast: true,
         position: 'top-end',
-        icon: 'success',
-        title: dict.ai_task_created_alert_title,
-        html: `<strong>${escapeHtml(task.title || 'New task')}</strong><br><span style="font-size:11px;opacity:.72">${escapeHtml(dict.ai_task_created_alert_text)}</span>`,
-        showConfirmButton: true,
+        icon: task.event === 'task_reminder' ? 'warning' : 'success',
+        title: visuals.heading,
+        html: `<strong>${escapeHtml(task.title || 'New task')}</strong><br><span style="font-size:11px;opacity:.72">${escapeHtml(visuals.subtitle)}</span>`,
+        showConfirmButton: Boolean(task.task_id),
         confirmButtonText: dict.ai_task_created_view,
         confirmButtonColor: '#2563eb',
         showCloseButton: true,
-        timer: 7000,
+        timer: 6500,
         timerProgressBar: true,
         background: isDarkMode() ? '#0f172a' : '#ffffff',
         color: isDarkMode() ? '#f8fafc' : '#0f172a',
     }).then((result) => {
-        if (result.isConfirmed) window.location.assign(taskUrl);
+        if (result.isConfirmed && task.task_id) window.location.assign(taskUrl);
     });
 
     if (broadcast && aiTaskAlertChannel) {
@@ -3055,6 +3154,45 @@ if (aiTaskAlertChannel) {
 }
 
 document.addEventListener('click', async (event) => {
+    const testAlertButton = event.target.closest('[data-send-test-task-alert]');
+    if (testAlertButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        testAlertButton.disabled = true;
+        testAlertButton.style.opacity = '0.5';
+
+        try {
+            const response = await fetch('/api/task-alerts/test', {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken || '',
+                },
+                credentials: 'same-origin',
+            });
+            if (response.ok) {
+                const data = await response.json();
+                if (data.notification) {
+                    showAiTaskCreatedAlert(data.notification, { broadcast: true, celebrate: false });
+                }
+                const push = data.push || {};
+                const suffix = push.configured
+                    ? ` (Android push: ${push.sent || 0}/${push.device_count || 0})`
+                    : '';
+                const dict = i18n[currentLang] || i18n.en;
+                showToast('success', `${dict.test_alert_sent || 'Test real-time alert sent!'}${suffix}`);
+            }
+        } catch (_err) {
+            // fail-safe
+        } finally {
+            testAlertButton.disabled = false;
+            testAlertButton.style.opacity = '';
+        }
+        return;
+    }
+
     const markAllButton = event.target.closest('[data-mark-all-task-alerts-read]');
     if (markAllButton) {
         event.preventDefault();
@@ -3151,10 +3289,10 @@ document.addEventListener('click', async (event) => {
 });
 
 if (document.querySelector('[data-notifications-root]')) {
-    window.setTimeout(syncPersistentAiTaskAlerts, 1200);
-    window.setInterval(syncPersistentAiTaskAlerts, 300000);
+    window.setTimeout(() => syncPersistentAiTaskAlerts({ force: true }), 1000);
+    window.setInterval(() => syncPersistentAiTaskAlerts(), 4500);
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) syncPersistentAiTaskAlerts();
+        if (!document.hidden) syncPersistentAiTaskAlerts({ force: true });
     });
 }
 

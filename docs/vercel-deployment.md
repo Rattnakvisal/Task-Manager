@@ -33,6 +33,17 @@ environment settings. Keep `VERCEL_RUNTIME_MIGRATE=false`; run reviewed migratio
 as a release step against the intended database. Do not run migrations during
 requests or use an ephemeral SQLite database for production data.
 
+For Android push, set `FIREBASE_CREDENTIALS_JSON` to the Firebase service-account
+JSON as a sensitive server-side environment variable. Use the project configured
+in `mobile/android/app/google-services.json`. Set `CRON_SECRET` in Vercel so its
+daily reminder request is authorized. The reminder schedule in `vercel.json` is
+08:00 in Phnom Penh. Redeploy after updating environment variables.
+
+After deployment, allow Android notifications when prompted. Send a test alert
+from the website while the same account's Android app is in the background. Open
+the notification bell in Work-Mind to confirm the alert is in the history. For
+local Laravel reminders, run `php artisan schedule:work`.
+
 `.vercelignore` excludes Flutter sources/builds, dependencies supplied by the
 remote build, local PHP caches and Vite development files. GitHub's verification
 workflow runs the backend suite, website build and Android regression tests.
