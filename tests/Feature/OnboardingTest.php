@@ -107,3 +107,27 @@ test('existing account without the new-user marker skips onboarding', function (
         ->get(route('onboarding.show'))
         ->assertRedirect(route('dashboard'));
 });
+
+test('incomplete newly registered user is redirected to onboarding across workspace pages', function () {
+    $this->post(route('register.store'), [
+        'name' => 'Sok Dara',
+        'email' => 'dara.new@example.com',
+        'password' => 'VerySecure!123',
+        'password_confirmation' => 'VerySecure!123',
+    ])->assertRedirect(route('onboarding.show'));
+
+    foreach (['dashboard', 'tasks.index', 'projects', 'calendar', 'priority', 'analytics', 'notifications.index', 'profile.edit'] as $routeName) {
+        $this->get(route($routeName))->assertRedirect(route('onboarding.show'));
+    }
+
+    $this->getJson('/tasks')->assertForbidden()
+        ->assertJsonPath('redirect', route('onboarding.show'));
+
+    $this->get(route('onboarding.show'))
+        ->assertOk()
+        ->assertSee('data-language-toggle', false)
+        ->assertSee('data-onboarding-preview-name', false)
+        ->assertSee('data-onboarding-chip="skills"', false)
+        ->assertSee('data-onboarding-chip="interests"', false)
+        ->assertSee('data-onboarding-summary', false);
+});

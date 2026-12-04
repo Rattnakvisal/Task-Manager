@@ -88,6 +88,8 @@ test('authenticated user can save personal work study and other information', fu
     $this->actingAs($user)
         ->get(route('profile.edit'))
         ->assertOk()
+        ->assertSee('Profile Snapshot')
+        ->assertSee('Product Designer @ WorkMind Studio')
         ->assertSee('Product Designer')
         ->assertSee('Business Administration')
         ->assertSee('Figma, Communication, Product strategy');

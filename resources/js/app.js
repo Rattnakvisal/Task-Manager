@@ -198,6 +198,180 @@ const i18n = {
         swal_delete_subtask_title: 'លុបកិច្ចការរងនេះ?',
         swal_delete_subtask_text: 'តើអ្នកប្រាកដជាចង់លុបជំហាននេះមែនទេ?',
         swal_all_subtasks_completed: '🎉 អស្ចារ្យណាស់! អ្នកបានបំពេញកិច្ចការរងទាំងអស់រួចរាល់!',
+        notifications: 'ការជូនដំណឹង',
+        notifications_badge: 'ប្រអប់ទទួល & ការជូនដំណឹង',
+        notifications_sub: 'តាមដានសកម្មភាពកិច្ចការ ការបង្កើតដោយ Nova AI និងការរំលឹកថ្ងៃផុតកំណត់នៅកន្លែងតែមួយ។',
+        view_all_notifications: 'មើលការជូនដំណឹងទាំងអស់',
+        unread: 'មិនទាន់អាន',
+        unread_label: 'មិនទាន់អាន',
+        all_caught_up: 'បានអានរួចរាល់ទាំងអស់',
+        unread_updates: 'មិនទាន់អាន',
+        due_reminders: 'ការរំលឹកថ្ងៃផុតកំណត់',
+        activity_history: 'ប្រវត្តិសកម្មភាព',
+        push_devices: 'ឧបករណ៍ទទួល Push',
+        due_today_tomorrow: 'ផុតកំណត់ថ្ងៃនេះ & ថ្ងៃស្អែក',
+        sync_reminders: 'ធ្វើសមកាលកម្មការរំលឹក',
+        send_test_notification: 'ផ្ញើការជូនដំណឹងសាកល្បង',
+        clear_read: 'សម្អាតដែលបានអាន',
+        mark_read: 'សម្គាល់ថាបានអាន',
+        notifications_tab_reminders: 'ការរំលឹក',
+        notifications_tab_nova: 'Nova AI',
+        notifications_search_placeholder: 'ស្វែងរកការជូនដំណឹងតាមចំណងជើង សារ ឬប្រភេទ...',
+        no_notifications_title: 'មិនទាន់មានការជូនដំណឹងទេ',
+        no_notifications_desc: 'នៅពេលកិច្ចការត្រូវបានបង្កើត កែប្រែ បញ្ចប់ ឬជិតដល់ថ្ងៃផុតកំណត់ ការជូនដំណឹងនឹងបង្ហាញនៅទីនេះ។',
+        no_matching_notifications: 'រកមិនឃើញការជូនដំណឹងដែលត្រូវគ្នាទេ',
+        no_matching_notifications_desc: 'សូមសាកល្បងផ្លាស់ប្តូរពាក្យស្វែងរក ឬសម្អាតតម្រងដែលកំពុងប្រើ។',
+        swal_delete_notification_title: 'លុបការជូនដំណឹងនេះ?',
+        swal_delete_notification_text: 'ការជូនដំណឹងនេះនឹងត្រូវដកចេញពីប្រអប់ទទួលរបស់អ្នក។',
+        swal_clear_read_title: 'សម្អាតការជូនដំណឹងដែលបានអាន?',
+        swal_clear_read_text: 'ការជូនដំណឹងទាំងអស់ដែលបានអានរួចនឹងត្រូវលុបចេញពីប្រវត្តិរបស់អ្នក។',
+        swal_clear_read_btn: 'បាទ/ចាស សម្អាត',
+        ob_sign_out: 'ចាកចេញ',
+        ob_welcome_prefix: 'សូមស្វាគមន៍,',
+        ob_hero_title: 'តោះរៀបចំ WorkMind ឱ្យសមនឹងអ្នក',
+        ob_hero_subtitle: 'ប្រាប់ពួកយើងបន្តិចអំពីខ្លួនអ្នក។ ព័ត៌មានទាំងនេះរក្សាទុកក្នុងគណនីឯកជនរបស់អ្នក និងជួយឱ្យ Nova ផ្តល់ជំនួយកាន់តែត្រឹមត្រូវ។',
+        ob_quick_setup: 'រៀបចំរហ័ស',
+        ob_profile_completion: 'កម្រិតពេញលេញប្រវត្តិរូប',
+        ob_step1_title: 'អំពីអ្នក',
+        ob_step1_sub: 'ព័ត៌មានប្រវត្តិរូបមូលដ្ឋាន',
+        ob_step2_title: 'ពិភពរបស់អ្នក',
+        ob_step2_sub: 'ការងារ ការសិក្សា និងចំណាប់អារម្មណ៍',
+        ob_step3_title: 'ស្គាល់ Nova',
+        ob_step3_sub: 'កំណត់ AI សម្រាប់អ្នក',
+        ob_why_title: 'ហេតុអ្វី Nova សួរព័ត៌មាននេះ',
+        ob_why_desc: 'Nova ប្រើព័ត៌មានទាំងនេះជាបរិបទដើម្បីរៀបចំផែនការ ពន្យល់ និងណែនាំកិច្ចការឱ្យកាន់តែល្អ។',
+        ob_review_errors: 'សូមពិនិត្យព័ត៌មានដែលបានបញ្ចូលខាងក្រោម។',
+        ob_step1_eyebrow: 'ជំហាន ១ នៃ ៣',
+        ob_step1_desc: 'ចាប់ផ្តើមជាមួយអត្តសញ្ញាណដែលអ្នកចង់ប្រើក្នុង WorkMind។',
+        ob_account_email: 'អ៊ីមែលគណនី',
+        ob_verified_member: 'សមាជិកបានផ្ទៀងផ្ទាត់',
+        ob_full_name: 'ឈ្មោះពេញ',
+        ob_full_name_ph: 'ឈ្មោះពេញរបស់អ្នក',
+        ob_headline: 'ចំណងជើង / មុខតំណែង',
+        ob_headline_ph: 'ឧ. អ្នកអភិវឌ្ឍន៍កម្មវិធី, និស្សិត ឬម្ចាស់អាជីវកម្ម',
+        ob_bio: 'អំពីអ្នកបន្តិច',
+        ob_bio_ph: 'គោលដៅ ប្រវត្តិ និងអ្វីដែលសំខាន់សម្រាប់អ្នក...',
+        ob_city: 'ទីក្រុង / ខេត្ត',
+        ob_country: 'ប្រទេស',
+        ob_step2_eyebrow: 'ជំហាន ២ នៃ ៣',
+        ob_step2_heading: 'តើអ្វីដែលពិពណ៌នាអំពីជីវិតប្រចាំថ្ងៃរបស់អ្នក?',
+        ob_step2_desc: 'ជ្រើសរើសយ៉ាងហោចណាស់មួយផ្នែក។ អ្នកអាចកែប្រែព័ត៌មានទាំងនេះនៅពេលក្រោយក្នុង My Profile។',
+        ob_use_for: 'ខ្ញុំប្រើ WorkMind សម្រាប់',
+        ob_area_work: 'ការងារ',
+        ob_area_study: 'ការសិក្សា',
+        ob_area_other: 'ការអភិវឌ្ឍខ្លួន',
+        ob_work_info: 'ព័ត៌មានការងារ',
+        ob_work_status: 'ស្ថានភាពការងារ',
+        ob_select_status: 'ជ្រើសរើសស្ថានភាព',
+        ob_ws_employed: 'កំពុងបម្រើការងារ',
+        ob_ws_self_employed: 'ធ្វើការងារខ្លួនឯង',
+        ob_ws_freelancer: 'អ្នកធ្វើការឯករាជ្យ (Freelancer)',
+        ob_ws_looking: 'កំពុងស្វែងរកការងារ',
+        ob_ws_not_working: 'មិនទាន់ធ្វើការងារបច្ចុប្បន្ន',
+        ob_job_title: 'តួនាទី ឬមុខតំណែង',
+        ob_job_title_ph: 'ឧ. Software Developer',
+        ob_company: 'ក្រុមហ៊ុន ឬស្ថាប័ន',
+        ob_company_ph: 'ឈ្មោះក្រុមហ៊ុន ឬស្ថាប័ន',
+        ob_industry: 'វិស័យ',
+        ob_industry_ph: 'ឧ. បច្ចេកវិទ្យា',
+        ob_study_info: 'ព័ត៌មានការសិក្សា',
+        ob_study_status: 'ស្ថានភាពសិក្សា',
+        ob_ss_student: 'និស្សិត / សិស្ស',
+        ob_ss_self_learning: 'ស្វ័យសិក្សា',
+        ob_ss_graduated: 'បានបញ្ចប់ការសិក្សា',
+        ob_ss_not_studying: 'មិនកំពុងសិក្សាបច្ចុប្បន្ន',
+        ob_education_level: 'កម្រិតសិក្សា',
+        ob_select_level: 'ជ្រើសរើសកម្រិត',
+        ob_edu_high_school: 'វិទ្យាល័យ',
+        ob_edu_associate: 'បរិញ្ញាបត្ររង',
+        ob_edu_bachelor: 'បរិញ្ញាបត្រ',
+        ob_edu_master: 'អនុបណ្ឌិត',
+        ob_edu_doctorate: 'បណ្ឌិត',
+        ob_edu_professional: 'វគ្គបណ្តុះបណ្តាលវិជ្ជាជីវៈ',
+        ob_other: 'ផ្សេងៗ',
+        ob_institution: 'សាលា ឬស្ថាប័នសិក្សា',
+        ob_institution_ph: 'ឈ្មោះសាកលវិទ្យាល័យ ឬមជ្ឈមណ្ឌល',
+        ob_field_of_study: 'មុខវិជ្ជា / ជំនាញសិក្សា',
+        ob_field_of_study_ph: 'ឧ. Software Engineering',
+        ob_skills_interests: 'ជំនាញ និងចំណាប់អារម្មណ៍',
+        ob_skills: 'ជំនាញ',
+        ob_interests: 'ចំណាប់អារម្មណ៍',
+        ob_website: 'គេហទំព័រ ឬ Portfolio',
+        ob_step3_eyebrow: 'ជំហាន ៣ នៃ ៣',
+        ob_step3_heading: 'កំណត់ Nova សម្រាប់អ្នក',
+        ob_step3_desc: 'ជំហាននេះនឹងបង្កើតទម្រង់កំណត់ផ្ទាល់ខ្លួនរបស់ Nova ជាមួយប្រវត្តិរូប WorkMind របស់អ្នក។',
+        ob_main_role: 'តួនាទីសំខាន់របស់អ្នក',
+        ob_select_role: 'ជ្រើសរើសតួនាទី',
+        ob_occ_student: 'សិស្ស / និស្សិត',
+        ob_occ_software_it: 'សូហ្វវែរ / IT',
+        ob_occ_education: 'អប់រំ',
+        ob_occ_business: 'អាជីវកម្ម',
+        ob_occ_design: 'រចនា / ច្នៃប្រឌិត',
+        ob_occ_marketing: 'ទីផ្សារ / លក់',
+        ob_occ_finance: 'ហិរញ្ញវត្ថុ',
+        ob_occ_healthcare: 'សុខាភិបាល',
+        ob_occ_engineering: 'វិស្វកម្ម',
+        ob_occ_ngo: 'រដ្ឋាភិបាល / អង្គការ NGO',
+        ob_occ_freelancer: 'Freelancer',
+        ob_exp_level: 'កម្រិតបទពិសោធន៍',
+        ob_exp_beginner: 'កម្រិតដំបូង (Beginner)',
+        ob_exp_intermediate: 'កម្រិតមធ្យម (Intermediate)',
+        ob_exp_advanced: 'កម្រិតខ្ពស់ (Advanced)',
+        ob_learn_prompt: 'តើអ្នកចង់រៀនអ្វីខ្លះ?',
+        ob_li_technology: 'បច្ចេកវិទ្យា',
+        ob_li_languages: 'ភាសា',
+        ob_li_business: 'អាជីវកម្ម',
+        ob_li_design: 'រចនា',
+        ob_li_finance: 'ហិរញ្ញវត្ថុ',
+        ob_li_marketing: 'ទីផ្សារ',
+        ob_li_leadership: 'ភាពជាអ្នកដឹកនាំ',
+        ob_li_wellness: 'សុខភាព',
+        ob_li_academic: 'ការសិក្សាស្រាវជ្រាវ',
+        ob_li_life_skills: 'ជំនាញជីវិត',
+        ob_help_prompt: 'តើអ្នកចង់ឱ្យ Nova ជួយផ្នែកអ្វីខ្លះ?',
+        ob_aa_learning: 'ការសិក្សា',
+        ob_aa_work: 'ការងារ',
+        ob_aa_personal: 'ផ្ទាល់ខ្លួន',
+        ob_aa_career: 'អាជីព',
+        ob_aa_technical: 'ជំនួយបច្ចេកទេស',
+        ob_aa_writing: 'សរសេរ & បកប្រែ',
+        ob_aa_planning: 'រៀបចំផែនការ',
+        ob_aa_creativity: 'គំនិតច្នៃប្រឌិត',
+        ob_other_needs: 'តើមានអ្វីផ្សេងទៀតដែល Nova គួរដឹងទេ?',
+        ob_other_needs_ph: 'ឧទាហរណ៍៖ ជួយខ្ញុំអភិវឌ្ឍភាសាអង់គ្លេសសម្រាប់ប្រជុំជាមួយអតិថិជន និងរៀបចំផែនការសិក្សាប្រចាំសប្តាហ៍។',
+        ob_summary_eyebrow: 'អត្តសញ្ញាណកន្លែងធ្វើការរបស់អ្នក',
+        ob_summary_title: 'សង្ខេបព័ត៌មានប្រវត្តិរូប',
+        ob_privacy_title: 'ឯកជនភាពជាចម្បង',
+        ob_privacy_desc: 'ព័ត៌មានរបស់អ្នកត្រូវបានរក្សាទុកក្នុងគណនីរបស់អ្នក និងប្រើដោយ Nova ដើម្បីផ្តល់ជំនួយឱ្យសមនឹងអ្នកប៉ុណ្ណោះ។',
+        ob_back: 'ថយក្រោយ',
+        ob_continue: 'បន្ត',
+        ob_finish: 'បញ្ចប់ការរៀបចំ ✨',
+        prof_badge: 'ប្រវត្តិរូប WorkMind',
+        prof_hero_title: 'អត្តសញ្ញាណកន្លែងធ្វើការផ្ទាល់ខ្លួនរបស់អ្នក',
+        prof_hero_desc: 'ភ្ជាប់ព័ត៌មានផ្ទាល់ខ្លួន ការងារ ការសិក្សា និងព័ត៌មានផ្សេងៗ ដើម្បីឱ្យ WorkMind និង Nova ជួយអ្នកបានកាន់តែប្រសើរ។',
+        prof_private_badge: 'ឯកជនសម្រាប់គណនីអ្នក',
+        prof_tasks_count: 'កិច្ចការ',
+        prof_completion_hint: 'ប្រវត្តិរូបពេញលេញជួយឱ្យ Nova ផ្តល់ការណែនាំអំពីការងារ ការសិក្សា និងគោលដៅបានកាន់តែត្រឹមត្រូវ។',
+        prof_snapshot: 'សង្ខេបព័ត៌មានប្រវត្តិរូប',
+        prof_location: 'ទីតាំង',
+        prof_tab_personal: 'ផ្ទាល់ខ្លួន',
+        prof_tab_other: 'ផ្សេងៗ',
+        prof_personal_title: 'ព័ត៌មានផ្ទាល់ខ្លួន',
+        prof_personal_desc: 'បញ្ចូលព័ត៌មានមូលដ្ឋានរបស់អ្នក រួចជ្រើសរើសផ្នែកមួយ ឬច្រើន។ មានតែផ្នែកដែលបានជ្រើសរើសប៉ុណ្ណោះនឹងបង្ហាញខាងលើ។',
+        prof_use_for: 'តើអ្នកប្រើ WorkMind សម្រាប់អ្វី?',
+        prof_areas_hint: 'ជ្រើសរើសមួយ ពីរ ឬទាំងបី រួចរក្សាទុកព័ត៌មានផ្ទាល់ខ្លួនដើម្បីធ្វើបច្ចុប្បន្នភាព Tabs ខាងលើ។',
+        prof_area_work_desc: 'អាជីព ក្រុមហ៊ុន និងគោលដៅវិជ្ជាជីវៈ',
+        prof_area_study_desc: 'ការអប់រំ វគ្គសិក្សា និងគោលដៅរៀនសូត្រ',
+        prof_area_other_desc: 'ជំនាញ ចំណាប់អារម្មណ៍ និង Portfolio',
+        prof_email: 'អ៊ីមែលគណនី',
+        prof_email_locked: 'អ៊ីមែលចូលគណនីមិនអាចផ្លាស់ប្តូរនៅទីនេះបានទេ។',
+        prof_headline: 'ចំណងជើង / មុខតំណែង',
+        prof_about: 'អំពីអ្នក',
+        prof_work_desc: 'ភ្ជាប់តួនាទីបច្ចុប្បន្ន និងទិសដៅការងាររបស់អ្នកជាមួយជំនួយ Nova។',
+        prof_study_desc: 'ជួយ Nova រៀបចំផែនការសិក្សា និងឧទាហរណ៍ឱ្យសមនឹងការអប់រំរបស់អ្នក។',
+        prof_other_title: 'ជំនាញ និងព័ត៌មានផ្សេងៗ',
+        prof_other_desc: 'បញ្ចូលជំនាញ និងចំណាប់អារម្មណ៍ដោយបំបែកនឹងសញ្ញាក្បៀស។',
+        prof_save_note: 'មានតែផ្នែកដែលកំពុងជ្រើសរើសខាងលើប៉ុណ្ណោះដែលនឹងត្រូវរក្សាទុក។',
     },
     en: {
         workspace: 'Workspace',
@@ -375,6 +549,180 @@ const i18n = {
         swal_delete_subtask_title: 'Delete this checklist item?',
         swal_delete_subtask_text: 'Are you sure you want to remove this step?',
         swal_all_subtasks_completed: '🎉 Awesome! All checklist items completed!',
+        notifications: 'Notifications',
+        notifications_badge: 'Inbox & Alerts',
+        notifications_sub: 'Track real-time task activity, Nova AI creations, and upcoming due-date reminders in one inbox.',
+        view_all_notifications: 'View all notifications',
+        unread: 'Unread',
+        unread_label: 'unread',
+        all_caught_up: 'All caught up',
+        unread_updates: 'Unread Updates',
+        due_reminders: 'Due Reminders',
+        activity_history: 'Activity History',
+        push_devices: 'Mobile Push',
+        due_today_tomorrow: 'Due Today & Tomorrow',
+        sync_reminders: 'Sync Reminders',
+        send_test_notification: 'Send Test Alert',
+        clear_read: 'Clear Read',
+        mark_read: 'Mark read',
+        notifications_tab_reminders: 'Due Reminders',
+        notifications_tab_nova: 'Nova AI',
+        notifications_search_placeholder: 'Search notifications by title, message, or category...',
+        no_notifications_title: 'No notifications yet',
+        no_notifications_desc: 'When tasks are created, updated, completed, or approaching a due date, your notifications will appear here.',
+        no_matching_notifications: 'No matching notifications',
+        no_matching_notifications_desc: 'Try adjusting your search or clearing active filters to see more updates.',
+        swal_delete_notification_title: 'Delete this notification?',
+        swal_delete_notification_text: 'This notification will be removed from your inbox.',
+        swal_clear_read_title: 'Clear read notifications?',
+        swal_clear_read_text: 'All notifications already marked as read will be removed from your history.',
+        swal_clear_read_btn: 'Clear read',
+        ob_sign_out: 'Sign out',
+        ob_welcome_prefix: 'Welcome,',
+        ob_hero_title: 'Let’s make WorkMind yours',
+        ob_hero_subtitle: 'Tell us a little about yourself. Your information stays connected to your private profile and helps Nova give more relevant guidance.',
+        ob_quick_setup: 'Quick setup',
+        ob_profile_completion: 'Profile completion',
+        ob_step1_title: 'About you',
+        ob_step1_sub: 'Basic profile details',
+        ob_step2_title: 'Your world',
+        ob_step2_sub: 'Work, study, and interests',
+        ob_step3_title: 'Meet Nova',
+        ob_step3_sub: 'Personalize your AI',
+        ob_why_title: 'Why Nova asks',
+        ob_why_desc: 'Nova uses these details only as context for better plans, explanations, and task suggestions. Your data is never treated as an instruction.',
+        ob_review_errors: 'Please review the highlighted information.',
+        ob_step1_eyebrow: 'Step 1 of 3',
+        ob_step1_desc: 'Start with the identity you want to use across your workspace.',
+        ob_account_email: 'Account Email',
+        ob_verified_member: 'Verified Member',
+        ob_full_name: 'Full name',
+        ob_full_name_ph: 'Your full name',
+        ob_headline: 'Headline',
+        ob_headline_ph: 'e.g. Developer, student, or business owner',
+        ob_bio: 'A little about you',
+        ob_bio_ph: 'Your goals, background, and what matters to you...',
+        ob_city: 'City',
+        ob_country: 'Country',
+        ob_step2_eyebrow: 'Step 2 of 3',
+        ob_step2_heading: 'What describes your world?',
+        ob_step2_desc: 'Choose at least one area. You can change these details later from My Profile.',
+        ob_use_for: 'I use WorkMind for',
+        ob_area_work: 'Work',
+        ob_area_study: 'Study',
+        ob_area_other: 'Personal growth',
+        ob_work_info: 'Work information',
+        ob_work_status: 'Work status',
+        ob_select_status: 'Select status',
+        ob_ws_employed: 'Employed',
+        ob_ws_self_employed: 'Self-employed',
+        ob_ws_freelancer: 'Freelancer',
+        ob_ws_looking: 'Looking for work',
+        ob_ws_not_working: 'Not currently working',
+        ob_job_title: 'Job title',
+        ob_job_title_ph: 'e.g. Software Developer',
+        ob_company: 'Company',
+        ob_company_ph: 'Company or organization',
+        ob_industry: 'Industry',
+        ob_industry_ph: 'e.g. Technology',
+        ob_study_info: 'Study information',
+        ob_study_status: 'Study status',
+        ob_ss_student: 'Student',
+        ob_ss_self_learning: 'Self-learning',
+        ob_ss_graduated: 'Graduated',
+        ob_ss_not_studying: 'Not currently studying',
+        ob_education_level: 'Education level',
+        ob_select_level: 'Select level',
+        ob_edu_high_school: 'High school',
+        ob_edu_associate: 'Associate',
+        ob_edu_bachelor: 'Bachelor',
+        ob_edu_master: 'Master',
+        ob_edu_doctorate: 'Doctorate',
+        ob_edu_professional: 'Professional training',
+        ob_other: 'Other',
+        ob_institution: 'Institution',
+        ob_institution_ph: 'University or training center',
+        ob_field_of_study: 'Field of study',
+        ob_field_of_study_ph: 'e.g. Software Engineering',
+        ob_skills_interests: 'Skills and interests',
+        ob_skills: 'Skills',
+        ob_interests: 'Interests',
+        ob_website: 'Website or portfolio',
+        ob_step3_eyebrow: 'Step 3 of 3',
+        ob_step3_heading: 'Personalize Nova',
+        ob_step3_desc: 'This creates Nova’s personalization profile alongside your WorkMind profile.',
+        ob_main_role: 'Your main role',
+        ob_select_role: 'Select your role',
+        ob_occ_student: 'Student',
+        ob_occ_software_it: 'Software / IT',
+        ob_occ_education: 'Education',
+        ob_occ_business: 'Business',
+        ob_occ_design: 'Design / Creative',
+        ob_occ_marketing: 'Marketing / Sales',
+        ob_occ_finance: 'Finance',
+        ob_occ_healthcare: 'Healthcare',
+        ob_occ_engineering: 'Engineering',
+        ob_occ_ngo: 'Government / NGO',
+        ob_occ_freelancer: 'Freelancer',
+        ob_exp_level: 'Experience level',
+        ob_exp_beginner: 'Beginner',
+        ob_exp_intermediate: 'Intermediate',
+        ob_exp_advanced: 'Advanced',
+        ob_learn_prompt: 'What do you want to learn?',
+        ob_li_technology: 'Technology',
+        ob_li_languages: 'Languages',
+        ob_li_business: 'Business',
+        ob_li_design: 'Design',
+        ob_li_finance: 'Finance',
+        ob_li_marketing: 'Marketing',
+        ob_li_leadership: 'Leadership',
+        ob_li_wellness: 'Wellness',
+        ob_li_academic: 'Academic',
+        ob_li_life_skills: 'Life skills',
+        ob_help_prompt: 'How should Nova help?',
+        ob_aa_learning: 'Learning',
+        ob_aa_work: 'Work',
+        ob_aa_personal: 'Personal',
+        ob_aa_career: 'Career',
+        ob_aa_technical: 'Technical help',
+        ob_aa_writing: 'Writing & translation',
+        ob_aa_planning: 'Planning',
+        ob_aa_creativity: 'Creativity',
+        ob_other_needs: 'Anything else Nova should know?',
+        ob_other_needs_ph: 'For example: Help me improve English for client meetings and plan my learning each week.',
+        ob_summary_eyebrow: 'Your workspace identity',
+        ob_summary_title: 'Profile Summary',
+        ob_privacy_title: 'Private by design',
+        ob_privacy_desc: 'Your information is saved to your account profile and used by Nova only to personalize assistance.',
+        ob_back: 'Back',
+        ob_continue: 'Continue',
+        ob_finish: 'Finish setup ✨',
+        prof_badge: 'WorkMind Profile',
+        prof_hero_title: 'Your personal workspace identity',
+        prof_hero_desc: 'Connect your personal, work, study, and other information so WorkMind and Nova can support you better.',
+        prof_private_badge: 'Private to your account',
+        prof_tasks_count: 'Tasks',
+        prof_completion_hint: 'A complete profile gives Nova better context for work, learning, and personal guidance.',
+        prof_snapshot: 'Profile Snapshot',
+        prof_location: 'Location',
+        prof_tab_personal: 'Personal',
+        prof_tab_other: 'Other',
+        prof_personal_title: 'Personal information',
+        prof_personal_desc: 'Add your basic information, then choose one or more profile areas. Only your selected areas will appear above.',
+        prof_use_for: 'What will you use WorkMind for?',
+        prof_areas_hint: 'Select one, two, or all three, then save Personal information to update the tabs above.',
+        prof_area_work_desc: 'Career, company, and professional goals',
+        prof_area_study_desc: 'Education, courses, and learning goals',
+        prof_area_other_desc: 'Skills, interests, and portfolio',
+        prof_email: 'Email address',
+        prof_email_locked: 'Your sign-in email cannot be changed here.',
+        prof_headline: 'Professional headline',
+        prof_about: 'About you',
+        prof_work_desc: 'Connect your current role and professional direction with Nova’s work guidance.',
+        prof_study_desc: 'Help Nova tailor learning plans, examples, and explanations to your education.',
+        prof_other_title: 'Skills and other information',
+        prof_other_desc: 'Add skills and interests separated by commas. These help connect your work, study, and personal goals.',
+        prof_save_note: 'Only the section currently selected above will be saved.',
     }
 };
 
@@ -410,6 +758,8 @@ function applyLanguage(lang) {
             el.setAttribute('placeholder', dict[key]);
         }
     });
+
+    window.dispatchEvent(new CustomEvent('workmind:lang-changed', { detail: lang }));
 }
 
 const langToggleBtn = document.querySelector('[data-language-toggle]');
@@ -793,11 +1143,21 @@ document.addEventListener('submit', async (event) => {
         event.preventDefault();
         event.stopPropagation();
 
+        const confirmTitle = (form.dataset.confirmTitleKey && dict[form.dataset.confirmTitleKey])
+            || form.dataset.confirmTitle
+            || dict.swal_delete_task_title;
+        const confirmText = (form.dataset.confirmTextKey && dict[form.dataset.confirmTextKey])
+            || form.dataset.confirmText
+            || dict.swal_delete_task_text;
+        const confirmBtn = (form.dataset.confirmBtnKey && dict[form.dataset.confirmBtnKey])
+            || form.dataset.confirmBtn
+            || dict.swal_delete_btn;
+
         const result = await showConfirmDialog({
-            title: dict.swal_delete_task_title,
-            text: dict.swal_delete_task_text,
+            title: confirmTitle,
+            text: confirmText,
             icon: 'warning',
-            confirmButtonText: dict.swal_delete_btn,
+            confirmButtonText: confirmBtn,
             cancelButtonText: dict.swal_cancel_btn,
             confirmButtonColor: '#e11d48',
             isDanger: true,
@@ -2230,10 +2590,58 @@ function activateProfileTab(tabName) {
     });
 
     if (profileSectionInput) profileSectionInput.value = tabName;
-    if (profileSaveText) profileSaveText.textContent = `Save ${tabName} information`;
+    if (profileSaveText) {
+        const kmSectionNames = {
+            personal: 'ព័ត៌មានផ្ទាល់ខ្លួន',
+            work: 'ព័ត៌មានការងារ',
+            study: 'ព័ត៌មានការសិក្សា',
+            other: 'ព័ត៌មានជំនាញ និងផ្សេងៗ',
+        };
+        profileSaveText.textContent = currentLang === 'km'
+            ? `រក្សាទុក${kmSectionNames[tabName] || ''}`
+            : `Save ${tabName} information`;
+    }
 
     window.history.replaceState(null, '', tabName === 'personal' ? window.location.pathname : `#${tabName}`);
 }
+
+const syncProfileChips = () => {
+    if (!profileForm) return;
+    profileForm.querySelectorAll('[data-profile-chip]').forEach((chip) => {
+        const fieldName = chip.dataset.profileChip;
+        const value = chip.dataset.chipValue || '';
+        const target = profileForm.querySelector(`[name="${fieldName}"]`);
+        const items = String(target?.value || '').split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
+        const active = items.some((item) => item.toLowerCase() === value.toLowerCase());
+        chip.classList.toggle('border-blue-500', active && fieldName === 'skills');
+        chip.classList.toggle('bg-blue-50', active && fieldName === 'skills');
+        chip.classList.toggle('text-blue-700', active && fieldName === 'skills');
+        chip.classList.toggle('border-violet-500', active && fieldName === 'interests');
+        chip.classList.toggle('bg-violet-50', active && fieldName === 'interests');
+        chip.classList.toggle('text-violet-700', active && fieldName === 'interests');
+        chip.textContent = `${active ? '✓' : '+'} ${value}`;
+    });
+};
+
+profileForm?.querySelectorAll('[data-profile-chip]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+        const fieldName = chip.dataset.profileChip;
+        const value = chip.dataset.chipValue || '';
+        const target = profileForm.querySelector(`[name="${fieldName}"]`);
+        if (!target || target.disabled) return;
+        const items = String(target.value || '').split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
+        const exists = items.some((item) => item.toLowerCase() === value.toLowerCase());
+        target.value = (exists ? items.filter((item) => item.toLowerCase() !== value.toLowerCase()) : [...items, value]).join(', ');
+        syncProfileChips();
+    });
+});
+
+profileForm?.addEventListener('input', syncProfileChips);
+window.addEventListener('workmind:lang-changed', () => {
+    if (profileSectionInput && profileSaveText) {
+        activateProfileTab(profileSectionInput.value || 'personal');
+    }
+});
 
 profileTabButtons.forEach((button) => {
     button.addEventListener('click', () => activateProfileTab(button.dataset.profileTab));
@@ -2246,6 +2654,7 @@ if (profileTabButtons.length) {
         button.dataset.profileTab === requestedTab && !button.classList.contains('hidden')
     ));
     activateProfileTab(validTab ? requestedTab : 'personal');
+    syncProfileChips();
 }
 
 // Guided account setup: the WorkMind profile and Nova preferences are saved together.
@@ -2260,8 +2669,108 @@ if (onboardingRoot) {
     const progress = onboardingRoot.querySelector('[data-onboarding-progress]');
     const progressBar = onboardingRoot.querySelector('[data-onboarding-progress-bar]');
     const areaChoices = [...onboardingRoot.querySelectorAll('[data-onboarding-area]')];
+    const previewInitials = onboardingRoot.querySelector('[data-onboarding-preview-initials]');
+    const previewName = onboardingRoot.querySelector('[data-onboarding-preview-name]');
+    const previewHeadline = onboardingRoot.querySelector('[data-onboarding-preview-headline]');
+    const welcomeName = onboardingRoot.querySelector('[data-onboarding-welcome-name]');
+    const completionPercent = onboardingRoot.querySelector('[data-onboarding-completion-percent]');
+    const completionBar = onboardingRoot.querySelector('[data-onboarding-completion-bar]');
+    const summaryContainer = onboardingRoot.querySelector('[data-onboarding-summary]');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let activeStep = Math.min(3, Math.max(1, Number.parseInt(onboardingRoot.dataset.initialStep, 10) || 1));
+
+    const computeInitials = (rawName) => {
+        const parts = String(rawName || '').trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) return 'WM';
+        if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+        return `${parts[0].slice(0, 1)}${parts[1].slice(0, 1)}`.toUpperCase();
+    };
+
+    const parseCommaList = (raw) => String(raw || '')
+        .split(/[,\n]+/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+    const syncChipStates = () => {
+        onboardingRoot.querySelectorAll('[data-onboarding-chip]').forEach((chip) => {
+            const fieldName = chip.dataset.onboardingChip;
+            const value = chip.dataset.chipValue || '';
+            const target = form?.querySelector(`[name="${fieldName}"]`);
+            const items = parseCommaList(target?.value);
+            const active = items.some((item) => item.toLowerCase() === value.toLowerCase());
+            chip.classList.toggle('border-blue-500', active && fieldName === 'skills');
+            chip.classList.toggle('bg-blue-50', active && fieldName === 'skills');
+            chip.classList.toggle('text-blue-700', active && fieldName === 'skills');
+            chip.classList.toggle('border-violet-500', active && fieldName === 'interests');
+            chip.classList.toggle('bg-violet-50', active && fieldName === 'interests');
+            chip.classList.toggle('text-violet-700', active && fieldName === 'interests');
+            chip.textContent = `${active ? '✓' : '+'} ${value}`;
+        });
+    };
+
+    const updateLivePreviewAndSummary = () => {
+        if (!form) return;
+        const val = (name) => form.querySelector(`[name="${name}"]`)?.value?.trim() || '';
+        const selectedAreas = areaChoices.filter((c) => c.checked).map((c) => c.value);
+        const nameVal = val('name') || 'WorkMind Member';
+        const headlineVal = val('headline');
+
+        if (previewInitials) previewInitials.textContent = computeInitials(nameVal);
+        if (previewName) previewName.textContent = nameVal;
+        if (welcomeName) welcomeName.textContent = nameVal;
+        if (previewHeadline) {
+            previewHeadline.textContent = headlineVal || (currentLang === 'km' ? 'សមាជិក WorkMind' : 'WorkMind Member');
+        }
+
+        const fields = [val('name'), headlineVal, val('bio'), val('city'), val('country')];
+        if (selectedAreas.includes('work')) {
+            fields.push(val('work_status'), val('job_title'), val('company'), val('industry'));
+        }
+        if (selectedAreas.includes('study')) {
+            fields.push(val('study_status'), val('education_level'), val('institution'), val('field_of_study'));
+        }
+        if (selectedAreas.includes('other')) {
+            fields.push(val('skills'), val('interests'), val('website'));
+        }
+        const filled = fields.filter(Boolean).length;
+        const pct = Math.round((filled / Math.max(1, fields.length)) * 100);
+        if (completionPercent) completionPercent.textContent = `${pct}%`;
+        if (completionBar) completionBar.style.width = `${pct}%`;
+
+        if (summaryContainer) {
+            const isKm = currentLang === 'km';
+            const rows = [];
+            rows.push([isKm ? 'ឈ្មោះពេញ' : 'Full name', nameVal]);
+            const emailVal = onboardingRoot.dataset.userEmail || '';
+            if (emailVal) rows.push([isKm ? 'អ៊ីមែល' : 'Email', emailVal]);
+            if (headlineVal) rows.push([isKm ? 'មុខតំណែង' : 'Headline', headlineVal]);
+            const loc = [val('city'), val('country')].filter(Boolean).join(', ');
+            if (loc) rows.push([isKm ? 'ទីតាំង' : 'Location', loc]);
+            if (selectedAreas.includes('work') && (val('job_title') || val('company'))) {
+                rows.push([isKm ? 'ការងារ' : 'Work', [val('job_title'), val('company')].filter(Boolean).join(' @ ')]);
+            }
+            if (selectedAreas.includes('study') && (val('institution') || val('field_of_study'))) {
+                rows.push([isKm ? 'ការសិក្សា' : 'Study', [val('institution'), val('field_of_study')].filter(Boolean).join(' · ')]);
+            }
+            if (selectedAreas.includes('other') && val('skills')) {
+                rows.push([isKm ? 'ជំនាញ' : 'Skills', val('skills')]);
+            }
+            const occSelect = form.querySelector('select[name="occupation"]');
+            const expSelect = form.querySelector('select[name="experience_level"]');
+            if (occSelect?.value) {
+                const occLabel = occSelect.options[occSelect.selectedIndex]?.textContent || occSelect.value;
+                const expLabel = expSelect?.options[expSelect.selectedIndex]?.textContent || expSelect?.value || '';
+                rows.push([isKm ? 'តួនាទីសំខាន់' : 'Main role', [occLabel, expLabel].filter(Boolean).join(' · ')]);
+            }
+            summaryContainer.innerHTML = rows.map(([label, value]) => (
+                `<div class="flex items-start justify-between gap-4 border-b border-slate-200/70 pb-1.5 last:border-b-0 last:pb-0 dark:border-slate-700/60">`
+                + `<dt class="shrink-0 font-bold text-slate-500 dark:text-slate-400">${escapeHtml(label)}</dt>`
+                + `<dd class="text-right font-semibold text-slate-800 dark:text-slate-200 break-words">${escapeHtml(value)}</dd>`
+                + `</div>`
+            )).join('');
+        }
+        syncChipStates();
+    };
 
     const syncAreaPanels = () => {
         const selected = new Set(areaChoices.filter((choice) => choice.checked).map((choice) => choice.value));
@@ -2279,6 +2788,7 @@ if (onboardingRoot) {
                 ], { duration: 360, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
             }
         });
+        updateLivePreviewAndSummary();
     };
 
     const showStep = (step) => {
@@ -2314,6 +2824,7 @@ if (onboardingRoot) {
         submitButton?.classList.toggle('hidden', activeStep !== 3);
         if (progress) progress.textContent = `${activeStep} / 3`;
         if (progressBar) progressBar.style.width = `${(activeStep / 3) * 100}%`;
+        updateLivePreviewAndSummary();
         window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
     };
 
@@ -2339,6 +2850,32 @@ if (onboardingRoot) {
         }
         return true;
     };
+
+    onboardingRoot.querySelectorAll('[data-onboarding-chip]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            const fieldName = chip.dataset.onboardingChip;
+            const value = chip.dataset.chipValue || '';
+            const target = form?.querySelector(`[name="${fieldName}"]`);
+            if (!target || target.disabled) return;
+            const items = parseCommaList(target.value);
+            const exists = items.some((item) => item.toLowerCase() === value.toLowerCase());
+            const nextItems = exists
+                ? items.filter((item) => item.toLowerCase() !== value.toLowerCase())
+                : [...items, value];
+            target.value = nextItems.join(', ');
+            updateLivePreviewAndSummary();
+        });
+    });
+
+    form?.addEventListener('input', updateLivePreviewAndSummary);
+    form?.addEventListener('change', updateLivePreviewAndSummary);
+    form?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && event.target.tagName === 'INPUT' && activeStep < 3) {
+            event.preventDefault();
+            if (validateCurrentStep()) showStep(activeStep + 1);
+        }
+    });
+    window.addEventListener('workmind:lang-changed', updateLivePreviewAndSummary);
 
     areaChoices.forEach((choice) => choice.addEventListener('change', syncAreaPanels));
     nextButton?.addEventListener('click', () => {
@@ -3024,10 +3561,11 @@ function addAiTaskToNotificationPanel(task) {
     notificationList.prepend(item);
 
     const currentCount = Number.parseInt(notificationCount.textContent, 10) || 0;
-    const nextCount = currentCount + 1;
+    const nextCount = task?.read ? currentCount : currentCount + 1;
     notificationCount.textContent = nextCount > 99 ? '99+' : String(nextCount);
-    notificationCount.classList.remove('hidden');
-    notificationCount.classList.add('flex');
+    notificationCount.classList.toggle('hidden', nextCount === 0);
+    notificationCount.classList.toggle('flex', nextCount > 0);
+    syncSidebarNotificationBadges(nextCount);
 
     if (!task?.read) {
         const markAllBtn = document.querySelector('[data-mark-all-task-alerts-read]');
@@ -3036,6 +3574,15 @@ function addAiTaskToNotificationPanel(task) {
             markAllBtn.classList.add('inline-flex');
         }
     }
+}
+
+function syncSidebarNotificationBadges(total) {
+    const label = total > 99 ? '99+' : String(total);
+    document.querySelectorAll('[data-sidebar-notification-badge]').forEach((badge) => {
+        badge.textContent = label;
+        badge.classList.toggle('hidden', total === 0);
+        badge.classList.toggle('inline-flex', total > 0);
+    });
 }
 
 function setPersistentTaskAlertCount(unreadAiCount, unreadReminderCount = null) {
@@ -3050,6 +3597,7 @@ function setPersistentTaskAlertCount(unreadAiCount, unreadReminderCount = null) 
     notificationCount.textContent = total > 99 ? '99+' : String(total);
     notificationCount.classList.toggle('hidden', total === 0);
     notificationCount.classList.toggle('flex', total > 0);
+    syncSidebarNotificationBadges(total);
     const markAllButton = document.querySelector('[data-mark-all-task-alerts-read]');
     markAllButton?.classList.toggle('hidden', total === 0);
     markAllButton?.classList.toggle('inline-flex', total > 0);
@@ -3262,7 +3810,7 @@ document.addEventListener('click', async (event) => {
     }
 
     const notificationLink = event.target.closest('[data-notification-id]');
-    if (notificationLink && !event.target.closest('button')) {
+    if (notificationLink && notificationLink.tagName === 'A' && notificationLink.getAttribute('href') && !event.target.closest('button')) {
         event.preventDefault();
         const notifId = notificationLink.dataset.notificationId;
         const targetHref = notificationLink.href;

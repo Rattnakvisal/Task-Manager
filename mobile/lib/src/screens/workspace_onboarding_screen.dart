@@ -14,10 +14,12 @@ class WorkspaceOnboardingScreen extends StatefulWidget {
     super.key,
     required this.state,
     this.allowDismiss = false,
+    this.initialStep = 0,
   });
 
   final AppState state;
   final bool allowDismiss;
+  final int initialStep;
 
   @override
   State<WorkspaceOnboardingScreen> createState() =>
@@ -56,9 +58,14 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
   bool _signingOut = false;
   String? _error;
 
+  bool get _isKm => widget.state.isKhmer;
+
+  String _t(String en, String km) => _isKm ? km : en;
+
   @override
   void initState() {
     super.initState();
+    _step = widget.initialStep.clamp(0, 2);
     final user = widget.state.user;
     final profile = user?.profile ?? const UserProfileData();
     final pref = user?.aiPreference;
@@ -81,13 +88,32 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     _sections = profile.profileSections.isNotEmpty
         ? profile.profileSections.toSet()
         : {'work', 'study', 'other'};
-    _workStatus = profile.workStatus;
-    _studyStatus = profile.studyStatus;
-    _educationLevel = profile.educationLevel;
-    if (pref != null && pref.occupation.isNotEmpty) {
+    _workStatus = WorkspaceProfileOptions.safeValue(
+      WorkspaceProfileOptions.workStatuses,
+      profile.workStatus,
+    );
+    _studyStatus = WorkspaceProfileOptions.safeValue(
+      WorkspaceProfileOptions.studyStatuses,
+      profile.studyStatus,
+    );
+    _educationLevel = WorkspaceProfileOptions.safeValue(
+      WorkspaceProfileOptions.educationLevels,
+      profile.educationLevel,
+    );
+    if (pref != null &&
+        WorkspaceProfileOptions.safeValue(
+              WorkspaceProfileOptions.occupations,
+              pref.occupation,
+            ) !=
+            null) {
       _occupation = pref.occupation;
     }
-    if (pref != null && pref.experienceLevel.isNotEmpty) {
+    if (pref != null &&
+        WorkspaceProfileOptions.safeValue(
+              WorkspaceProfileOptions.experienceLevels,
+              pref.experienceLevel,
+            ) !=
+            null) {
       _experienceLevel = pref.experienceLevel;
     }
     _learningInterests = pref != null && pref.learningInterests.isNotEmpty
@@ -97,10 +123,26 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
         ? pref.assistanceAreas.toSet()
         : {'learning', 'planning'};
 
-    for (final c in [_name, _headline, _city, _country]) {
+    for (final c in _previewControllers) {
       c.addListener(_onIdentityPreviewChanged);
     }
   }
+
+  List<TextEditingController> get _previewControllers => [
+    _name,
+    _headline,
+    _bio,
+    _city,
+    _country,
+    _jobTitle,
+    _company,
+    _industry,
+    _institution,
+    _fieldOfStudy,
+    _skills,
+    _interests,
+    _website,
+  ];
 
   void _onIdentityPreviewChanged() {
     if (mounted) setState(() {});
@@ -108,7 +150,7 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _headline, _city, _country]) {
+    for (final c in _previewControllers) {
       c.removeListener(_onIdentityPreviewChanged);
     }
     for (final c in [
@@ -143,20 +185,68 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     }
   }
 
+  int _liveCompletionPercent() {
+    final fields = <bool>[
+      _name.text.trim().isNotEmpty,
+      _headline.text.trim().isNotEmpty,
+      _bio.text.trim().isNotEmpty,
+      _city.text.trim().isNotEmpty,
+      _country.text.trim().isNotEmpty,
+    ];
+    if (_sections.contains('work')) {
+      fields.addAll([
+        (_workStatus ?? '').isNotEmpty,
+        _jobTitle.text.trim().isNotEmpty,
+        _company.text.trim().isNotEmpty,
+        _industry.text.trim().isNotEmpty,
+      ]);
+    }
+    if (_sections.contains('study')) {
+      fields.addAll([
+        (_studyStatus ?? '').isNotEmpty,
+        (_educationLevel ?? '').isNotEmpty,
+        _institution.text.trim().isNotEmpty,
+        _fieldOfStudy.text.trim().isNotEmpty,
+      ]);
+    }
+    if (_sections.contains('other')) {
+      fields.addAll([
+        _parsedList(_skills.text).isNotEmpty,
+        _parsedList(_interests.text).isNotEmpty,
+        _website.text.trim().isNotEmpty,
+      ]);
+    }
+    final completed = fields.where((hasValue) => hasValue).length;
+    return ((completed / fields.length) * 100).round();
+  }
+
   bool _validateStep(int step) {
     if (step == 0) {
       if (_name.text.trim().isEmpty) {
-        setState(() => _error = 'Please enter your full name to continue.');
+        setState(
+          () => _error = _t(
+            'Please enter your full name to continue.',
+            'សូមបញ្ចូលឈ្មោះពេញរបស់អ្នកដើម្បីបន្ត។',
+          ),
+        );
         return false;
       }
       if (_name.text.trim().length > 100) {
-        setState(() => _error = 'Full name must not exceed 100 characters.');
+        setState(
+          () => _error = _t(
+            'Full name must not exceed 100 characters.',
+            'ឈ្មោះពេញមិនត្រូវលើសពី ១០០ តួអក្សរទេ។',
+          ),
+        );
         return false;
       }
     } else if (step == 1) {
       if (_sections.isEmpty) {
         setState(
-          () => _error = 'Choose at least one profile area (Work, Study, or Personal growth).',
+          () => _error = _t(
+            'Choose at least one profile area (Work, Study, or Personal growth).',
+            'សូមជ្រើសរើសយ៉ាងហោចណាស់មួយផ្នែក (ការងារ, ការសិក្សា ឬការអភិវឌ្ឍខ្លួន)។',
+          ),
         );
         return false;
       }
@@ -168,19 +258,30 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
             (uri.scheme == 'http' || uri.scheme == 'https');
         if (!valid) {
           setState(
-            () => _error = 'Enter a valid website URL starting with https:// or http://.',
+            () => _error = _t(
+              'Enter a valid website URL starting with https:// or http://.',
+              'សូមបញ្ចូល URL គេហទំព័រដែលត្រឹមត្រូវ ដោយចាប់ផ្តើមពី https:// ឬ http://។',
+            ),
           );
           return false;
         }
       }
     } else if (step == 2) {
       if (_occupation.trim().isEmpty) {
-        setState(() => _error = 'Please select your main role.');
+        setState(
+          () => _error = _t(
+            'Please select your main role.',
+            'សូមជ្រើសរើសតួនាទីសំខាន់របស់អ្នក។',
+          ),
+        );
         return false;
       }
       if (_learningInterests.isEmpty || _assistanceAreas.isEmpty) {
         setState(
-          () => _error = 'Choose at least one learning interest and one way Nova can help.',
+          () => _error = _t(
+            'Choose at least one learning interest and one way Nova can help.',
+            'សូមជ្រើសរើសចំណាប់អារម្មណ៍ចង់រៀន និងរបៀបដែល Nova អាចជួយយ៉ាងហោចណាស់មួយ។',
+          ),
         );
         return false;
       }
@@ -272,7 +373,10 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(
-        () => _error = 'Could not save your workspace profile right now. Please try again.',
+        () => _error = _t(
+          'Could not save your workspace profile right now. Please try again.',
+          'មិនអាចរក្សាទុកព័ត៌មានប្រវត្តិរូបរបស់អ្នកបានទេឥឡូវនេះ។ សូមព្យាយាមម្តងទៀត។',
+        ),
       );
       _scrollToTop();
     } finally {
@@ -292,22 +396,22 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     }
   }
 
-  List<String> _parsedSkills() => _skills.text
+  List<String> _parsedList(String raw) => raw
       .split(RegExp(r'[,\n]+'))
       .map((item) => item.trim())
       .where((item) => item.isNotEmpty)
       .toList();
 
-  void _toggleSuggestedSkill(String skill) {
-    final current = _parsedSkills();
-    final lower = skill.toLowerCase();
+  void _toggleSuggestedTag(TextEditingController controller, String tag) {
+    final current = _parsedList(controller.text);
+    final lower = tag.toLowerCase();
     final exists = current.any((item) => item.toLowerCase() == lower);
     if (exists) {
       current.removeWhere((item) => item.toLowerCase() == lower);
     } else {
-      current.add(skill);
+      current.add(tag);
     }
-    _skills.text = current.join(', ');
+    controller.text = current.join(', ');
     setState(() {});
   }
 
@@ -322,66 +426,98 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
   }
 
+  void _handleBackNavigation() {
+    if (_saving) return;
+    if (_step > 0) {
+      _goToStep(_step - 1);
+      return;
+    }
+    if (widget.allowDismiss) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+    setState(() {
+      _error = _t(
+        'Complete your profile setup or tap Sign out to switch accounts.',
+        'សូមបំពេញការរៀបចំប្រវត្តិរូប ឬចុច ចាកចេញ ដើម្បីប្តូរគណនី។',
+      );
+    });
+    _scrollToTop();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final user = widget.state.user;
-    final displayName = _name.text.trim().isEmpty
-        ? (user?.name ?? 'Member')
-        : _name.text.trim();
-    final displayEmail = user?.email ?? '';
-    final locationPreview = [
-      _city.text.trim(),
-      _country.text.trim(),
-    ].where((p) => p.isNotEmpty).join(', ');
-    final headlinePreview = _headline.text.trim();
+    return AnimatedBuilder(
+      animation: widget.state,
+      builder: (context, _) {
+        final user = widget.state.user;
+        final displayName = _name.text.trim().isEmpty
+            ? (user?.name ?? _t('Member', 'សមាជិក'))
+            : _name.text.trim();
+        final displayEmail = user?.email ?? '';
+        final locationPreview = [
+          _city.text.trim(),
+          _country.text.trim(),
+        ].where((p) => p.isNotEmpty).join(', ');
+        final headlinePreview = _headline.text.trim();
+        final completionPct = _liveCompletionPercent();
 
-    return Scaffold(
-      backgroundColor: surfaceBg,
-      body: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              padding: const EdgeInsets.only(bottom: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeroHeader(
-                    displayName: displayName,
-                    displayEmail: displayEmail,
-                    headlinePreview: headlinePreview,
-                    locationPreview: locationPreview,
-                  ),
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 680),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (_error != null) _buildErrorBanner(_error!),
-                            if (_step == 0) _buildStepOne(displayEmail),
-                            if (_step == 1) _buildStepTwo(),
-                            if (_step == 2)
-                              _buildStepThree(
-                                displayName: displayName,
-                                displayEmail: displayEmail,
-                                headlinePreview: headlinePreview,
-                                locationPreview: locationPreview,
-                              ),
-                          ],
+        return PopScope(
+          canPop: widget.allowDismiss && _step == 0 && !_saving,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _handleBackNavigation();
+          },
+          child: Scaffold(
+            backgroundColor: surfaceBg,
+            body: Column(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeroHeader(
+                          displayName: displayName,
+                          displayEmail: displayEmail,
+                          headlinePreview: headlinePreview,
+                          locationPreview: locationPreview,
+                          completionPct: completionPct,
                         ),
-                      ),
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 680),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (_error != null) _buildErrorBanner(_error!),
+                                  if (_step == 0) _buildStepOne(displayEmail),
+                                  if (_step == 1) _buildStepTwo(),
+                                  if (_step == 2)
+                                    _buildStepThree(
+                                      displayName: displayName,
+                                      displayEmail: displayEmail,
+                                      headlinePreview: headlinePreview,
+                                      locationPreview: locationPreview,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                _buildFooter(),
+              ],
             ),
           ),
-          _buildFooter(),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -390,11 +526,12 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     required String displayEmail,
     required String headlinePreview,
     required String locationPreview,
+    required int completionPct,
   }) {
-    const steps = [
-      ('About you', 'Profile details'),
-      ('Your world', 'Work & study'),
-      ('Meet Nova', 'AI setup'),
+    final steps = [
+      (_t('About you', 'អំពីអ្នក'), _t('Profile details', 'ព័ត៌មានផ្ទាល់ខ្លួន')),
+      (_t('Your world', 'ពិភពរបស់អ្នក'), _t('Work & study', 'ការងារ និងការសិក្សា')),
+      (_t('Meet Nova', 'ស្គាល់ Nova'), _t('AI setup', 'កំណត់ AI')),
     ];
     return Container(
       decoration: const BoxDecoration(
@@ -431,10 +568,12 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'WorkMind Setup',
-                      style: TextStyle(
+                      _t('WorkMind Setup', 'ការរៀបចំ WorkMind'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -442,6 +581,48 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                       ),
                     ),
                   ),
+                  Semantics(
+                    button: true,
+                    label: _t('Switch language', 'ប្តូរភាសា'),
+                    child: InkWell(
+                      key: const ValueKey('onboarding-language-toggle'),
+                      onTap: _saving ? null : widget.state.toggleLanguage,
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.24),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              CupertinoIcons.globe,
+                              size: 13.5,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              _isKm ? 'ខ្មែរ' : 'EN',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   if (widget.allowDismiss)
                     TextButton.icon(
                       onPressed: () => Navigator.of(context).pop(false),
@@ -450,7 +631,7 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                         backgroundColor: Colors.white.withValues(alpha: 0.14),
                       ),
                       icon: const Icon(CupertinoIcons.xmark, size: 14),
-                      label: const Text('Close'),
+                      label: Text(_t('Close', 'បិទ')),
                     )
                   else
                     TextButton(
@@ -459,7 +640,9 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                         foregroundColor: Colors.white.withValues(alpha: 0.9),
                       ),
                       child: Text(
-                        _signingOut ? 'Signing out…' : 'Sign out',
+                        _signingOut
+                            ? _t('Signing out…', 'កំពុងចាកចេញ…')
+                            : _t('Sign out', 'ចាកចេញ'),
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -470,7 +653,7 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Let’s make WorkMind yours',
+                _t('Let’s make WorkMind yours', 'តោះរៀបចំ WorkMind ឱ្យសមនឹងអ្នក'),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 22,
@@ -480,7 +663,10 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Welcome, $displayName. Keep your personal, work, study, and Nova context clear across web and mobile.',
+                _t(
+                  'Welcome, $displayName. Keep your personal, work, study, and Nova context clear across web and mobile.',
+                  'សូមស្វាគមន៍ $displayName។ បំពេញព័ត៌មានផ្ទាល់ខ្លួន ការងារ ការសិក្សា និង Nova ដើម្បីប្រើប្រាស់រួមគ្នាលើ Web និង Mobile។',
+                ),
                 style: TextStyle(
                   color: Colors.white.withValues(alpha: 0.84),
                   fontSize: 12.5,
@@ -497,64 +683,101 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                     color: Colors.white.withValues(alpha: 0.2),
                   ),
                 ),
-                child: Row(
+                child: Column(
                   children: [
-                    CircleAvatar(
-                      radius: 21,
-                      backgroundColor: Colors.white,
-                      child: Text(
-                        _initials(displayName),
-                        style: const TextStyle(
-                          color: Color(0xFF4338CA),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 21,
+                          backgroundColor: Colors.white,
+                          child: Text(
+                            _initials(displayName),
                             style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF4338CA),
+                              fontWeight: FontWeight.w900,
                               fontSize: 14,
                             ),
                           ),
-                          if (displayEmail.isNotEmpty)
-                            Text(
-                              displayEmail,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.78),
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          if (headlinePreview.isNotEmpty ||
-                              locationPreview.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: Text(
-                                [
-                                  if (headlinePreview.isNotEmpty) headlinePreview,
-                                  if (locationPreview.isNotEmpty) locationPreview,
-                                ].join(' · '),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                displayName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Color(0xFFA5F3FC),
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
                                 ),
                               ),
+                              if (displayEmail.isNotEmpty)
+                                Text(
+                                  displayEmail,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.78),
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              if (headlinePreview.isNotEmpty ||
+                                  locationPreview.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Text(
+                                    [
+                                      if (headlinePreview.isNotEmpty)
+                                        headlinePreview,
+                                      if (locationPreview.isNotEmpty)
+                                        locationPreview,
+                                    ].join(' · '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFFA5F3FC),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            '$completionPct%',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
                             ),
-                        ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: (completionPct / 100).clamp(0.05, 1.0),
+                        minHeight: 4,
+                        backgroundColor: Colors.white.withValues(alpha: 0.16),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Color(0xFF67E8F9),
+                        ),
                       ),
                     ),
                   ],
@@ -686,9 +909,12 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
   );
 
   Widget _buildStepOne(String email) => _SectionCard(
-    eyebrow: 'STEP 1 OF 3',
-    title: 'About you',
-    subtitle: 'Start with the identity you want to use across your workspace.',
+    eyebrow: _t('STEP 1 OF 3', 'ជំហាន ១ នៃ ៣'),
+    title: _t('About you', 'អំពីអ្នក'),
+    subtitle: _t(
+      'Start with the identity you want to use across your workspace.',
+      'ចាប់ផ្តើមជាមួយព័ត៌មានអត្តសញ្ញាណដែលអ្នកចង់ប្រើក្នុង WorkMind។',
+    ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -712,9 +938,9 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'ACCOUNT EMAIL',
-                        style: TextStyle(
+                      Text(
+                        _t('ACCOUNT EMAIL', 'អ៊ីមែលគណនី'),
+                        style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.7,
@@ -742,9 +968,9 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                     color: const Color(0xFFECFDF5),
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: const Text(
-                    'Active',
-                    style: TextStyle(
+                  child: Text(
+                    _t('Active', 'កំពុងដំណើរការ'),
+                    style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: Color(0xFF059669),
@@ -757,36 +983,42 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
           const SizedBox(height: 16),
         ],
         _LabeledField(
-          label: 'Full name *',
+          label: _t('Full name *', 'ឈ្មោះពេញ *'),
           child: TextField(
             key: const ValueKey('onboarding-name-field'),
             controller: _name,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              hintText: 'Your full name',
+            decoration: InputDecoration(
+              hintText: _t('Your full name', 'ឈ្មោះពេញរបស់អ្នក'),
             ),
           ),
         ),
         const SizedBox(height: 14),
         _LabeledField(
-          label: 'Headline',
+          label: _t('Headline', 'ចំណងជើង / មុខតំណែង'),
           child: TextField(
             key: const ValueKey('onboarding-headline-field'),
             controller: _headline,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              hintText: 'e.g. Software Developer, student, or freelancer',
+            decoration: InputDecoration(
+              hintText: _t(
+                'e.g. Software Developer, student, or freelancer',
+                'ឧ. អ្នកអភិវឌ្ឍន៍កម្មវិធី និស្សិត ឬ Freelancer',
+              ),
             ),
           ),
         ),
         const SizedBox(height: 14),
         _LabeledField(
-          label: 'A little about you',
+          label: _t('A little about you', 'អំពីអ្នកបន្តិច'),
           child: TextField(
             controller: _bio,
             maxLines: 3,
-            decoration: const InputDecoration(
-              hintText: 'Your goals, background, and what matters to you…',
+            decoration: InputDecoration(
+              hintText: _t(
+                'Your goals, background, and what matters to you…',
+                'គោលដៅ ប្រវត្តិ និងអ្វីដែលសំខាន់សម្រាប់អ្នក…',
+              ),
             ),
           ),
         ),
@@ -795,19 +1027,23 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
           builder: (context, constraints) {
             final narrow = constraints.maxWidth < 360;
             final cityField = _LabeledField(
-              label: 'City',
+              label: _t('City', 'ទីក្រុង / ខេត្ត'),
               child: TextField(
                 controller: _city,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(hintText: 'Phnom Penh'),
+                decoration: InputDecoration(
+                  hintText: _t('Phnom Penh', 'ភ្នំពេញ'),
+                ),
               ),
             );
             final countryField = _LabeledField(
-              label: 'Country',
+              label: _t('Country', 'ប្រទេស'),
               child: TextField(
                 controller: _country,
                 textInputAction: TextInputAction.done,
-                decoration: const InputDecoration(hintText: 'Cambodia'),
+                decoration: InputDecoration(
+                  hintText: _t('Cambodia', 'កម្ពុជា'),
+                ),
               ),
             );
             if (narrow) {
@@ -833,22 +1069,32 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
   );
 
   Widget _buildStepTwo() {
-    final activeSkills = _parsedSkills().map((s) => s.toLowerCase()).toSet();
+    final activeSkills = _parsedList(_skills.text)
+        .map((s) => s.toLowerCase())
+        .toSet();
+    final activeInterests = _parsedList(_interests.text)
+        .map((s) => s.toLowerCase())
+        .toSet();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionCard(
-          eyebrow: 'STEP 2 OF 3',
-          title: 'What describes your world?',
-          subtitle:
-              'Choose at least one area. You can update these details anytime from Profile.',
+          eyebrow: _t('STEP 2 OF 3', 'ជំហាន ២ នៃ ៣'),
+          title: _t(
+            'What describes your world?',
+            'តើអ្វីដែលពិពណ៌នាអំពីជីវិតប្រចាំថ្ងៃរបស់អ្នក?',
+          ),
+          subtitle: _t(
+            'Choose at least one area. You can update these details anytime from Profile.',
+            'ជ្រើសរើសយ៉ាងហោចណាស់មួយផ្នែក។ អ្នកអាចកែប្រែព័ត៌មានទាំងនេះគ្រប់ពេលក្នុង Profile។',
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'I USE WORKMIND FOR *',
-                style: TextStyle(
+              Text(
+                _t('I USE WORKMIND FOR *', 'ខ្ញុំប្រើ WORKMIND សម្រាប់ *'),
+                style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
@@ -864,8 +1110,8 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                       : option.value == 'study'
                       ? CupertinoIcons.book_fill
                       : CupertinoIcons.sparkles,
-                  title: option.label,
-                  subtitle: option.subtitle ?? '',
+                  title: option.displayLabel(khmer: _isKm),
+                  subtitle: option.displaySubtitle(khmer: _isKm) ?? '',
                   onTap: () => setState(() {
                     if (_sections.contains(option.value)) {
                       _sections.remove(option.value);
@@ -882,23 +1128,27 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
         if (_sections.contains('work')) ...[
           const SizedBox(height: 14),
           _SectionCard(
-            eyebrow: 'WORK CONTEXT',
-            title: 'Work information',
+            eyebrow: _t('WORK CONTEXT', 'ព័ត៌មានការងារ'),
+            title: _t('Work information', 'ព័ត៌មានការងារ'),
             child: Column(
               children: [
                 _LabeledField(
-                  label: 'Work status',
+                  label: _t('Work status', 'ស្ថានភាពការងារ'),
                   child: DropdownButtonFormField<String>(
-                    initialValue: _workStatus,
+                    key: ValueKey('work-status-$_isKm-$_workStatus'),
+                    initialValue: WorkspaceProfileOptions.safeValue(
+                      WorkspaceProfileOptions.workStatuses,
+                      _workStatus,
+                    ),
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Select work status',
+                    decoration: InputDecoration(
+                      hintText: _t('Select work status', 'ជ្រើសរើសស្ថានភាព'),
                     ),
                     items: [
                       for (final opt in WorkspaceProfileOptions.workStatuses)
                         DropdownMenuItem(
                           value: opt.value,
-                          child: Text(opt.label),
+                          child: Text(opt.displayLabel(khmer: _isKm)),
                         ),
                     ],
                     onChanged: (value) => setState(() => _workStatus = value),
@@ -906,31 +1156,40 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                 ),
                 const SizedBox(height: 12),
                 _LabeledField(
-                  label: 'Job title',
+                  label: _t('Job title', 'តួនាទី ឬមុខតំណែង'),
                   child: TextField(
                     controller: _jobTitle,
-                    decoration: const InputDecoration(
-                      hintText: 'e.g. Software Developer',
+                    decoration: InputDecoration(
+                      hintText: _t(
+                        'e.g. Software Developer',
+                        'ឧ. Software Developer',
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 _LabeledField(
-                  label: 'Company',
+                  label: _t('Company', 'ក្រុមហ៊ុន ឬស្ថាប័ន'),
                   child: TextField(
                     controller: _company,
-                    decoration: const InputDecoration(
-                      hintText: 'Company or organization',
+                    decoration: InputDecoration(
+                      hintText: _t(
+                        'Company or organization',
+                        'ឈ្មោះក្រុមហ៊ុន ឬស្ថាប័ន',
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 _LabeledField(
-                  label: 'Industry',
+                  label: _t('Industry', 'វិស័យ'),
                   child: TextField(
                     controller: _industry,
-                    decoration: const InputDecoration(
-                      hintText: 'e.g. Technology & Finance',
+                    decoration: InputDecoration(
+                      hintText: _t(
+                        'e.g. Technology & Finance',
+                        'ឧ. បច្ចេកវិទ្យា និងហិរញ្ញវត្ថុ',
+                      ),
                     ),
                   ),
                 ),
@@ -941,23 +1200,27 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
         if (_sections.contains('study')) ...[
           const SizedBox(height: 14),
           _SectionCard(
-            eyebrow: 'STUDY CONTEXT',
-            title: 'Study information',
+            eyebrow: _t('STUDY CONTEXT', 'ព័ត៌មានការសិក្សា'),
+            title: _t('Study information', 'ព័ត៌មានការសិក្សា'),
             child: Column(
               children: [
                 _LabeledField(
-                  label: 'Study status',
+                  label: _t('Study status', 'ស្ថានភាពសិក្សា'),
                   child: DropdownButtonFormField<String>(
-                    initialValue: _studyStatus,
+                    key: ValueKey('study-status-$_isKm-$_studyStatus'),
+                    initialValue: WorkspaceProfileOptions.safeValue(
+                      WorkspaceProfileOptions.studyStatuses,
+                      _studyStatus,
+                    ),
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Select study status',
+                    decoration: InputDecoration(
+                      hintText: _t('Select study status', 'ជ្រើសរើសស្ថានភាព'),
                     ),
                     items: [
                       for (final opt in WorkspaceProfileOptions.studyStatuses)
                         DropdownMenuItem(
                           value: opt.value,
-                          child: Text(opt.label),
+                          child: Text(opt.displayLabel(khmer: _isKm)),
                         ),
                     ],
                     onChanged: (value) => setState(() => _studyStatus = value),
@@ -965,19 +1228,26 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                 ),
                 const SizedBox(height: 12),
                 _LabeledField(
-                  label: 'Education level',
+                  label: _t('Education level', 'កម្រិតសិក្សា'),
                   child: DropdownButtonFormField<String>(
-                    initialValue: _educationLevel,
+                    key: ValueKey('edu-level-$_isKm-$_educationLevel'),
+                    initialValue: WorkspaceProfileOptions.safeValue(
+                      WorkspaceProfileOptions.educationLevels,
+                      _educationLevel,
+                    ),
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      hintText: 'Select education level',
+                    decoration: InputDecoration(
+                      hintText: _t(
+                        'Select education level',
+                        'ជ្រើសរើសកម្រិតសិក្សា',
+                      ),
                     ),
                     items: [
                       for (final opt
                           in WorkspaceProfileOptions.educationLevels)
                         DropdownMenuItem(
                           value: opt.value,
-                          child: Text(opt.label),
+                          child: Text(opt.displayLabel(khmer: _isKm)),
                         ),
                     ],
                     onChanged: (value) =>
@@ -986,21 +1256,27 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                 ),
                 const SizedBox(height: 12),
                 _LabeledField(
-                  label: 'Institution',
+                  label: _t('Institution', 'សាលា ឬស្ថាប័នសិក្សា'),
                   child: TextField(
                     controller: _institution,
-                    decoration: const InputDecoration(
-                      hintText: 'University or training center',
+                    decoration: InputDecoration(
+                      hintText: _t(
+                        'University or training center',
+                        'សាកលវិទ្យាល័យ ឬមជ្ឈមណ្ឌលបណ្តុះបណ្តាល',
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
                 _LabeledField(
-                  label: 'Field of study',
+                  label: _t('Field of study', 'មុខវិជ្ជា / ជំនាញសិក្សា'),
                   child: TextField(
                     controller: _fieldOfStudy,
-                    decoration: const InputDecoration(
-                      hintText: 'e.g. Software Engineering / IT',
+                    decoration: InputDecoration(
+                      hintText: _t(
+                        'e.g. Software Engineering / IT',
+                        'ឧ. Software Engineering / IT',
+                      ),
                     ),
                   ),
                 ),
@@ -1011,13 +1287,16 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
         if (_sections.contains('other')) ...[
           const SizedBox(height: 14),
           _SectionCard(
-            eyebrow: 'SKILLS & PORTFOLIO',
-            title: 'Skills and interests',
+            eyebrow: _t('SKILLS & PORTFOLIO', 'ជំនាញ និងចំណាប់អារម្មណ៍'),
+            title: _t('Skills and interests', 'ជំនាញ និងចំណាប់អារម្មណ៍'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _LabeledField(
-                  label: 'Skills (comma-separated)',
+                  label: _t(
+                    'Skills (comma-separated)',
+                    'ជំនាញ (បំបែកដោយសញ្ញាក្បៀស)',
+                  ),
                   child: TextField(
                     controller: _skills,
                     maxLines: 2,
@@ -1036,13 +1315,17 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                       FilterChip(
                         label: Text(skill),
                         selected: activeSkills.contains(skill.toLowerCase()),
-                        onSelected: (_) => _toggleSuggestedSkill(skill),
+                        onSelected: (_) =>
+                            _toggleSuggestedTag(_skills, skill),
                       ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 _LabeledField(
-                  label: 'Interests (comma-separated)',
+                  label: _t(
+                    'Interests (comma-separated)',
+                    'ចំណាប់អារម្មណ៍ (បំបែកដោយសញ្ញាក្បៀស)',
+                  ),
                   child: TextField(
                     controller: _interests,
                     maxLines: 2,
@@ -1051,9 +1334,27 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Wrap(
+                  key: const ValueKey('onboarding-interest-chips'),
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final interest
+                        in WorkspaceProfileOptions.suggestedInterests)
+                      FilterChip(
+                        label: Text(interest),
+                        selected: activeInterests.contains(
+                          interest.toLowerCase(),
+                        ),
+                        onSelected: (_) =>
+                            _toggleSuggestedTag(_interests, interest),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: 12),
                 _LabeledField(
-                  label: 'Website or portfolio',
+                  label: _t('Website or portfolio', 'គេហទំព័រ ឬ Portfolio'),
                   child: TextField(
                     controller: _website,
                     keyboardType: TextInputType.url,
@@ -1075,223 +1376,328 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     required String displayEmail,
     required String headlinePreview,
     required String locationPreview,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _SectionCard(
-        eyebrow: 'STEP 3 OF 3',
-        title: 'Personalize Nova',
-        subtitle:
+  }) {
+    final parsedSkills = _parsedList(_skills.text);
+    final parsedInterests = _parsedList(_interests.text);
+    final selectedAreaLabels = _sections
+        .map(
+          (area) => WorkspaceProfileOptions.labelFor(
+            WorkspaceProfileOptions.profileSections,
+            area,
+            khmer: _isKm,
+          ),
+        )
+        .whereType<String>()
+        .join(', ');
+    final learningLabels = _learningInterests
+        .map(
+          (item) => WorkspaceProfileOptions.labelFor(
+            WorkspaceProfileOptions.learningInterests,
+            item,
+            khmer: _isKm,
+          ),
+        )
+        .whereType<String>()
+        .join(', ');
+    final assistanceLabels = _assistanceAreas
+        .map(
+          (item) => WorkspaceProfileOptions.labelFor(
+            WorkspaceProfileOptions.assistanceAreas,
+            item,
+            khmer: _isKm,
+          ),
+        )
+        .whereType<String>()
+        .join(', ');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionCard(
+          eyebrow: _t('STEP 3 OF 3', 'ជំហាន ៣ នៃ ៣'),
+          title: _t('Personalize Nova', 'កំណត់ Nova សម្រាប់អ្នក'),
+          subtitle: _t(
             'This creates Nova’s personalization profile alongside your WorkMind account.',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _LabeledField(
-              label: 'Your main role *',
-              child: DropdownButtonFormField<String>(
-                initialValue: _occupation,
-                isExpanded: true,
-                items: [
-                  for (final opt in WorkspaceProfileOptions.occupations)
-                    DropdownMenuItem(value: opt.value, child: Text(opt.label)),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _occupation = value);
-                },
+            'ជំហាននេះនឹងបង្កើតទម្រង់កំណត់ផ្ទាល់ខ្លួនរបស់ Nova ជាមួយគណនី WorkMind របស់អ្នក។',
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _LabeledField(
+                label: _t('Your main role *', 'តួនាទីសំខាន់របស់អ្នក *'),
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('occupation-$_isKm-$_occupation'),
+                  initialValue: WorkspaceProfileOptions.safeValue(
+                    WorkspaceProfileOptions.occupations,
+                    _occupation,
+                  ),
+                  isExpanded: true,
+                  items: [
+                    for (final opt in WorkspaceProfileOptions.occupations)
+                      DropdownMenuItem(
+                        value: opt.value,
+                        child: Text(opt.displayLabel(khmer: _isKm)),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _occupation = value);
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            const Text(
-              'EXPERIENCE LEVEL *',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.7,
-                color: Color(0xFF475569),
+              const SizedBox(height: 14),
+              Text(
+                _t('EXPERIENCE LEVEL *', 'កម្រិតបទពិសោធន៍ *'),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: Color(0xFF475569),
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                for (var i = 0;
-                    i < WorkspaceProfileOptions.experienceLevels.length;
-                    i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: ChoiceChip(
-                      label: SizedBox(
-                        width: double.infinity,
-                        child: Text(
-                          WorkspaceProfileOptions.experienceLevels[i].label,
-                          textAlign: TextAlign.center,
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  for (var i = 0;
+                      i < WorkspaceProfileOptions.experienceLevels.length;
+                      i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: ChoiceChip(
+                        label: SizedBox(
+                          width: double.infinity,
+                          child: Text(
+                            WorkspaceProfileOptions.experienceLevels[i]
+                                .displayLabel(khmer: _isKm),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        selected: _experienceLevel ==
+                            WorkspaceProfileOptions.experienceLevels[i].value,
+                        onSelected: (_) => setState(
+                          () => _experienceLevel =
+                              WorkspaceProfileOptions.experienceLevels[i].value,
                         ),
                       ),
-                      selected: _experienceLevel ==
-                          WorkspaceProfileOptions.experienceLevels[i].value,
-                      onSelected: (_) => setState(
-                        () => _experienceLevel =
-                            WorkspaceProfileOptions.experienceLevels[i].value,
-                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _t(
+                  'WHAT DO YOU WANT TO LEARN? *',
+                  'តើអ្នកចង់រៀនអ្វីខ្លះ? *',
+                ),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: Color(0xFF475569),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final opt in WorkspaceProfileOptions.learningInterests)
+                    FilterChip(
+                      label: Text(opt.displayLabel(khmer: _isKm)),
+                      selected: _learningInterests.contains(opt.value),
+                      onSelected: (selected) => setState(() {
+                        if (selected) {
+                          _learningInterests.add(opt.value);
+                        } else {
+                          _learningInterests.remove(opt.value);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _t(
+                  'HOW SHOULD NOVA HELP? *',
+                  'តើអ្នកចង់ឱ្យ Nova ជួយផ្នែកអ្វីខ្លះ? *',
+                ),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: Color(0xFF475569),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final opt in WorkspaceProfileOptions.assistanceAreas)
+                    FilterChip(
+                      label: Text(opt.displayLabel(khmer: _isKm)),
+                      selected: _assistanceAreas.contains(opt.value),
+                      onSelected: (selected) => setState(() {
+                        if (selected) {
+                          _assistanceAreas.add(opt.value);
+                        } else {
+                          _assistanceAreas.remove(opt.value);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _LabeledField(
+                label: _t(
+                  'Anything else Nova should know?',
+                  'តើមានអ្វីផ្សេងទៀតដែល Nova គួរដឹងទេ?',
+                ),
+                child: TextField(
+                  controller: _otherNeeds,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: _t(
+                      'e.g. Help me structure weekly software engineering study goals.',
+                      'ឧ. ជួយខ្ញុំរៀបចំផែនការសិក្សា និងគោលដៅការងារប្រចាំសប្តាហ៍។',
                     ),
                   ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'WHAT DO YOU WANT TO LEARN? *',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.7,
-                color: Color(0xFF475569),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final opt in WorkspaceProfileOptions.learningInterests)
-                  FilterChip(
-                    label: Text(opt.label),
-                    selected: _learningInterests.contains(opt.value),
-                    onSelected: (selected) => setState(() {
-                      if (selected) {
-                        _learningInterests.add(opt.value);
-                      } else {
-                        _learningInterests.remove(opt.value);
-                      }
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'HOW SHOULD NOVA HELP? *',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.7,
-                color: Color(0xFF475569),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final opt in WorkspaceProfileOptions.assistanceAreas)
-                  FilterChip(
-                    label: Text(opt.label),
-                    selected: _assistanceAreas.contains(opt.value),
-                    onSelected: (selected) => setState(() {
-                      if (selected) {
-                        _assistanceAreas.add(opt.value);
-                      } else {
-                        _assistanceAreas.remove(opt.value);
-                      }
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _LabeledField(
-              label: 'Anything else Nova should know?',
-              child: TextField(
-                controller: _otherNeeds,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  hintText:
-                      'e.g. Help me structure weekly software engineering study goals.',
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-      const SizedBox(height: 14),
-      _SectionCard(
-        eyebrow: 'YOUR WORKSPACE IDENTITY',
-        title: 'Profile Summary',
-        subtitle:
+        const SizedBox(height: 14),
+        _SectionCard(
+          eyebrow: _t(
+            'YOUR WORKSPACE IDENTITY',
+            'អត្តសញ្ញាណកន្លែងធ្វើការរបស់អ្នក',
+          ),
+          title: _t('Profile Summary', 'សង្ខេបព័ត៌មានប្រវត្តិរូប'),
+          subtitle: _t(
             'Confirm your clear account and learning details before finishing setup.',
-        child: Column(
-          children: [
-            _SummaryRow(label: 'Full name', value: displayName),
-            if (displayEmail.isNotEmpty)
-              _SummaryRow(label: 'Email', value: displayEmail),
-            if (headlinePreview.isNotEmpty)
-              _SummaryRow(label: 'Headline', value: headlinePreview),
-            if (locationPreview.isNotEmpty)
-              _SummaryRow(label: 'Location', value: locationPreview),
-            if (_sections.contains('work') && _jobTitle.text.trim().isNotEmpty)
-              _SummaryRow(
-                label: 'Work',
-                value: [
-                  _jobTitle.text.trim(),
-                  if (_company.text.trim().isNotEmpty) _company.text.trim(),
-                ].join(' @ '),
+            'ពិនិត្យមើលព័ត៌មានគណនី និងការសិក្សារបស់អ្នកមុនពេលបញ្ចប់។',
+          ),
+          trailing: Wrap(
+            spacing: 6,
+            children: [
+              _SummaryEditChip(
+                label: _t('Edit Step 1', 'កែជំហាន ១'),
+                onTap: () => _goToStep(0),
               ),
-            if (_sections.contains('study') &&
-                _institution.text.trim().isNotEmpty)
-              _SummaryRow(
-                label: 'Study',
-                value: [
-                  WorkspaceProfileOptions.labelFor(
-                        WorkspaceProfileOptions.educationLevels,
-                        _educationLevel,
-                      ) ??
-                      '',
-                  _institution.text.trim(),
-                ].where((p) => p.isNotEmpty).join(' · '),
+              _SummaryEditChip(
+                label: _t('Edit Step 2', 'កែជំហាន ២'),
+                onTap: () => _goToStep(1),
               ),
-            _SummaryRow(
-              label: 'Main role',
-              value:
-                  '${WorkspaceProfileOptions.labelFor(WorkspaceProfileOptions.occupations, _occupation) ?? _occupation} · ${WorkspaceProfileOptions.labelFor(WorkspaceProfileOptions.experienceLevels, _experienceLevel) ?? _experienceLevel}',
-            ),
-            if (_parsedSkills().isNotEmpty)
+            ],
+          ),
+          child: Column(
+            children: [
+              _SummaryRow(label: _t('Full name', 'ឈ្មោះពេញ'), value: displayName),
+              if (displayEmail.isNotEmpty)
+                _SummaryRow(label: _t('Email', 'អ៊ីមែល'), value: displayEmail),
+              if (headlinePreview.isNotEmpty)
+                _SummaryRow(
+                  label: _t('Headline', 'មុខតំណែង'),
+                  value: headlinePreview,
+                ),
+              if (locationPreview.isNotEmpty)
+                _SummaryRow(
+                  label: _t('Location', 'ទីតាំង'),
+                  value: locationPreview,
+                ),
+              if (selectedAreaLabels.isNotEmpty)
+                _SummaryRow(
+                  label: _t('Focus areas', 'ផ្នែកប្រើប្រាស់'),
+                  value: selectedAreaLabels,
+                ),
+              if (_sections.contains('work') &&
+                  _jobTitle.text.trim().isNotEmpty)
+                _SummaryRow(
+                  label: _t('Work', 'ការងារ'),
+                  value: [
+                    _jobTitle.text.trim(),
+                    if (_company.text.trim().isNotEmpty) _company.text.trim(),
+                  ].join(' @ '),
+                ),
+              if (_sections.contains('study') &&
+                  _institution.text.trim().isNotEmpty)
+                _SummaryRow(
+                  label: _t('Study', 'ការសិក្សា'),
+                  value: [
+                    WorkspaceProfileOptions.labelFor(
+                          WorkspaceProfileOptions.educationLevels,
+                          _educationLevel,
+                          khmer: _isKm,
+                        ) ??
+                        '',
+                    _institution.text.trim(),
+                  ].where((p) => p.isNotEmpty).join(' · '),
+                ),
               _SummaryRow(
-                label: 'Skills',
-                value: _parsedSkills().join(', '),
+                label: _t('Main role', 'តួនាទីសំខាន់'),
+                value:
+                    '${WorkspaceProfileOptions.labelFor(WorkspaceProfileOptions.occupations, _occupation, khmer: _isKm) ?? _occupation} · ${WorkspaceProfileOptions.labelFor(WorkspaceProfileOptions.experienceLevels, _experienceLevel, khmer: _isKm) ?? _experienceLevel}',
               ),
-          ],
+              if (_sections.contains('other') && parsedSkills.isNotEmpty)
+                _SummaryRow(
+                  label: _t('Skills', 'ជំនាញ'),
+                  value: parsedSkills.join(', '),
+                ),
+              if (_sections.contains('other') && parsedInterests.isNotEmpty)
+                _SummaryRow(
+                  label: _t('Interests', 'ចំណាប់អារម្មណ៍'),
+                  value: parsedInterests.join(', '),
+                ),
+              if (learningLabels.isNotEmpty)
+                _SummaryRow(
+                  label: _t('Learning', 'ការរៀនសូត្រ'),
+                  value: learningLabels,
+                ),
+              if (assistanceLabels.isNotEmpty)
+                _SummaryRow(
+                  label: _t('Nova help', 'ជំនួយ Nova'),
+                  value: assistanceLabels,
+                ),
+            ],
+          ),
         ),
-      ),
-      const SizedBox(height: 12),
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFECFDF5),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFA7F3D0)),
-        ),
-        child: const Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              CupertinoIcons.lock_shield_fill,
-              color: Color(0xFF059669),
-              size: 18,
-            ),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Private by design — Your profile details stay connected to your private account and help Nova tailor task suggestions and plans.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF065F46),
-                  height: 1.4,
-                  fontWeight: FontWeight.w500,
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFECFDF5),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFA7F3D0)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                CupertinoIcons.lock_shield_fill,
+                color: Color(0xFF059669),
+                size: 18,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _t(
+                    'Private by design — Your profile details stay connected to your private account and help Nova tailor task suggestions and plans.',
+                    'ឯកជនភាពជាចម្បង — ព័ត៌មានប្រវត្តិរូបរបស់អ្នកត្រូវបានរក្សាទុកក្នុងគណនីឯកជន និងជួយ Nova ណែនាំកិច្ចការឱ្យសមនឹងអ្នក។',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF065F46),
+                    height: 1.4,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   Widget _buildFooter() => Container(
     decoration: const BoxDecoration(
@@ -1326,7 +1732,7 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                     if (_step > 0)
                       TextButton(
                         onPressed: _saving ? null : () => _goToStep(_step - 1),
-                        child: const Text('Back'),
+                        child: Text(_t('Back', 'ថយក្រោយ')),
                       ),
                     const Spacer(),
                     Text(
@@ -1365,10 +1771,13 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                               )
                             : Text(
                                 _step < 2
-                                    ? 'Continue →'
+                                    ? _t('Continue →', 'បន្ត →')
                                     : widget.allowDismiss
-                                    ? 'Save profile ✨'
-                                    : 'Finish setup ✨',
+                                    ? _t('Save profile ✨', 'រក្សាទុកប្រវត្តិរូប ✨')
+                                    : _t(
+                                        'Finish setup ✨',
+                                        'បញ្ចប់ការរៀបចំ ✨',
+                                      ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -1393,11 +1802,13 @@ class _SectionCard extends StatelessWidget {
     required this.eyebrow,
     required this.title,
     this.subtitle,
+    this.trailing,
     required this.child,
   });
 
   final String eyebrow, title;
   final String? subtitle;
+  final Widget? trailing;
   final Widget child;
 
   @override
@@ -1407,24 +1818,37 @@ class _SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            eyebrow,
-            style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.1,
-              color: brandPurple,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.4,
-              color: Color(0xFF0F172A),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      eyebrow,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.1,
+                        color: brandPurple,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.4,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ?trailing,
+            ],
           ),
           if (subtitle != null) ...[
             const SizedBox(height: 4),
@@ -1440,6 +1864,34 @@ class _SectionCard extends StatelessWidget {
           const SizedBox(height: 16),
           child,
         ],
+      ),
+    ),
+  );
+}
+
+class _SummaryEditChip extends StatelessWidget {
+  const _SummaryEditChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(999),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF2FF),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
+          color: brandPurple,
+        ),
       ),
     ),
   );

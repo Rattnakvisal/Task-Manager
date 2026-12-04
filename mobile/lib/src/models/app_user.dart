@@ -1,9 +1,23 @@
 class WorkspaceChoiceOption {
-  const WorkspaceChoiceOption(this.value, this.label, {this.subtitle});
+  const WorkspaceChoiceOption(
+    this.value,
+    this.label, {
+    this.subtitle,
+    this.labelKm,
+    this.subtitleKm,
+  });
 
   final String value;
   final String label;
   final String? subtitle;
+  final String? labelKm;
+  final String? subtitleKm;
+
+  String displayLabel({bool khmer = false}) =>
+      khmer ? (labelKm ?? label) : label;
+
+  String? displaySubtitle({bool khmer = false}) =>
+      khmer ? (subtitleKm ?? subtitle) : subtitle;
 }
 
 class WorkspaceProfileOptions {
@@ -14,88 +28,178 @@ class WorkspaceProfileOptions {
       'work',
       'Work',
       subtitle: 'Career, company, and professional goals',
+      labelKm: 'ការងារ',
+      subtitleKm: 'អាជីព ក្រុមហ៊ុន និងគោលដៅវិជ្ជាជីវៈ',
     ),
     WorkspaceChoiceOption(
       'study',
       'Study',
       subtitle: 'Education, courses, and learning goals',
+      labelKm: 'ការសិក្សា',
+      subtitleKm: 'ការអប់រំ វគ្គសិក្សា និងគោលដៅរៀនសូត្រ',
     ),
     WorkspaceChoiceOption(
       'other',
       'Personal growth',
       subtitle: 'Skills, interests, and portfolio',
+      labelKm: 'ការអភិវឌ្ឍខ្លួន',
+      subtitleKm: 'ជំនាញ ចំណាប់អារម្មណ៍ និង Portfolio',
     ),
   ];
 
   static const workStatuses = [
-    WorkspaceChoiceOption('employed', 'Employed'),
-    WorkspaceChoiceOption('self_employed', 'Self-employed'),
-    WorkspaceChoiceOption('freelancer', 'Freelancer'),
-    WorkspaceChoiceOption('looking_for_work', 'Looking for work'),
-    WorkspaceChoiceOption('not_working', 'Not currently working'),
+    WorkspaceChoiceOption('employed', 'Employed', labelKm: 'កំពុងបម្រើការងារ'),
+    WorkspaceChoiceOption(
+      'self_employed',
+      'Self-employed',
+      labelKm: 'ធ្វើការងារខ្លួនឯង',
+    ),
+    WorkspaceChoiceOption(
+      'freelancer',
+      'Freelancer',
+      labelKm: 'អ្នកធ្វើការឯករាជ្យ (Freelancer)',
+    ),
+    WorkspaceChoiceOption(
+      'looking_for_work',
+      'Looking for work',
+      labelKm: 'កំពុងស្វែងរកការងារ',
+    ),
+    WorkspaceChoiceOption(
+      'not_working',
+      'Not currently working',
+      labelKm: 'មិនទាន់ធ្វើការងារបច្ចុប្បន្ន',
+    ),
   ];
 
   static const studyStatuses = [
-    WorkspaceChoiceOption('student', 'Student'),
-    WorkspaceChoiceOption('self_learning', 'Self-learning'),
-    WorkspaceChoiceOption('graduated', 'Graduated'),
-    WorkspaceChoiceOption('not_studying', 'Not currently studying'),
+    WorkspaceChoiceOption('student', 'Student', labelKm: 'និស្សិត / សិស្ស'),
+    WorkspaceChoiceOption(
+      'self_learning',
+      'Self-learning',
+      labelKm: 'ស្វ័យសិក្សា',
+    ),
+    WorkspaceChoiceOption(
+      'graduated',
+      'Graduated',
+      labelKm: 'បានបញ្ចប់ការសិក្សា',
+    ),
+    WorkspaceChoiceOption(
+      'not_studying',
+      'Not currently studying',
+      labelKm: 'មិនកំពុងសិក្សាបច្ចុប្បន្ន',
+    ),
   ];
 
   static const educationLevels = [
-    WorkspaceChoiceOption('high_school', 'High school'),
-    WorkspaceChoiceOption('associate', 'Associate'),
-    WorkspaceChoiceOption('bachelor', 'Bachelor'),
-    WorkspaceChoiceOption('master', 'Master'),
-    WorkspaceChoiceOption('doctorate', 'Doctorate'),
-    WorkspaceChoiceOption('professional', 'Professional training'),
-    WorkspaceChoiceOption('other', 'Other'),
+    WorkspaceChoiceOption('high_school', 'High school', labelKm: 'វិទ្យាល័យ'),
+    WorkspaceChoiceOption(
+      'associate',
+      'Associate',
+      labelKm: 'បរិញ្ញាបត្ររង',
+    ),
+    WorkspaceChoiceOption('bachelor', 'Bachelor', labelKm: 'បរិញ្ញាបត្រ'),
+    WorkspaceChoiceOption('master', 'Master', labelKm: 'អនុបណ្ឌិត'),
+    WorkspaceChoiceOption('doctorate', 'Doctorate', labelKm: 'បណ្ឌិត'),
+    WorkspaceChoiceOption(
+      'professional',
+      'Professional training',
+      labelKm: 'វគ្គបណ្តុះបណ្តាលវិជ្ជាជីវៈ',
+    ),
+    WorkspaceChoiceOption('other', 'Other', labelKm: 'ផ្សេងៗ'),
   ];
 
   static const occupations = [
-    WorkspaceChoiceOption('student', 'Student'),
-    WorkspaceChoiceOption('software_it', 'Software / IT'),
-    WorkspaceChoiceOption('education', 'Education'),
-    WorkspaceChoiceOption('business', 'Business'),
-    WorkspaceChoiceOption('design_creative', 'Design / Creative'),
-    WorkspaceChoiceOption('marketing_sales', 'Marketing / Sales'),
-    WorkspaceChoiceOption('finance', 'Finance'),
-    WorkspaceChoiceOption('healthcare', 'Healthcare'),
-    WorkspaceChoiceOption('engineering', 'Engineering'),
-    WorkspaceChoiceOption('government_ngo', 'Government / NGO'),
-    WorkspaceChoiceOption('freelancer', 'Freelancer'),
-    WorkspaceChoiceOption('other', 'Other'),
+    WorkspaceChoiceOption('student', 'Student', labelKm: 'សិស្ស / និស្សិត'),
+    WorkspaceChoiceOption(
+      'software_it',
+      'Software / IT',
+      labelKm: 'សូហ្វវែរ / IT',
+    ),
+    WorkspaceChoiceOption('education', 'Education', labelKm: 'អប់រំ'),
+    WorkspaceChoiceOption('business', 'Business', labelKm: 'អាជីវកម្ម'),
+    WorkspaceChoiceOption(
+      'design_creative',
+      'Design / Creative',
+      labelKm: 'រចនា / ច្នៃប្រឌិត',
+    ),
+    WorkspaceChoiceOption(
+      'marketing_sales',
+      'Marketing / Sales',
+      labelKm: 'ទីផ្សារ / លក់',
+    ),
+    WorkspaceChoiceOption('finance', 'Finance', labelKm: 'ហិរញ្ញវត្ថុ'),
+    WorkspaceChoiceOption('healthcare', 'Healthcare', labelKm: 'សុខាភិបាល'),
+    WorkspaceChoiceOption('engineering', 'Engineering', labelKm: 'វិស្វកម្ម'),
+    WorkspaceChoiceOption(
+      'government_ngo',
+      'Government / NGO',
+      labelKm: 'រដ្ឋាភិបាល / អង្គការ NGO',
+    ),
+    WorkspaceChoiceOption('freelancer', 'Freelancer', labelKm: 'Freelancer'),
+    WorkspaceChoiceOption('other', 'Other', labelKm: 'ផ្សេងៗ'),
   ];
 
   static const experienceLevels = [
-    WorkspaceChoiceOption('beginner', 'Beginner'),
-    WorkspaceChoiceOption('intermediate', 'Intermediate'),
-    WorkspaceChoiceOption('advanced', 'Advanced'),
+    WorkspaceChoiceOption('beginner', 'Beginner', labelKm: 'កម្រិតដំបូង'),
+    WorkspaceChoiceOption(
+      'intermediate',
+      'Intermediate',
+      labelKm: 'កម្រិតមធ្យម',
+    ),
+    WorkspaceChoiceOption('advanced', 'Advanced', labelKm: 'កម្រិតខ្ពស់'),
   ];
 
   static const learningInterests = [
-    WorkspaceChoiceOption('technology', 'Technology'),
-    WorkspaceChoiceOption('languages', 'Languages'),
-    WorkspaceChoiceOption('business', 'Business'),
-    WorkspaceChoiceOption('design_creative', 'Design'),
-    WorkspaceChoiceOption('finance', 'Finance'),
-    WorkspaceChoiceOption('marketing_sales', 'Marketing'),
-    WorkspaceChoiceOption('leadership', 'Leadership'),
-    WorkspaceChoiceOption('health_wellness', 'Wellness'),
-    WorkspaceChoiceOption('academic', 'Academic'),
-    WorkspaceChoiceOption('life_skills', 'Life skills'),
-    WorkspaceChoiceOption('other', 'Other'),
+    WorkspaceChoiceOption(
+      'technology',
+      'Technology',
+      labelKm: 'បច្ចេកវិទ្យា',
+    ),
+    WorkspaceChoiceOption('languages', 'Languages', labelKm: 'ភាសា'),
+    WorkspaceChoiceOption('business', 'Business', labelKm: 'អាជីវកម្ម'),
+    WorkspaceChoiceOption('design_creative', 'Design', labelKm: 'រចនា'),
+    WorkspaceChoiceOption('finance', 'Finance', labelKm: 'ហិរញ្ញវត្ថុ'),
+    WorkspaceChoiceOption(
+      'marketing_sales',
+      'Marketing',
+      labelKm: 'ទីផ្សារ',
+    ),
+    WorkspaceChoiceOption(
+      'leadership',
+      'Leadership',
+      labelKm: 'ភាពជាអ្នកដឹកនាំ',
+    ),
+    WorkspaceChoiceOption('health_wellness', 'Wellness', labelKm: 'សុខភាព'),
+    WorkspaceChoiceOption(
+      'academic',
+      'Academic',
+      labelKm: 'ការសិក្សាស្រាវជ្រាវ',
+    ),
+    WorkspaceChoiceOption('life_skills', 'Life skills', labelKm: 'ជំនាញជីវិត'),
+    WorkspaceChoiceOption('other', 'Other', labelKm: 'ផ្សេងៗ'),
   ];
 
   static const assistanceAreas = [
-    WorkspaceChoiceOption('learning', 'Learning'),
-    WorkspaceChoiceOption('work', 'Work'),
-    WorkspaceChoiceOption('personal', 'Personal'),
-    WorkspaceChoiceOption('career', 'Career'),
-    WorkspaceChoiceOption('technical', 'Technical help'),
-    WorkspaceChoiceOption('writing_translation', 'Writing & translation'),
-    WorkspaceChoiceOption('planning', 'Planning'),
-    WorkspaceChoiceOption('creativity', 'Creativity'),
+    WorkspaceChoiceOption('learning', 'Learning', labelKm: 'ការសិក្សា'),
+    WorkspaceChoiceOption('work', 'Work', labelKm: 'ការងារ'),
+    WorkspaceChoiceOption('personal', 'Personal', labelKm: 'ផ្ទាល់ខ្លួន'),
+    WorkspaceChoiceOption('career', 'Career', labelKm: 'អាជីព'),
+    WorkspaceChoiceOption(
+      'technical',
+      'Technical help',
+      labelKm: 'ជំនួយបច្ចេកទេស',
+    ),
+    WorkspaceChoiceOption(
+      'writing_translation',
+      'Writing & translation',
+      labelKm: 'សរសេរ & បកប្រែ',
+    ),
+    WorkspaceChoiceOption('planning', 'Planning', labelKm: 'រៀបចំផែនការ'),
+    WorkspaceChoiceOption(
+      'creativity',
+      'Creativity',
+      labelKm: 'គំនិតច្នៃប្រឌិត',
+    ),
   ];
 
   static const suggestedDevSkills = [
@@ -108,10 +212,29 @@ class WorkspaceProfileOptions {
     'Clean Architecture',
   ];
 
-  static String? labelFor(List<WorkspaceChoiceOption> options, String? value) {
+  static const suggestedInterests = [
+    'AI & Tech',
+    'Software Architecture',
+    'Productivity',
+    'Business',
+    'UI/UX Design',
+    'Languages',
+    'Career Growth',
+  ];
+
+  static String? safeValue(List<WorkspaceChoiceOption> options, String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    return options.any((option) => option.value == value) ? value : null;
+  }
+
+  static String? labelFor(
+    List<WorkspaceChoiceOption> options,
+    String? value, {
+    bool khmer = false,
+  }) {
     if (value == null || value.trim().isEmpty) return null;
     for (final option in options) {
-      if (option.value == value) return option.label;
+      if (option.value == value) return option.displayLabel(khmer: khmer);
     }
     return value;
   }

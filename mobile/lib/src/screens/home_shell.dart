@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../app.dart';
-import '../models/app_user.dart';
 import '../models/task.dart';
 import '../services/api_exception.dart';
 import '../services/push_notification_service.dart';
@@ -22,9 +21,11 @@ import '../widgets/sweet_alert.dart';
 import '../widgets/task_card.dart';
 import '../widgets/task_clipboard_graphic.dart';
 import '../widgets/task_status_widgets.dart';
+import '../widgets/workspace_home_header.dart';
+import '../widgets/workspace_page_header.dart';
 
 import 'focus_view.dart';
-import 'notifications_sheet.dart';
+import 'notifications_page.dart';
 import 'profile_view.dart';
 import 'task_detail_screen.dart';
 import 'task_editor.dart';
@@ -65,6 +66,29 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     state.startRealtimeSync();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (state.consumeOnboardingWelcome()) {
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        messenger?.showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 4),
+            backgroundColor: const Color(0xFF059669),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            content: Text(
+              state.isKhmer
+                  ? 'សូមស្វាគមន៍មកកាន់ WorkMind! ប្រវត្តិរូប និង Nova AI របស់អ្នកត្រូវបានរៀបចំរួចរាល់។'
+                  : 'Welcome to WorkMind! Your profile and Nova AI are ready.',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        );
+      }
       final pending = state.takePendingTapAlert();
       if (pending != null) {
         unawaited(_onRealtimeAlert(pending));
@@ -96,13 +120,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     if (lifecycle == AppLifecycleState.resumed) {
       state.startRealtimeSync();
+      unawaited(state.syncDeviceToken());
       if (state.user != null &&
           (_lastRefresh == null ||
               DateTime.now().difference(_lastRefresh!) >
                   const Duration(seconds: 30))) {
         _refresh();
       } else if (state.user != null && state.enableRealtimePolling) {
-        unawaited(state.loadAlerts(detectNew: true));
+        unawaited(state.syncAlerts());
       }
     } else if (lifecycle == AppLifecycleState.paused ||
         lifecycle == AppLifecycleState.detached) {
@@ -254,7 +279,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           state.streak.checkIn(userId: state.user?.id),
         ]);
         if (state.enableRealtimePolling) {
-          unawaited(state.loadAlerts());
+          unawaited(state.syncAlerts());
         }
       }
       _lastRefresh = DateTime.now();
@@ -700,7 +725,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 6),
-          _buildCleanHeader(
+          WorkspacePageHeader(
             eyebrow: 'WORKSPACE',
             title: 'Home',
             subtitle: state.startupError != null || _error != null
@@ -720,107 +745,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     ),
   ];
 
-  Widget _buildCleanHeader({
-    required String eyebrow,
-    required String title,
-    required String subtitle,
-    Widget? trailing,
-    Color eyebrowColor = brandPurple,
-    String? emoji,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: eyebrowColor.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 4.5,
-                          height: 4.5,
-                          decoration: BoxDecoration(
-                            color: eyebrowColor,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          eyebrow,
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                            color: eyebrowColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF1B1D28),
-                            letterSpacing: -0.6,
-                            height: 1.15,
-                          ),
-                        ),
-                      ),
-                      if (emoji != null) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 22),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
-                      color: Color(0xFF8E95A5),
-                      height: 1.3,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (trailing != null) ...[
-              const SizedBox(width: 12),
-              trailing,
-            ],
-          ],
-        ),
-      ],
-    );
-  }
-
   List<Widget> _home() {
-    final user = state.user;
     final total = state.tasks.length;
     final completed = state.tasks.where((t) => t.completed).length;
     final inProgressCount =
@@ -837,7 +762,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             // 1. Header: Avatar + "Hello, Chun 👋" + "Plan · Organize · Get Things Done" + Bell
             StaggeredSectionEntrance(
               index: 0,
-              child: _buildHomeMockupHeader(user),
+              child: WorkspaceHomeHeader(
+                state: state,
+                bellKey: const ValueKey('home-notification-bell'),
+                onOpenNotifications: _showReminders,
+              ),
             ),
             const SizedBox(height: 18),
 
@@ -891,169 +820,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         ),
       ),
     ];
-  }
-
-  // 1. Header: Avatar, Greeting, Subtitle, Notification Bell
-  Widget _buildHomeMockupHeader(AppUser? user) {
-    final displayName = user?.name.trim().isNotEmpty == true
-        ? user!.name.split(' ').first
-        : 'Chun';
-    final initial = user?.name.trim().isNotEmpty == true
-        ? user!.name.trim()[0].toUpperCase()
-        : 'C';
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        // User Profile Avatar with soft ring
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.25),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            border: Border.all(color: Colors.white, width: 2),
-          ),
-          child: Center(
-            child: Text(
-              initial,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 14),
-
-        // User Greeting & Subtitle
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      'Hello, $displayName',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Text('👋', style: TextStyle(fontSize: 19)),
-                ],
-              ),
-              const SizedBox(height: 2),
-              const Text(
-                'Plan · Organize · Get Things Done',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // Notification Bell Button
-        Builder(
-          builder: (context) {
-            final badgeCount = state.unreadAlertCount + state.unreadReminderCount;
-            final hasBellActivity = badgeCount > 0;
-
-            return BouncingInteractive(
-              key: const ValueKey('home-notification-bell'),
-              onTap: _showReminders,
-              scaleFactor: 0.92,
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0xFFE2E8F0),
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 12,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  alignment: Alignment.center,
-                  children: [
-                    Icon(
-                      hasBellActivity
-                          ? CupertinoIcons.bell_fill
-                          : CupertinoIcons.bell,
-                      color: const Color(0xFF1E293B),
-                      size: 21,
-                      semanticLabel: 'Open notifications',
-                    ),
-                    if (hasBellActivity)
-                      Positioned(
-                        top: 5,
-                        right: 5,
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minWidth: 16,
-                            minHeight: 16,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFF3B30),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: Colors.white,
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              badgeCount > 99 ? '99+' : '$badgeCount',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                height: 1.1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ],
-    );
   }
 
   // 3. "Today's Plan" Timeline Card
@@ -2470,71 +2236,23 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           children: [
             const SizedBox(height: 6),
             // Clean iOS Tasks Header
-            _buildCleanHeader(
+            WorkspacePageHeader(
               eyebrow: 'WORKSPACE · ALL TASKS',
               title: 'Tasks',
               subtitle: 'Manage and track your tasks',
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  BouncingInteractive(
+                  WorkspaceHeaderCircleButton(
+                    icon: CupertinoIcons.search,
                     onTap: () {
                       _searchFocusNode.requestFocus();
                     },
-                    scaleFactor: 0.92,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFFE5E7EB),
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF1B1D28).withValues(alpha: 0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        CupertinoIcons.search,
-                        color: Color(0xFF1B1D28),
-                        size: 19,
-                      ),
-                    ),
                   ),
                   const SizedBox(width: 8),
-                  BouncingInteractive(
+                  WorkspaceHeaderCircleButton(
+                    icon: CupertinoIcons.slider_horizontal_3,
                     onTap: _showPriorityFilterSheet,
-                    scaleFactor: 0.92,
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFFE5E7EB),
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF1B1D28).withValues(alpha: 0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        CupertinoIcons.slider_horizontal_3,
-                        color: Color(0xFF1B1D28),
-                        size: 19,
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -2802,7 +2520,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 6),
-            _buildCleanHeader(
+            WorkspacePageHeader(
               eyebrow: 'SCHEDULE & DEADLINES',
               title: 'Calendar',
               subtitle: 'Track your schedule & deadlines',
@@ -3061,16 +2779,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Widget _profile() => ProfileView(
     state: state,
     onOpenFocus: () => _selectTab(3),
+    onOpenNotifications: _showReminders,
   );
 
   void _showReminders() {
     unawaited(state.loadAlerts());
-    showWorkMindModalCard<void>(
-      context,
-      barrierLabel: 'Notifications',
-      builder: (_) => NotificationsSheet(
-        state: state,
-        onOpenTask: (taskId) => unawaited(_openAlertTarget(taskId)),
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsPage(
+          state: state,
+          onOpenTask: (taskId) => unawaited(_openAlertTarget(taskId)),
+        ),
       ),
     );
   }

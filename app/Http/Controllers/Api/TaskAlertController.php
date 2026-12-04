@@ -156,12 +156,6 @@ class TaskAlertController extends Controller
 
     private function reminderTasks(Request $request)
     {
-        return $request->user()->tasks()
-            ->whereNotNull('end_date')
-            ->where('status', '!=', 'completed')
-            ->where(function ($query) {
-                $query->whereDate('end_date', now()->toDateString())
-                    ->orWhereDate('end_date', now()->addDay()->toDateString());
-            });
+        return $request->user()->tasks()->dueReminders();
     }
 }

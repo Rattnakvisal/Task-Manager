@@ -143,6 +143,7 @@ class FirebasePushNotificationService implements PushNotificationBridge {
   bool _initialized = false;
   bool _firebaseReady = false;
   Future<void>? _initializing;
+  Future<void>? _localInitializing;
 
   @override
   Stream<RealtimeAlertEvent> get onAlert => _alertController.stream;
@@ -169,7 +170,7 @@ class FirebasePushNotificationService implements PushNotificationBridge {
     }
 
     try {
-      await _initializeLocalNotifications();
+      await _ensureLocalNotifications();
     } catch (error) {
       debugPrint('Local notifications setup failed: $error');
     }
@@ -215,6 +216,9 @@ class FirebasePushNotificationService implements PushNotificationBridge {
     }
   }
 
+  Future<void> _ensureLocalNotifications() =>
+      _localInitializing ??= _initializeLocalNotifications();
+
   Future<void> _initializeLocalNotifications() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     const androidSettings = AndroidInitializationSettings(_notificationIcon);
@@ -243,6 +247,9 @@ class FirebasePushNotificationService implements PushNotificationBridge {
           enableVibration: true,
         ),
       );
+      // Local alerts also need Android 13+ permission when Firebase is offline
+      // or unavailable; requesting it must not depend on Firebase setup.
+      await androidPlugin.requestNotificationsPermission();
     }
 
     final launchDetails = await _localNotifications
@@ -276,6 +283,7 @@ class FirebasePushNotificationService implements PushNotificationBridge {
   }) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
+      await _ensureLocalNotifications();
       final notificationId = payload?['notification_id']?.toString() ?? '';
       final idSeed = notificationId.isEmpty
           ? '${DateTime.now().microsecondsSinceEpoch}'

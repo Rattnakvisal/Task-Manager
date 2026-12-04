@@ -6,7 +6,7 @@ import 'package:task_manager_mobile/src/models/app_user.dart';
 import 'package:task_manager_mobile/src/models/task.dart';
 import 'package:task_manager_mobile/src/screens/focus_view.dart';
 import 'package:task_manager_mobile/src/screens/home_shell.dart';
-import 'package:task_manager_mobile/src/screens/notifications_sheet.dart';
+import 'package:task_manager_mobile/src/screens/notifications_page.dart';
 import 'package:task_manager_mobile/src/screens/task_detail_screen.dart';
 import 'package:task_manager_mobile/src/screens/task_editor.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
@@ -202,7 +202,7 @@ void main() {
   });
 
   testWidgets(
-    'TaskEditor date picker, NotificationsSheet, and Streak modal use WorkMindModalCard on narrow screen',
+    'TaskEditor date picker and Streak modal use WorkMindModalCard while Notifications opens full page on narrow screen',
     (tester) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
@@ -244,11 +244,12 @@ void main() {
               builder: (ctx) => Column(
                 children: [
                   ElevatedButton(
-                    onPressed: () => showWorkMindModalCard<void>(
-                      ctx,
-                      builder: (_) => NotificationsSheet(
-                        state: state,
-                        onOpenTask: (_) {},
+                    onPressed: () => Navigator.of(ctx).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => NotificationsPage(
+                          state: state,
+                          onOpenTask: (_) {},
+                        ),
                       ),
                     ),
                     child: const Text('Open Alerts'),
@@ -268,12 +269,12 @@ void main() {
 
       await tester.tap(find.text('Open Alerts'));
       await tester.pumpAndSettle();
-      expect(find.byType(WorkMindModalCard), findsOneWidget);
-      expect(find.text('INBOX & ALERTS'), findsOneWidget);
-      await tester.ensureVisible(find.text('Close'));
-      await tester.tap(find.text('Close'));
-      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsPage), findsOneWidget);
       expect(find.byType(WorkMindModalCard), findsNothing);
+      expect(find.text('INBOX & ALERTS'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('notifications-back')));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsPage), findsNothing);
 
       await tester.tap(find.text('Open Streak'));
       await tester.pumpAndSettle();

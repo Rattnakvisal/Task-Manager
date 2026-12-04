@@ -72,6 +72,10 @@ class AppState extends ChangeNotifier {
   bool readingSession = true;
   String? startupError;
   DateTime? lastSyncedAt;
+  String _language = 'en';
+  String get language => _language;
+  bool get isKhmer => _language == 'km';
+  bool _justCompletedOnboarding = false;
   bool _updatingProfile = false;
   bool _hasLoadedAlertsOnce = false;
   bool _hasInboxSnapshot = false;
@@ -85,6 +89,8 @@ class AppState extends ChangeNotifier {
   bool _disposed = false, _authenticating = false;
   int _focusCompletions = 0;
   Future<void>? _initialization, _refreshFuture;
+  Future<void>? _realtimeRequest;
+  DateTime? _lastReminderSync;
   Future<void> _storageWork = Future.value();
   Timer? _realtimePollTimer;
   StreamSubscription<RealtimeAlertEvent>? _alertSub;
@@ -139,13 +145,18 @@ class AppState extends ChangeNotifier {
     startupError = null;
     _emit();
     try {
-      final savedToken = await _withStore(() async {
+      final savedConfig = await _withStore(() async {
         // Retire manually saved LAN/USB URLs from older app versions.
         await store.delete('server_url');
-        return store.read('access_token');
+        final savedLang = await store.read('app_language');
+        final savedToken = await store.read('access_token');
+        return (savedLang, savedToken);
       });
       if (!_active(version)) return;
-      api.token = savedToken;
+      if (savedConfig.$1 == 'km' || savedConfig.$1 == 'en') {
+        _language = savedConfig.$1!;
+      }
+      api.token = savedConfig.$2;
       readingSession = false;
       if (api.token != null) {
         _emit();
@@ -234,7 +245,7 @@ class AppState extends ChangeNotifier {
     await _restoreInbox(version);
     if (!_active(version)) return;
     if (enableRealtimePolling) {
-      unawaited(loadAlerts());
+      unawaited(syncAlerts());
     }
     await registration;
     if (_active(version) && _incomingAlertController.hasListener) {
@@ -293,7 +304,7 @@ class AppState extends ChangeNotifier {
     if (_disposed || !enableRealtimePolling || user == null) return;
     _realtimePollTimer ??= Timer.periodic(const Duration(seconds: 12), (_) {
       if (!_disposed && user != null && !busy) {
-        unawaited(loadAlerts(detectNew: true));
+        unawaited(syncAlerts());
       }
     });
   }
@@ -301,6 +312,36 @@ class AppState extends ChangeNotifier {
   void stopRealtimeSync() {
     _realtimePollTimer?.cancel();
     _realtimePollTimer = null;
+  }
+
+  Future<void> syncAlerts() {
+    if (_disposed || user == null || api.token == null) return Future.value();
+    if (_realtimeRequest case final request?) return request;
+    final version = _sessionVersion;
+    final request = _syncAlerts(version).whenComplete(() {
+      if (_active(version)) _realtimeRequest = null;
+    });
+    _realtimeRequest = request;
+    return request;
+  }
+
+  Future<void> _syncAlerts(int version) async {
+    // Establish history before generating today's reminders so new reminders
+    // are presented even on a fresh installation without a saved inbox.
+    if (!_hasLoadedAlertsOnce) await loadAlerts();
+    if (!_active(version)) return;
+    final now = DateTime.now();
+    if (_lastReminderSync == null ||
+        now.difference(_lastReminderSync!) >= const Duration(minutes: 5)) {
+      try {
+        await _authorized(() => api.request('POST', '/alerts/sync-reminders'));
+        if (!_active(version)) return;
+        _lastReminderSync = now;
+      } catch (_) {
+        // An unavailable reminder service must not hide notification history.
+      }
+    }
+    if (_active(version)) await loadAlerts(detectNew: true);
   }
 
   Future<void> syncDeviceToken({String? tokenOverride}) async {
@@ -474,6 +515,8 @@ class AppState extends ChangeNotifier {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
       _alerts = alerts;
+      _knownAlertIds.addAll(alerts.map((alert) => alert.notificationId));
+      _hasLoadedAlertsOnce = true;
       _reminders = reminders
           .where((reminder) => !reminder.endDate.isBefore(today))
           .toList(growable: false);
@@ -549,8 +592,9 @@ class AppState extends ChangeNotifier {
     String path,
     void Function(Map<String, dynamic>) apply,
   ) {
-    if (_disposed || user == null || api.token == null)
+    if (_disposed || user == null || api.token == null) {
       return Future.value(false);
+    }
     final version = _sessionVersion;
     final request = _inboxWrite.then((_) async {
       if (!_active(version)) return false;
@@ -835,8 +879,33 @@ class AppState extends ChangeNotifier {
     await _saveAccountPayload('PATCH', '/profile', payload);
   }
 
+  Future<void> setLanguage(String lang) async {
+    final normalized = lang == 'km' ? 'km' : 'en';
+    if (_language == normalized || _disposed) return;
+    _language = normalized;
+    _emit();
+    try {
+      await _withStore(() => store.write('app_language', normalized));
+    } catch (_) {
+      // Keep the active in-memory language even if storage is unavailable.
+    }
+  }
+
+  Future<void> toggleLanguage() => setLanguage(isKhmer ? 'en' : 'km');
+
+  bool consumeOnboardingWelcome() {
+    if (!_justCompletedOnboarding) return false;
+    _justCompletedOnboarding = false;
+    return true;
+  }
+
   Future<void> completeWorkspaceOnboarding(Map<String, dynamic> payload) async {
+    final wasIncomplete = user != null && !user!.onboardingCompleted;
     await _saveAccountPayload('POST', '/onboarding', payload);
+    if (wasIncomplete && user?.onboardingCompleted == true) {
+      _justCompletedOnboarding = true;
+      _emit();
+    }
   }
 
   Future<void> refreshProfile() async {
@@ -900,6 +969,8 @@ class AppState extends ChangeNotifier {
     _alerts = const [];
     _reminders = const [];
     _alertsRequest = null;
+    _realtimeRequest = null;
+    _lastReminderSync = null;
     _inboxWrite = Future.value();
     _savedInboxSnapshot = null;
     _hasInboxSnapshot = false;
@@ -916,6 +987,7 @@ class AppState extends ChangeNotifier {
     _pendingTapAlert = null;
     _mutations.clear();
     _refreshFuture = null;
+    _justCompletedOnboarding = false;
     starting = busy = hasLoadedTasks = false;
     readingSession = false;
     startupError = null;

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:task_manager_mobile/src/models/app_user.dart';
+import 'package:task_manager_mobile/src/screens/edit_profile_page.dart';
 import 'package:task_manager_mobile/src/screens/home_shell.dart';
 import 'package:task_manager_mobile/src/screens/profile_view.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
@@ -53,19 +54,21 @@ void main() {
       await openProfile(tester, state);
       await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField), '   ');
+      expect(find.byType(EditProfilePage), findsOneWidget);
+      final nameField = find.byKey(const ValueKey('edit-profile-name-field'));
+      await tester.enterText(nameField, '   ');
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
       expect(writes, 0);
       expect(find.text('Please enter your name.'), findsOneWidget);
-      await tester.enterText(find.byType(TextFormField), 'Updated Name');
+      await tester.enterText(nameField, 'Updated Name');
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
       expect(find.text('Please retry'), findsOneWidget);
       expect(state.user!.name, user['name']);
       expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField))
+            .widget<TextFormField>(nameField)
             .controller!
             .text,
         'Updated Name',
@@ -75,7 +78,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(writes, 2);
       expect(state.user!.name, 'Updated Name');
-      expect(find.byType(TextFormField), findsNothing);
+      expect(find.byType(EditProfilePage), findsNothing);
       expect(find.text('Updated Name'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -148,9 +151,13 @@ void main() {
         MockClient((_) async => jsonResponse({'tasks': []})),
       );
       await openProfile(tester, state);
-      expect(find.text('PERSONAL INFORMATION'), findsOneWidget);
-      expect(find.text('ACCOUNT & SUPPORT'), findsOneWidget);
-      expect(find.text('Account details'), findsOneWidget);
+      expect(find.text('SETTINGS & ACCOUNT'), findsOneWidget);
+      expect(find.text('Manage your account and preferences'), findsOneWidget);
+      expect(find.text('Account'), findsOneWidget);
+      expect(find.text('Preferences'), findsOneWidget);
+      expect(find.text('Support'), findsOneWidget);
+      expect(find.text('Manage Profile'), findsOneWidget);
+      expect(find.text('Edit profile'), findsOneWidget);
       expect(find.text('Data & session'), findsOneWidget);
       expect(find.text('About Work-Mind'), findsOneWidget);
       expect(find.text('Cloud Sync & Linked Storage'), findsNothing);
@@ -158,15 +165,16 @@ void main() {
       expect(find.text('Active tasks'), findsNothing);
       expect(find.text('Focus today'), findsNothing);
 
-      await tester.tap(find.text('Account details'));
+      await tester.tap(find.text('Edit profile'));
       await tester.pumpAndSettle();
-      expect(find.byType(WorkMindModalCard), findsOneWidget);
+      expect(find.byType(EditProfilePage), findsOneWidget);
+      expect(find.byType(WorkMindModalCard), findsNothing);
       expect(find.text('ACCOUNT PROFILE'), findsOneWidget);
       expect(find.text('FULL NAME'), findsOneWidget);
       expect(find.text('SIGN-IN EMAIL'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(find.byType(WorkMindModalCard), findsNothing);
+      expect(find.byType(EditProfilePage), findsNothing);
 
       await tester.drag(
         find.byType(CustomScrollView).hitTestable().first,

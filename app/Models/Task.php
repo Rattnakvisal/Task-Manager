@@ -59,6 +59,21 @@ class Task extends Model
             ->where('due_date', '<', now()->toDateString());
     }
 
+    public function scopeDueReminders($query)
+    {
+        return $query->whereNotNull('end_date')
+            ->where('status', '!=', 'completed')
+            ->where(function ($builder) {
+                $builder->whereDate('end_date', now()->toDateString())
+                    ->orWhereDate('end_date', now()->addDay()->toDateString());
+            });
+    }
+
+    public function getIsReminderUnreadAttribute(): bool
+    {
+        return ! $this->reminder_read_at || $this->reminder_read_at->lt($this->updated_at);
+    }
+
     public function getSubtasksCountAttribute(): int
     {
         return is_array($this->subtasks) ? count($this->subtasks) : 0;

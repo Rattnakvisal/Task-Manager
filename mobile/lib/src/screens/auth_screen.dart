@@ -311,9 +311,22 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ),
                               ),
                             ),
-                            validator: (v) => v == null || v.isEmpty
-                                ? 'Enter your password.'
-                                : null,
+                            validator: (v) {
+                              if (v == null || v.isEmpty) {
+                                return 'Enter your password.';
+                              }
+                              if (_register) {
+                                final strong = v.length >= 8 &&
+                                    RegExp(r'[A-Z]').hasMatch(v) &&
+                                    RegExp(r'[a-z]').hasMatch(v) &&
+                                    RegExp(r'[0-9]').hasMatch(v) &&
+                                    RegExp(r'[^A-Za-z0-9\s]').hasMatch(v);
+                                if (!strong) {
+                                  return 'Use 8+ chars with uppercase, lowercase, number, and symbol.';
+                                }
+                              }
+                              return null;
+                            },
                             onFieldSubmitted: (_) {
                               if (!_register && !_busy) _submit();
                             },
@@ -604,7 +617,7 @@ class _PasswordStrengthMeter extends StatelessWidget {
     final hasLength = password.length >= 8;
     final hasNumber = RegExp(r'[0-9]').hasMatch(password);
     final hasUpper = RegExp(r'[A-Z]').hasMatch(password);
-    final hasSpecial = RegExp(r'[!@#$%^&*(),.?":{}|<>]').hasMatch(password);
+    final hasSpecial = RegExp(r'[^A-Za-z0-9\s]').hasMatch(password);
 
     int score = 0;
     if (hasLength) score++;

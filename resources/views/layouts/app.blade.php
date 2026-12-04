@@ -15,9 +15,39 @@
 <body class="task-manager-ui min-h-screen bg-[#f6f8fc] text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 {{ request()->routeIs('dashboard', 'home') ? 'dashboard-page' : '' }} {{ request()->routeIs('tasks.show') ? 'task-details-page' : '' }}">
 
     @php
+        $currentUser = auth()->user();
+        $headerInitials = $currentUser
+            ? collect(preg_split('/\s+/', trim($currentUser->name)))
+                ->filter()
+                ->take(2)
+                ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
+                ->implode('')
+            : 'WM';
+
+        $notificationTasks = collect();
+        $aiTaskNotifications = collect();
+        $unreadAiTaskNotifications = 0;
+        $unreadReminderTasks = collect();
+
+        if ($currentUser) {
+            $notificationTasks = $currentUser->tasks()
+                ->dueReminders()
+                ->orderBy('end_date')
+                ->orderByDesc('created_at')
+                ->get(['id', 'title', 'end_date', 'reminder_read_at', 'updated_at']);
+            $unreadReminderTasks = $notificationTasks->filter->is_reminder_unread;
+            $aiTaskNotifications = $currentUser->notifications()
+                ->latest()
+                ->limit(10)
+                ->get();
+            $unreadAiTaskNotifications = (int) $currentUser->unreadNotifications()->count();
+        }
+
+        $headerNotificationCount = $unreadReminderTasks->count() + $unreadAiTaskNotifications;
+
         $webIconTones = [
             'layout-dashboard' => 'indigo', 'kanban' => 'cyan', 'project' => 'violet',
-            'calendar' => 'rose', 'flag' => 'amber', 'analytics' => 'emerald', 'user' => 'sky',
+            'calendar' => 'rose', 'flag' => 'amber', 'analytics' => 'emerald', 'bell' => 'rose', 'user' => 'sky',
         ];
         $navItems = [
             [
@@ -69,6 +99,15 @@
                 'active' => request()->routeIs('analytics'),
             ],
             [
+                'label' => 'Notifications',
+                'key' => 'notifications',
+                'route' => 'notifications.index',
+                'icon' => 'bell',
+                'group' => 'Workspace',
+                'active' => request()->routeIs('notifications.*'),
+                'badge' => $headerNotificationCount,
+            ],
+            [
                 'label' => 'My Profile',
                 'key' => 'my_profile',
                 'route' => 'profile.edit',
@@ -77,42 +116,6 @@
                 'active' => request()->routeIs('profile.*'),
             ],
         ];
-
-        $currentUser = auth()->user();
-        $headerInitials = $currentUser
-            ? collect(preg_split('/\s+/', trim($currentUser->name)))
-                ->filter()
-                ->take(2)
-                ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))
-                ->implode('')
-            : 'WM';
-
-        $notificationTasks = collect();
-        $aiTaskNotifications = collect();
-        $unreadAiTaskNotifications = 0;
-        $unreadReminderTasks = collect();
-
-        if ($currentUser) {
-            $notificationTasks = $currentUser->tasks()->whereNotNull('end_date')
-                ->where('status', '!=', 'completed')
-                ->where(function ($query) {
-                    $query->whereDate('end_date', now()->toDateString())
-                        ->orWhereDate('end_date', now()->addDay()->toDateString());
-                })
-                ->orderBy('end_date')
-                ->orderByDesc('created_at')
-                ->get(['id', 'title', 'end_date', 'reminder_read_at', 'updated_at']);
-            $unreadReminderTasks = $notificationTasks->filter(fn ($task) => (
-                ! $task->reminder_read_at || $task->reminder_read_at->lt($task->updated_at)
-            ));
-            $aiTaskNotifications = $currentUser->notifications()
-                ->latest()
-                ->limit(10)
-                ->get();
-            $unreadAiTaskNotifications = (int) $currentUser->unreadNotifications()->count();
-        }
-
-        $headerNotificationCount = $unreadReminderTasks->count() + $unreadAiTaskNotifications;
     @endphp
 
     {{-- Global application loading skeleton --}}
@@ -272,6 +275,11 @@
                                 {{ $item['label'] }}
                             </span>
 
+                            @if (($item['key'] ?? null) === 'notifications')
+                                <span data-sidebar-notification-badge class="sidebar-label {{ ($item['badge'] ?? 0) > 0 ? 'inline-flex' : 'hidden' }} h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold leading-none text-white">
+                                    {{ ($item['badge'] ?? 0) > 99 ? '99+' : ($item['badge'] ?? 0) }}
+                                </span>
+                            @endif
 
                             @if ($item['active'])
                                 <span class="web-active-dot sidebar-label h-1.5 w-1.5 rounded-full"></span>
@@ -461,6 +469,8 @@
                                 Projects
                             @elseif(request()->routeIs('analytics'))
                                 Analytics
+                            @elseif(request()->routeIs('notifications.*'))
+                                <span data-i18n="notifications">Notifications</span>
                             @elseif(request()->routeIs('profile.*'))
                                 My Profile
                             @elseif(request()->routeIs('all-tasks'))
@@ -642,6 +652,13 @@
                                         @endif
                                     @endforelse
                                 </div>
+
+                                <div class="border-t border-slate-100 bg-slate-50/80 px-4 py-2.5 dark:border-slate-700 dark:bg-slate-900/60">
+                                    <a href="{{ route('notifications.index') }}" class="flex items-center justify-between text-xs font-bold text-indigo-600 transition hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300">
+                                        <span data-i18n="view_all_notifications">View all notifications</span>
+                                        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
+                                    </a>
+                                </div>
                             </div>
                         </div>
                         <a href="{{ route('profile.edit') }}" class="header-avatar" aria-label="Open your WorkMind profile" title="My Profile">{{ $headerInitials ?: 'WM' }}</a>
@@ -679,6 +696,12 @@
                                 <span class="mobile-nav-icon"><x-icon :name="$item['icon']" class="h-3.5 w-3.5" /></span>
 
                                 <span data-i18n="{{ $item['key'] ?? strtolower(str_replace(' ', '_', $item['label'])) }}">{{ $item['label'] }}</span>
+
+                                @if (($item['key'] ?? null) === 'notifications')
+                                    <span data-sidebar-notification-badge class="{{ ($item['badge'] ?? 0) > 0 ? 'inline-flex' : 'hidden' }} h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white">
+                                        {{ ($item['badge'] ?? 0) > 99 ? '99+' : ($item['badge'] ?? 0) }}
+                                    </span>
+                                @endif
 
                             </a>
                         @endforeach
@@ -762,20 +785,25 @@
                     </div>
                 @endif
 
-                @if ($notificationTasks->isNotEmpty())
+                @if ($notificationTasks->isNotEmpty() && ! request()->routeIs('notifications.*'))
                     <div class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-800 shadow-sm">
-                        <div class="flex items-start gap-3">
-                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-amber-600 shadow-sm">
-                                <x-icon name="bell" class="h-4 w-4" />
-                            </span>
-                            <div>
-                                <p class="font-bold">End date alert</p>
-                                <p class="mt-1 text-xs leading-5 text-amber-700/80">
-                                    {{ $notificationTasks->count() }} task{{ $notificationTasks->count() === 1 ? '' : 's' }}
-                                    {{ $notificationTasks->count() === 1 ? 'ends' : 'end' }} today or tomorrow.
-                                    Open the notification bell for details.
-                                </p>
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-amber-600 shadow-sm">
+                                    <x-icon name="bell" class="h-4 w-4" />
+                                </span>
+                                <div>
+                                    <p class="font-bold">End date alert</p>
+                                    <p class="mt-1 text-xs leading-5 text-amber-700/80">
+                                        {{ $notificationTasks->count() }} task{{ $notificationTasks->count() === 1 ? '' : 's' }}
+                                        {{ $notificationTasks->count() === 1 ? 'ends' : 'end' }} today or tomorrow.
+                                        Open the notification bell for details.
+                                    </p>
+                                </div>
                             </div>
+                            <a href="{{ route('notifications.index') }}" class="shrink-0 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-amber-700 shadow-xs transition hover:bg-amber-100">
+                                <span data-i18n="notifications">Notifications</span>
+                            </a>
                         </div>
                     </div>
                 @endif
@@ -1521,6 +1549,16 @@
                         <span data-i18n="analytics">Analytics & Insights</span>
                     </span>
                     <kbd class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 dark:border-slate-700 dark:bg-slate-800">G A</kbd>
+                </a>
+
+                <a href="{{ route('notifications.index') }}" class="cmd-item flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-800 transition dark:text-slate-200">
+                    <span class="flex items-center gap-3">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                            <x-icon name="bell" class="h-4 w-4" />
+                        </span>
+                        <span data-i18n="notifications">Notifications</span>
+                    </span>
+                    <kbd class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 dark:border-slate-700 dark:bg-slate-800">G N</kbd>
                 </a>
 
                 <a href="{{ route('tasks.today') }}" class="cmd-item flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-800 transition dark:text-slate-200">
