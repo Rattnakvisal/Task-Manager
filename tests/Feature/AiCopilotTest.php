@@ -619,19 +619,21 @@ test('ai copilot handles IT engineering requests and DevOps tags', function () {
         ->and($data['message'])->toContain('Google Gemini');
 });
 
-test('gemini receives broad assistant instructions and answers IT learning questions', function () {
+test('Nova sends WorkMind context and the signed-in task snapshot to Gemini Carbon', function () {
     config([
         'services.gemini.key' => 'test-key',
-        'services.gemini.model' => 'gemini-3.8-flash',
+        'services.gemini.model' => '',
     ]);
 
     Http::fake([
         '*' => Http::response([
             'candidates' => [[
                 'content' => [
-                    'parts' => [[
-                        'text' => "## Docker networking\n\nA container network lets services communicate by name while remaining isolated.",
-                    ]],
+                    'parts' => [
+                        ['thought' => true, 'text' => 'Internal model reasoning.'],
+                        ['text' => "## Docker networking\n\n"],
+                        ['text' => 'A container network lets services communicate by name while remaining isolated.'],
+                    ],
                 ],
             ]],
         ]),
@@ -659,12 +661,22 @@ test('gemini receives broad assistant instructions and answers IT learning quest
         'interests' => ['Cloud computing'],
     ]);
 
+    $this->user->tasks()->create([
+        'title' => 'Practice Docker networking',
+        'category' => 'Study',
+        'due_date' => '2026-12-15',
+        'end_date' => '2026-12-16',
+        'subtasks' => [['title' => 'Create a network', 'completed' => true]],
+    ]);
+    User::factory()->create()->tasks()->create(['title' => 'Another account task']);
+
     $response = $this->postJson(route('tasks.ai.chat'), [
         'message' => 'Teach me Docker networking as a beginner',
         'lang' => 'en',
     ]);
 
     $response->assertOk()
+        ->assertJsonPath('meta.model', 'gemini-4-carbon')
         ->assertJsonPath('message', "## Docker networking\n\nA container network lets services communicate by name while remaining isolated.");
 
     Http::assertSent(function ($request) {
@@ -672,7 +684,8 @@ test('gemini receives broad assistant instructions and answers IT learning quest
         $instructions = $payload['system_instruction']['parts'][0]['text'] ?? '';
         $contents = $payload['contents'] ?? [];
 
-        return str_contains($request->url(), '/models/gemini-3.8-flash:generateContent')
+        return str_contains($request->url(), '/models/gemini-4-carbon:generateContent')
+            && data_get($payload, 'generationConfig.thinkingConfig.thinkingLevel') === 'medium'
             && str_contains($instructions, 'You are Nova')
             && str_contains($instructions, 'WorkMind application')
             && str_contains($instructions, 'IT learning')
@@ -681,6 +694,11 @@ test('gemini receives broad assistant instructions and answers IT learning quest
             && str_contains($instructions, '"occupation":"student"')
             && str_contains($instructions, 'Explain concepts with simple examples.')
             && str_contains($instructions, 'WorkMind User Profile')
+            && str_contains($instructions, 'Projects & Categories groups tasks by category')
+            && str_contains($instructions, '"title":"Practice Docker networking"')
+            && str_contains($instructions, '"end_date":"2026-12-16"')
+            && str_contains($instructions, '"checklist_done":1')
+            && ! str_contains($instructions, 'Another account task')
             && str_contains($instructions, '"job_title":"Laravel Developer"')
             && str_contains($instructions, '"field_of_study":"Computer Science"')
             && str_contains($instructions, '"skills":["Laravel","PHP"]')
@@ -776,16 +794,16 @@ test('gemini api calls transmit api key via secure x-goog-api-key header and san
     });
 });
 
-test('gemini api falls back to secondary model when primary model returns an error', function () {
+test('Gemini falls back to Flash when Carbon quota is unavailable', function () {
     config([
         'services.gemini.key' => 'test-fallback-key',
-        'services.gemini.model' => 'gemini-nonexistent',
+        'services.gemini.model' => 'gemini-4-carbon',
     ]);
 
     Http::fake([
-        '*/models/gemini-nonexistent:generateContent' => Http::response([
-            'error' => ['message' => 'models/gemini-nonexistent is not found'],
-        ], 404),
+        '*/models/gemini-4-carbon:generateContent' => Http::response([
+            'error' => ['message' => 'Quota exhausted'],
+        ], 429),
         '*/models/gemini-3.8-flash:generateContent' => Http::response([
             'candidates' => [[
                 'content' => ['parts' => [[
@@ -817,6 +835,8 @@ test('gemini api falls back to secondary model when primary model returns an err
         ->assertJsonPath('success', true)
         ->assertJsonPath('source', 'gemini')
         ->assertJsonPath('model', 'gemini-3.8-flash');
+
+    Http::assertSentCount(2);
 
     expect($response->json('subtasks'))->toHaveCount(4)
         ->and($response->json('subtasks.0.title'))->toBe('Step 1 from fallback model');

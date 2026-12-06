@@ -5,7 +5,9 @@ import '../app.dart';
 import '../models/app_user.dart';
 import '../services/api_exception.dart';
 import '../state/app_state.dart';
+import '../widgets/profile_photo_sheet.dart';
 import '../widgets/sweet_alert.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/workspace_page_header.dart';
 
 /// Dedicated full-screen editor for all user account, personal, work,
@@ -172,15 +174,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
   }
 
-  String _previewInitials(String raw) {
-    final parts = raw
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return 'U';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
+  Future<void> _openPhotoOptions() async {
+    if (_busy) return;
+    final changed = await showProfilePhotoOptionsModal(
+      context,
+      state: state,
+    );
+    if (changed && mounted) {
+      setState(() {});
+    }
   }
 
   String? _nullableText(TextEditingController controller) {
@@ -303,17 +305,19 @@ class _EditProfilePageState extends State<EditProfilePage> {
         (MediaQuery.sizeOf(context).width - 640).clamp(32.0, double.infinity) /
         2;
 
+    final wm = context.wm;
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        backgroundColor: surfaceBg,
+        backgroundColor: wm.bgPrimary,
         appBar: AppBar(
-          backgroundColor: surfaceBg,
+          backgroundColor: wm.bgPrimary,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: BackButton(
             key: const ValueKey('edit-profile-back'),
+            color: wm.textPrimary,
             onPressed: _busy ? null : () => Navigator.of(context).pop(false),
           ),
           actions: [
@@ -324,9 +328,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 onPressed: _busy ? null : () => setState(() => state.toggleLanguage()),
                 child: Text(
                   _isKm ? 'ខ្មែរ' : 'EN',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: brandPurple,
+                    color: wm.brandForeground,
                   ),
                 ),
               ),
@@ -362,53 +366,33 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     final previewName = trimmed.isEmpty
                         ? (state.user?.name ?? 'Work-Mind User')
                         : trimmed;
+                    final avatarUrl = state.user?.profile.avatarUrl;
+                    final hasPhoto =
+                        avatarUrl != null && avatarUrl.trim().isNotEmpty;
                     return Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [Color(0xFFF5F3FF), Color(0xFFEEF2FF)],
+                          colors: wm.isDark
+                              ? [wm.bgElevated, wm.brandSoftBg]
+                              : const [Color(0xFFF5F3FF), Color(0xFFEEF2FF)],
                         ),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFE0E7FF)),
+                        border: Border.all(color: wm.brandSoftBorder),
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 50,
-                            height: 50,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Color(0xFF5B4DFF),
-                                  Color(0xFF7C3AED),
-                                ],
-                              ),
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF5B4DFF).withValues(
-                                    alpha: 0.25,
-                                  ),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Text(
-                              _previewInitials(previewName),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 17,
-                              ),
-                            ),
+                          UserAvatar(
+                            name: previewName,
+                            avatarUrl: avatarUrl,
+                            size: 58,
+                            showShadow: true,
+                            showCameraBadge: true,
+                            onTap: _busy ? null : _openPhotoOptions,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 14),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,10 +401,10 @@ class _EditProfilePageState extends State<EditProfilePage> {
                                   previewName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15.5,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0F172A),
+                                    color: wm.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -428,10 +412,66 @@ class _EditProfilePageState extends State<EditProfilePage> {
                                   email,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12.5,
-                                    color: Color(0xFF64748B),
+                                    color: wm.textMuted,
                                   ),
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    InkWell(
+                                      key: const ValueKey(
+                                        'edit-profile-photo-button',
+                                      ),
+                                      onTap: _busy ? null : _openPhotoOptions,
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: wm.bgElevated,
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: wm.brandSoftBorder,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              CupertinoIcons.camera_fill,
+                                              size: 12,
+                                              color: wm.brandForeground,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              hasPhoto
+                                                  ? _t(
+                                                      'Change photo',
+                                                      'ប្តូររូបភាព',
+                                                    )
+                                                  : _t(
+                                                      'Add photo',
+                                                      'បន្ថែមរូបភាព',
+                                                    ),
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: wm.brandForeground,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -471,25 +511,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
                         vertical: 13,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: wm.inputFill,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: wm.inputBorder),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             CupertinoIcons.mail_solid,
                             size: 17,
-                            color: Color(0xFF64748B),
+                            color: wm.textMuted,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: SelectableText(
                               email,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF334155),
+                                color: wm.textSecondary,
                               ),
                             ),
                           ),
@@ -499,24 +539,25 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE2E8F0),
+                              color: wm.bgMuted,
                               borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: wm.border),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
+                                Icon(
                                   CupertinoIcons.lock_fill,
                                   size: 11,
-                                  color: Color(0xFF475569),
+                                  color: wm.textMuted,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
                                   _t('Locked', 'បានចាក់សោ'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF475569),
+                                    color: wm.textMuted,
                                   ),
                                 ),
                               ],
@@ -993,9 +1034,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
           ),
         ),
         bottomNavigationBar: Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+          decoration: BoxDecoration(
+            color: wm.bgElevated,
+            border: Border(top: BorderSide(color: wm.border)),
           ),
           child: SafeArea(
             top: false,
@@ -1016,23 +1057,23 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       child: Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
+                          color: wm.dangerBg,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFFECACA)),
+                          border: Border.all(color: wm.dangerBorder),
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               CupertinoIcons.exclamationmark_triangle_fill,
                               size: 16,
-                              color: Color(0xFFDC2626),
+                              color: wm.dangerFg,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _error!,
-                                style: const TextStyle(
-                                  color: Color(0xFFB91C1C),
+                                style: TextStyle(
+                                  color: wm.dangerFg,
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -1079,25 +1120,29 @@ class _EditProfilePageState extends State<EditProfilePage> {
   InputDecoration _inputDecoration({
     required String hint,
     required IconData icon,
-  }) => InputDecoration(
-    hintText: hint,
-    filled: true,
-    fillColor: const Color(0xFFF8FAFC),
-    prefixIcon: Icon(icon, size: 17, color: const Color(0xFF5B4DFF)),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFF5B4DFF), width: 1.7),
-    ),
-  );
+  }) {
+    final wm = context.wm;
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: wm.textFaint),
+      filled: true,
+      fillColor: wm.inputFill,
+      prefixIcon: Icon(icon, size: 17, color: wm.brandForeground),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: wm.inputBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: wm.inputBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: wm.brand, width: 1.7),
+      ),
+    );
+  }
 }
 
 class _EditorSectionCard extends StatelessWidget {
@@ -1112,29 +1157,19 @@ class _EditorSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF0F2F8)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: wm.cardDecoration(radius: 20, borderWidth: 1.1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15.5,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
+              color: wm.textPrimary,
             ),
           ),
           const SizedBox(height: 14),
@@ -1155,11 +1190,11 @@ class _FieldLabel extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 6),
     child: Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w700,
         letterSpacing: 0.8,
-        color: Color(0xFF64748B),
+        color: context.wm.textMuted,
       ),
     ),
   );

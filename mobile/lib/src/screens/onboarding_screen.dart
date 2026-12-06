@@ -8,7 +8,6 @@ import '../widgets/motion.dart';
 
 const _ink = Color(0xFF202031);
 const _muted = Color(0xFF707082);
-const _paper = Color(0xFFFAFAFD);
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
@@ -49,39 +48,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: _paper,
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 16, 0),
-                child: Row(
-                  children: [
-                    Visibility(
-                      visible: _page > 0,
-                      maintainSize: true,
-                      maintainState: true,
-                      maintainAnimation: true,
-                      child: IconButton(
-                        onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
-                        tooltip: 'Previous page',
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        color: _ink,
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Scaffold(
+      backgroundColor: wm.bgPrimary,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 16, 0),
+                  child: Row(
+                    children: [
+                      Visibility(
+                        visible: _page > 0,
+                        maintainSize: true,
+                        maintainState: true,
+                        maintainAnimation: true,
+                        child: IconButton(
+                          onPressed: _page > 0 ? () => _goTo(_page - 1) : null,
+                          tooltip: 'Previous page',
+                          icon: const Icon(Icons.arrow_back_rounded),
+                          color: wm.textPrimary,
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: widget.onGetStarted,
-                      style: TextButton.styleFrom(foregroundColor: _muted),
-                      child: const Text('Skip'),
-                    ),
-                  ],
+                      const Spacer(),
+                      TextButton(
+                        onPressed: widget.onGetStarted,
+                        style: TextButton.styleFrom(foregroundColor: wm.textMuted),
+                        child: const Text('Skip'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               Expanded(
                 child: PageView(
                   controller: _pages,
@@ -160,8 +161,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                     height: 7,
                                     decoration: BoxDecoration(
                                       color: selected
-                                          ? brandPurple
-                                          : const Color(0xFFDDDDE7),
+                                          ? wm.brand
+                                          : wm.borderStrong,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                   ),
@@ -218,15 +219,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           vertical: 12,
                         ),
                       ),
-                      child: const Text.rich(
+                      child: Text.rich(
                         TextSpan(
-                          style: TextStyle(fontSize: 13, color: _muted),
+                          style: TextStyle(fontSize: 13, color: wm.textMuted),
                           children: [
-                            TextSpan(text: 'Already have an account? '),
+                            const TextSpan(text: 'Already have an account? '),
                             TextSpan(
                               text: 'Sign In',
                               style: TextStyle(
-                                color: brandPurple,
+                                color: wm.brandForeground,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -244,6 +245,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     ),
   );
+  }
 }
 
 class _IntroPage extends StatelessWidget {
@@ -291,66 +293,80 @@ class _IntroPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            Text(
-              eyebrow,
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.7,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Semantics(
-              header: true,
-              child: Text.rich(
-                TextSpan(
+            Builder(
+              builder: (context) {
+                final wm = context.wm;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    TextSpan(text: title),
-                    TextSpan(
-                      text: highlight,
-                      style: const TextStyle(color: brandPurple),
+                    Text(
+                      eyebrow,
+                      style: TextStyle(
+                        color: wm.textMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.7,
+                      ),
                     ),
-                  ],
-                ),
-                style: TextStyle(
-                  color: _ink,
-                  fontSize: constraints.maxWidth < 360 ? 32 : 38,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -1.5,
-                  height: 1.12,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              description,
-              style: const TextStyle(color: _muted, fontSize: 15, height: 1.65),
-            ),
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 16,
-              runSpacing: 12,
-              children: [
-                for (final (icon, label) in features)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: 15, color: brandPurple),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          label,
-                          style: const TextStyle(
-                            color: _muted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
+                    const SizedBox(height: 12),
+                    Semantics(
+                      header: true,
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: title),
+                            TextSpan(
+                              text: highlight,
+                              style: TextStyle(color: wm.brandForeground),
+                            ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          color: wm.textPrimary,
+                          fontSize: constraints.maxWidth < 360 ? 32 : 38,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.5,
+                          height: 1.12,
                         ),
                       ),
-                    ],
-                  ),
-              ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      description,
+                      style: TextStyle(
+                        color: wm.textMuted,
+                        fontSize: 15,
+                        height: 1.65,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Wrap(
+                      spacing: 16,
+                      runSpacing: 12,
+                      children: [
+                        for (final (icon, label) in features)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(icon, size: 15, color: wm.brandForeground),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    color: wm.textMuted,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ),
@@ -428,23 +444,37 @@ class _TwinIPhoneStageState extends State<_TwinIPhoneStage>
           alignment: Alignment.center,
           children: [
             // Ambient Backdrop Glow Ring
-            Container(
-              width: 266,
-              height: 266,
-              decoration: BoxDecoration(
-                color: widget.ambientColor.withValues(alpha: 0.85),
-                shape: BoxShape.circle,
-              ),
-            ),
-            Container(
-              width: 292,
-              height: 292,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: widget.ambientColor.withValues(alpha: 0.65),
-                ),
-              ),
+            Builder(
+              builder: (context) {
+                final isDark = context.isDark;
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 266,
+                      height: 266,
+                      decoration: BoxDecoration(
+                        color: widget.ambientColor.withValues(
+                          alpha: isDark ? 0.14 : 0.85,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    Container(
+                      width: 292,
+                      height: 292,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: widget.ambientColor.withValues(
+                            alpha: isDark ? 0.24 : 0.65,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
 
             // Back Phone (Twin companion phone - angled left with depth)
@@ -1084,36 +1114,35 @@ class _PriorityIllustration extends StatelessWidget {
         ),
       ),
     ),
-    floatingBadge: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFECEBF3)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF31304F).withValues(alpha: 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+    floatingBadge: Builder(
+      builder: (context) {
+        final wm = context.wm;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: wm.bgElevated,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: wm.border),
+            boxShadow: wm.softShadow,
           ),
-        ],
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.flag_rounded, color: Color(0xFFCE5354), size: 18),
-          SizedBox(width: 8),
-          Text(
-            'Keep what matters\nfront & center.',
-            style: TextStyle(
-              color: _ink,
-              fontSize: 10.5,
-              height: 1.35,
-              fontWeight: FontWeight.w700,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.flag_rounded, color: wm.dangerFg, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                'Keep what matters\nfront & center.',
+                style: TextStyle(
+                  color: wm.textPrimary,
+                  fontSize: 10.5,
+                  height: 1.35,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     ),
   );
 
@@ -1423,35 +1452,34 @@ class _ProgressIllustration extends StatelessWidget {
         ),
       ),
     ),
-    floatingBadge: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFECEBF3)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF31304F).withValues(alpha: 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+    floatingBadge: Builder(
+      builder: (context) {
+        final wm = context.wm;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            color: wm.bgElevated,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: wm.border),
+            boxShadow: wm.softShadow,
           ),
-        ],
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.trending_up_rounded, color: Color(0xFF168268), size: 20),
-          SizedBox(width: 8),
-          Text(
-            'That is progress.',
-            style: TextStyle(
-              color: _ink,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.trending_up_rounded, color: wm.successFg, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'That is progress.',
+                style: TextStyle(
+                  color: wm.textPrimary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     ),
   );
 }

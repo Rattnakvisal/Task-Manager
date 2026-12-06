@@ -82,12 +82,14 @@ void main() {
     // Verify subtask count badge
     expect(find.text('✓ 1/2 steps'), findsOneWidget);
 
-    // Drag down to reveal Upcoming Tasks card
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -350));
+    // Drag down to reveal Upcoming Tasks card above the floating taskbar
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -550));
     await tester.pumpAndSettle();
 
     // Tap 'Calendar' button on the Upcoming Tasks card
     final calendarBtn = find.widgetWithText(TextButton, 'Calendar');
+    await tester.ensureVisible(calendarBtn);
+    await tester.pumpAndSettle();
     await tester.tap(calendarBtn);
     await tester.pumpAndSettle();
 

@@ -17,6 +17,20 @@ These checks read the website and assets, confirm unauthenticated API responses,
 and submit an empty login request to verify validation. They do not create users
 or tasks. A protected preview needs Vercel access before the checks can pass.
 
+Profile photos require the avatar migration on the target database before
+deploying the backend that exposes `POST` and `DELETE /api/mobile/profile/avatar`:
+
+```powershell
+php artisan migrate --force --path=database/migrations/2026_12_04_000004_add_avatar_to_user_profiles_table.php
+```
+
+Use the intended server's database configuration for this command. Photos are
+stored in `user_profiles.avatar_data`, so Mobile and Web share the same photo
+without relying on Vercel's temporary filesystem. The deployment checks expect
+both avatar endpoints to return `401` without a token; `404` means that deployment
+does not expose the photo routes. After release, verify upload, replacement, and
+removal with a signed-in account on Mobile and Web.
+
 `api/index.php` is the only PHP function entry point. It loads
 `bootstrap/vercel-request.php` so Symfony preserves `/api` instead of inferring it
 as the application's base path. Keep that bootstrap file outside `api/` so it
@@ -29,9 +43,24 @@ stays on the same HTTPS origin and is only selected after a successful health
 check. New deployments use the canonical `/api/mobile` path automatically.
 
 Set `APP_KEY`, database credentials and optional `GEMINI_API_KEY` in Vercel's
-environment settings. Keep `VERCEL_RUNTIME_MIGRATE=false`; run reviewed migrations
+environment settings. If `GEMINI_MODEL` already overrides the repository default,
+set it to `gemini-4-carbon` to use the updated Nova default. Carbon requires a
+paid Gemini API project. Keep `VERCEL_RUNTIME_MIGRATE=false`; run reviewed migrations
 as a release step against the intended database. Do not run migrations during
 requests or use an ephemeral SQLite database for production data.
+
+`CACHE_STORE=database` keeps rate-limit counters and cached FCM OAuth tokens
+shared across function instances. The `cache` and `cache_locks` tables must be
+present (created by the standard cache migration). Do not switch production to
+`array` or `file`: those stores cannot share state between Vercel workers.
+Do not flush the application cache during ordinary releases; that also resets
+rate limits and locks. Use `php artisan optimize:clear --except=cache` to clear
+only compiled Laravel files on persistent servers.
+
+Vite's hashed `/build/assets/*` files have a one-year immutable cache policy.
+Stable image filenames and build manifests revalidate on each use. Dynamic
+HTML and API responses use `no-store, private`. Both Vercel static routes and
+the PHP asset fallback follow this policy. Redeploy to apply these settings.
 
 For Android push, set `FIREBASE_CREDENTIALS_JSON` to the Firebase service-account
 JSON as a sensitive server-side environment variable. Use the project configured

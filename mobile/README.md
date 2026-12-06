@@ -22,7 +22,18 @@ The Profile page shows the signed-in account, completed/active tasks and today's
 
 Cloud Sync refreshes tasks with loading, success, error and retry states. The last refresh time reflects this session. Focus preferences opens the existing Focus tools; App tour reopens onboarding. Sign Out revokes this device's token and blocks duplicate requests.
 
-Deploy the updated Laravel backend before distributing a mobile build that uses profile editing. No database migration is needed. The Profile page exposes implemented actions; subscription checkout, biometric locking, feedback submission and translation controls are not implemented.
+Tap the profile photo to choose an image from Gallery, take a photo, or remove
+the current photo. Authenticated `POST /api/mobile/profile/avatar` accepts
+`avatar_data` as a raster image data URI (or an `avatar` file); `DELETE` removes
+the photo. The response updates the header and profile screens immediately, and
+Web uses the same stored photo.
+
+Deploy the updated Laravel backend and apply the avatar migration before using
+profile photos. A `404` from `/api/mobile/profile/avatar` means the connected
+backend is missing these routes. Follow the [release instructions](../docs/vercel-deployment.md)
+and run `node tools/check-deployment.mjs` from the repository root after deploying.
+The Profile page exposes implemented actions; subscription checkout, biometric
+locking and feedback submission are not implemented.
 
 Render the updated sample Profile preview with `flutter test tool/render_previews.dart --dart-define=FLUTTER_SDK=C:/flutter --dart-define=PROFILE_ONLY=true`.
 

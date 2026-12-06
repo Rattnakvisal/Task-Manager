@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Task;
 use App\Services\TaskAlertDispatcher;
+use App\Services\WorkspaceSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -72,6 +73,24 @@ class TaskController extends Controller
         $overdueTasks = $tasks->filter->is_overdue->take(5);
 
         $weeklyActivity = $this->weeklyActivity($tasks);
+        $syncSummary = $request->user()
+            ? app(WorkspaceSyncService::class)->summary($request->user())
+            : [
+                'streak' => [
+                    'current_streak' => 0,
+                    'longest_streak' => 0,
+                    'total_active_days' => 0,
+                    'active_today' => false,
+                    'weekly_status' => [],
+                ],
+                'focus' => [
+                    'daily_target' => 4,
+                    'today_sessions' => 0,
+                    'today_minutes' => 0,
+                    'total_sessions' => 0,
+                    'total_minutes' => 0,
+                ],
+            ];
 
         return view('tasks.dashboard', compact(
             'stats',
@@ -86,7 +105,22 @@ class TaskController extends Controller
             'overdueCount',
             'completionRate',
             'weeklyActivity',
+            'syncSummary',
         ));
+    }
+
+    public function focus(Request $request)
+    {
+        $user = $request->user();
+        $tasks = $user->tasks()
+            ->orderByRaw("CASE WHEN status = 'completed' THEN 1 ELSE 0 END")
+            ->orderByDesc('is_pinned')
+            ->orderBy('due_date')
+            ->orderByDesc('created_at')
+            ->get();
+        $syncSummary = app(WorkspaceSyncService::class)->summary($user);
+
+        return view('tasks.focus', compact('tasks', 'syncSummary'));
     }
 
     public function calendar(Request $request)
@@ -221,6 +255,7 @@ class TaskController extends Controller
         $productivityScore = $total > 0
             ? min(100, (int) round(($completionRate * 0.6) + (($onTimeRate ?? 0) * 0.25) + min(15, $inProgress * 3)))
             : 0;
+        $syncSummary = app(WorkspaceSyncService::class)->summary($request->user());
 
         return view('tasks.analytics', compact(
             'total',
@@ -235,7 +270,8 @@ class TaskController extends Controller
             'mediumCount',
             'lowCount',
             'weeklyActivity',
-            'categoryStats'
+            'categoryStats',
+            'syncSummary',
         ));
     }
 

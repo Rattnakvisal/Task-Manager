@@ -351,5 +351,16 @@
             <path d="M2.5 9.5h19" />
             <path d="M6.5 14.5h4" />
             @break
+
+        @case('timer')
+            <path d="M10 2.5h4" />
+            <path d="M12 14l3-3" />
+            <circle cx="12" cy="14" r="7.5" data-icon-fill />
+            <path d="M12 6.5v-2" />
+            @break
+
+        @case('flame')
+            <path d="M12 2.75c1.6 2.3 4.8 4.6 4.8 9.25a4.8 4.8 0 1 1-9.6 0c0-2.1.8-4 2.1-5.6.3 1.4 1.1 2.2 2.1 2.6-.4-2.1-.1-4.3.6-6.25Z" data-icon-fill />
+            @break
     @endswitch
 </svg>

@@ -76,6 +76,21 @@
         ['icon' => 'flask', 'style' => 'bg-rose-50 text-rose-600 border border-rose-100/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900/50'],
     ];
 
+    // Due countdown summary badge
+    $dueCountdown = null;
+    if ($task->due_date && $task->status !== 'completed' && !$task->is_overdue) {
+        $today = now()->startOfDay();
+        $dueDay = $task->due_date->copy()->startOfDay();
+        $daysLeft = (int) $today->diffInDays($dueDay, false);
+        if ($daysLeft === 0) {
+            $dueCountdown = 'Due Today';
+        } elseif ($daysLeft === 1) {
+            $dueCountdown = 'Due Tomorrow';
+        } elseif ($daysLeft > 1 && $daysLeft <= 14) {
+            $dueCountdown = $daysLeft . ' days left';
+        }
+    }
+
     // Description subtitle snippet for hero card
     $descriptionSummary = 'Keep the goal, requirements, and next steps together in one focused workspace.';
     if ($task->description && $task->description !== 'Created via Nova in WorkMind.') {
@@ -122,11 +137,16 @@
                         </span>
                     @endif
 
-                    {{-- Overdue Badge if applicable --}}
+                    {{-- Overdue or Due Countdown Badge --}}
                     @if($task->is_overdue)
                         <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/60 dark:text-rose-300">
                             <span class="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping"></span>
                             <span>Overdue</span>
+                        </span>
+                    @elseif($dueCountdown)
+                        <span class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/50 dark:text-sky-300">
+                            <x-icon name="clock" class="h-3 w-3" />
+                            <span>{{ $dueCountdown }}</span>
                         </span>
                     @endif
                 </div>
@@ -174,8 +194,8 @@
                     </div>
 
                     {{-- Dedicated Mark Done Button --}}
-                    <div class="mt-4 sm:mt-5" id="hero-mark-done-container">
-                        @if ($task->status !== 'completed')
+                    @if ($task->status !== 'completed')
+                        <div class="mt-4 sm:mt-5" id="hero-mark-done-container">
                             <button
                                 type="button"
                                 id="btn-hero-mark-done"
@@ -185,8 +205,18 @@
                                 <x-icon name="check-circle" class="h-4 w-4" />
                                 <span data-i18n="mark_done_btn">Mark as Done</span>
                             </button>
-                        @endif
-                    </div>
+                        </div>
+                        <div class="mt-4 sm:mt-5">
+                            <a
+                                href="{{ route('focus', ['task' => $task->id]) }}"
+                                class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/20 transition hover:from-indigo-700 hover:to-violet-700 active:scale-95"
+                                title="Start a focused Pomodoro session"
+                            >
+                                <x-icon name="zap" class="h-3.5 w-3.5" />
+                                <span>Start Focus</span>
+                            </a>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -267,17 +297,26 @@
                         <h2 class="text-base font-bold text-slate-950 dark:text-white">Description</h2>
                     </div>
 
-                    <button type="button"
-                        id="btn-toggle-edit-desc"
-                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400">
-                        <x-icon name="edit" class="h-3.5 w-3.5" />
-                        <span id="text-edit-desc-action">Edit description</span>
-                    </button>
+                    <div class="flex items-center gap-3">
+                        <button type="button"
+                            id="btn-copy-desc"
+                            class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            title="Copy description">
+                            <x-icon name="clipboard" class="h-3.5 w-3.5" />
+                            <span>Copy</span>
+                        </button>
+                        <button type="button"
+                            id="btn-toggle-edit-desc"
+                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400">
+                            <x-icon name="edit" class="h-3.5 w-3.5" />
+                            <span id="text-edit-desc-action">Edit description</span>
+                        </button>
+                    </div>
                 </div>
 
                 {{-- Description Display View --}}
                 <div id="desc-view-container" class="mt-2">
-                    <div class="min-h-24 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 text-sm leading-6 text-slate-700 sm:min-h-28 sm:p-5 dark:border-slate-800/80 dark:bg-slate-800/50 dark:text-slate-300">
+                    <div class="min-h-24 rounded-2xl border border-slate-100 border-l-4 border-l-blue-500 bg-slate-50/70 p-4 text-sm leading-6 text-slate-700 sm:min-h-28 sm:p-5 dark:border-slate-800/80 dark:border-l-blue-400 dark:bg-slate-800/50 dark:text-slate-300">
                         <p id="desc-text-content" class="whitespace-pre-wrap break-words">
                             {{ $task->description ?: 'Created via Nova in WorkMind.' }}
                         </p>
@@ -545,11 +584,12 @@
                             <x-icon name="calendar" class="h-3.5 w-3.5" />
                             <span>Due Date</span>
                         </span>
-                        <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-0.5 text-xs font-semibold text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                            <span class="h-1.5 w-1.5 rounded-full {{ $task->due_date ? 'bg-blue-500' : 'bg-slate-400' }}"></span>
+                        <a href="{{ route('tasks.edit', $task) }}"
+                            class="inline-flex items-center gap-1.5 rounded-full border {{ $task->is_overdue ? 'border-rose-200 bg-rose-50/80 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300' : 'border-slate-200/80 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300' }} px-3 py-0.5 text-xs font-semibold shadow-2xs transition hover:border-blue-300 dark:hover:border-blue-600">
+                            <span class="h-1.5 w-1.5 rounded-full {{ $task->is_overdue ? 'bg-rose-500' : ($task->due_date ? 'bg-blue-500' : 'bg-slate-400') }}"></span>
                             <span>{{ $task->due_date ? $task->due_date->format('M j, Y') : 'No due date' }}</span>
-                            <x-icon name="chevron-down" class="h-2.5 w-2.5 text-slate-400" />
-                        </span>
+                            <x-icon name="edit" class="h-2.5 w-2.5 opacity-60" />
+                        </a>
                     </div>
 
                     {{-- End Date Row --}}
@@ -558,11 +598,12 @@
                             <x-icon name="clock" class="h-3.5 w-3.5" />
                             <span>End Date</span>
                         </span>
-                        <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-0.5 text-xs font-semibold text-slate-700 shadow-2xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <a href="{{ route('tasks.edit', $task) }}"
+                            class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-0.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-purple-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-purple-600">
                             <span class="h-1.5 w-1.5 rounded-full {{ $task->end_date ? 'bg-purple-500' : 'bg-slate-400' }}"></span>
                             <span>{{ $task->end_date ? $task->end_date->format('M j, Y') : 'No end date' }}</span>
-                            <x-icon name="chevron-down" class="h-2.5 w-2.5 text-slate-400" />
-                        </span>
+                            <x-icon name="edit" class="h-2.5 w-2.5 opacity-60" />
+                        </a>
                     </div>
 
                     {{-- Updated Row --}}
@@ -1228,6 +1269,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const aiBreakdownBtn = document.getElementById('btn-detail-ai-breakdown');
     aiBreakdownBtn?.addEventListener('click', () => triggerAiBreakdown(aiBreakdownBtn));
+
+    const copyDescBtn = document.getElementById('btn-copy-desc');
+    copyDescBtn?.addEventListener('click', async () => {
+        const text = document.getElementById('desc-text-content')?.innerText?.trim();
+        if (!text || !navigator.clipboard) return;
+        try {
+            await navigator.clipboard.writeText(text);
+            if (typeof showToast === 'function') showToast('success', 'Description copied!');
+        } catch (_err) {
+            if (typeof showToast === 'function') showToast('error', 'Could not copy description');
+        }
+    });
 
     function escapeHtml(str) {
         return (str || '').replace(/[&<>"']/g, (m) => ({

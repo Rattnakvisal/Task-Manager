@@ -246,6 +246,33 @@ class StreakManager extends ChangeNotifier {
     });
   }
 
+  List<String> exportDates() {
+    final sorted = _activeDates.toList()..sort();
+    return sorted;
+  }
+
+  /// Merges server-synced active dates with local device dates without dropping either.
+  Future<void> mergeServerDates(List<String> serverDates) {
+    if (_disposed || serverDates.isEmpty) return Future.value();
+    if (!_attached) checkIn(userId: _userId);
+    final epoch = _epoch;
+    final key = _storageKey(_userId);
+    final todayKey = _dateKey(_now());
+    return _enqueue(() async {
+      if (!_active(epoch)) return;
+      var changed = false;
+      for (final raw in serverDates) {
+        if (_validDate(raw, todayKey) && _activeDates.add(raw)) {
+          changed = true;
+        }
+      }
+      if (!changed) return;
+      _recalculateStreak();
+      await _persist(key);
+      if (_active(epoch)) notifyListeners();
+    });
+  }
+
   /// One productive calendar day counts once, irrespective of task deadlines.
   Future<bool> recordActivity({String type = 'activity'}) {
     if (_disposed) return Future.value(false);

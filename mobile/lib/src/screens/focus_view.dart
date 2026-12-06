@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
@@ -215,6 +216,10 @@ class _FocusViewState extends State<FocusView>
     }
   }
 
+  Color _modeTintBg(WorkMindColors wm) => wm.isDark
+      ? _currentModeColor.withValues(alpha: 0.22)
+      : _currentModeLightBg;
+
   String get _modeTitle {
     switch (_mode) {
       case 'short_break':
@@ -339,219 +344,216 @@ class _FocusViewState extends State<FocusView>
           icon: Icons.timer_outlined,
           palette: WorkMindModalPalette.brand,
           maxWidth: 390,
-          body: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Hero Animated Value Card
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 14,
-                  horizontal: 20,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: const Color(0xFFE2E8F0),
-                    width: 1.2,
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
+          body: Builder(
+            builder: (innerCtx) {
+              final wm = innerCtx.wm;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Hero Animated Value Card
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 14,
+                      horizontal: 20,
+                    ),
+                    decoration: wm.subtleDecoration(radius: 20, borderWidth: 1.2),
+                    child: Column(
                       children: [
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          transitionBuilder: (child, anim) => FadeTransition(
-                            opacity: anim,
-                            child: ScaleTransition(
-                              scale: Tween<double>(
-                                begin: 0.82,
-                                end: 1.0,
-                              ).animate(anim),
-                              child: child,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              transitionBuilder: (child, anim) => FadeTransition(
+                                opacity: anim,
+                                child: ScaleTransition(
+                                  scale: Tween<double>(
+                                    begin: 0.82,
+                                    end: 1.0,
+                                  ).animate(anim),
+                                  child: child,
+                                ),
+                              ),
+                              child: Text(
+                                '$selected',
+                                key: ValueKey<int>(selected),
+                                style: TextStyle(
+                                  fontSize: 44,
+                                  fontWeight: FontWeight.w900,
+                                  color: wm.brandForeground,
+                                  letterSpacing: -1.0,
+                                  height: 1.0,
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            '$selected',
-                            key: ValueKey<int>(selected),
-                            style: const TextStyle(
-                              fontSize: 44,
-                              fontWeight: FontWeight.w900,
-                              color: brandPurple,
-                              letterSpacing: -1.0,
-                              height: 1.0,
+                            const SizedBox(width: 8),
+                            Text(
+                              'MINUTES',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.8,
+                                color: wm.textMuted,
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'MINUTES',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                            color: Color(0xFF64748B),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _getSessionTypeColor(
+                              selected,
+                            ).withValues(alpha: wm.isDark ? 0.20 : 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _getSessionTypeIcon(selected),
+                                size: 13,
+                                color: _getSessionTypeColor(selected),
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                _getSessionTypeLabel(selected),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: _getSessionTypeColor(selected),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _getSessionTypeColor(
-                          selected,
-                        ).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _getSessionTypeIcon(selected),
-                            size: 13,
-                            color: _getSessionTypeColor(selected),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            _getSessionTypeLabel(selected),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: _getSessionTypeColor(selected),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              SliderTheme(
-                data: SliderTheme.of(ctx).copyWith(
-                  trackHeight: 6,
-                  activeTrackColor: brandPurple,
-                  inactiveTrackColor: const Color(0xFFE2E8F0),
-                  thumbColor: brandPurple,
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 10,
-                    elevation: 3,
                   ),
-                  overlayColor: brandPurple.withValues(alpha: 0.18),
-                  overlayShape: const RoundSliderOverlayShape(
-                    overlayRadius: 20,
+                  const SizedBox(height: 14),
+                  SliderTheme(
+                    data: SliderTheme.of(ctx).copyWith(
+                      trackHeight: 6,
+                      activeTrackColor: wm.brand,
+                      inactiveTrackColor: wm.bgMuted,
+                      thumbColor: wm.brand,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 10,
+                        elevation: 3,
+                      ),
+                      overlayColor: wm.brand.withValues(alpha: 0.18),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 20,
+                      ),
+                    ),
+                    child: Slider(
+                      value: selected.toDouble(),
+                      min: 5,
+                      max: 120,
+                      divisions: 23,
+                      onChanged: (v) {
+                        final rounded = v.round();
+                        if (rounded != selected) {
+                          HapticFeedback.selectionClick();
+                          setDialogState(() => selected = rounded);
+                        }
+                      },
+                    ),
                   ),
-                ),
-                child: Slider(
-                  value: selected.toDouble(),
-                  min: 5,
-                  max: 120,
-                  divisions: 23,
-                  onChanged: (v) {
-                    final rounded = v.round();
-                    if (rounded != selected) {
-                      HapticFeedback.selectionClick();
-                      setDialogState(() => selected = rounded);
-                    }
-                  },
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '5m sprint',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF94A3B8),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      '120m deep',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF94A3B8),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [15, 25, 45, 60, 90].map((m) {
-                  final active = selected == m;
-                  return GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setDialogState(() => selected = m);
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: active ? brandPurple : const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: active ? brandPurple : const Color(0xFFE2E8F0),
-                          width: 1.2,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '5m sprint',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: wm.textFaint,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        boxShadow: active
-                            ? [
-                                BoxShadow(
-                                  color: brandPurple.withValues(alpha: 0.30),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (active) ...[
-                            const Icon(
-                              Icons.check_rounded,
-                              color: Colors.white,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          Text(
-                            '${m}m',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight:
-                                  active ? FontWeight.w800 : FontWeight.w600,
-                              color: active
-                                  ? Colors.white
-                                  : const Color(0xFF475569),
-                            ),
+                        Text(
+                          '120m deep',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: wm.textFaint,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  );
-                }).toList(),
-              ),
-            ],
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.center,
+                    children: [15, 25, 45, 60, 90].map((m) {
+                      final active = selected == m;
+                      return GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setDialogState(() => selected = m);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: active ? wm.brand : wm.bgMuted,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: active ? wm.brand : wm.border,
+                              width: 1.2,
+                            ),
+                            boxShadow: active
+                                ? [
+                                    BoxShadow(
+                                      color: wm.brand.withValues(alpha: 0.30),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (active) ...[
+                                const Icon(
+                                  Icons.check_rounded,
+                                  color: Colors.white,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Text(
+                                '${m}m',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: active
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: active ? Colors.white : wm.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              );
+            },
           ),
           footer: Row(
             children: [
@@ -599,23 +601,24 @@ class _FocusViewState extends State<FocusView>
             maxWidth: 400,
             scrollableBody: false,
             body: pendingTasks.isEmpty
-                ? Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
-                    ),
-                    child: const Text(
-                      'No pending tasks found.\nTake a mindful break!',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: Color(0xFF64748B),
-                        height: 1.45,
-                      ),
-                    ),
+                ? Builder(
+                    builder: (emptyCtx) {
+                      final wm = emptyCtx.wm;
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(20),
+                        decoration: wm.subtleDecoration(radius: 18),
+                        child: Text(
+                          'No pending tasks found.\nTake a mindful break!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: wm.textMuted,
+                            height: 1.45,
+                          ),
+                        ),
+                      );
+                    },
                   )
                 : ConstrainedBox(
                     constraints: BoxConstraints(
@@ -719,6 +722,7 @@ class _FocusViewState extends State<FocusView>
                     .firstOrNull
               : pendingTasks.firstOrNull);
 
+    final wm = context.wm;
     final displaySeconds = _isFlowMode ? _flowSeconds : _remainingSeconds;
     final minutes = (displaySeconds ~/ 60).toString().padLeft(2, '0');
     final seconds = (displaySeconds % 60).toString().padLeft(2, '0');
@@ -742,7 +746,7 @@ class _FocusViewState extends State<FocusView>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: brandPurple.withValues(alpha: 0.08),
+                  color: wm.brandSoftBg,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -754,7 +758,7 @@ class _FocusViewState extends State<FocusView>
                         width: 6,
                         height: 6,
                         decoration: BoxDecoration(
-                          color: _isRunning ? _currentModeColor : brandPurple,
+                          color: _isRunning ? _currentModeColor : wm.brand,
                           shape: BoxShape.circle,
                           boxShadow: _isRunning
                               ? [
@@ -771,13 +775,13 @@ class _FocusViewState extends State<FocusView>
                       ),
                     ),
                     const SizedBox(width: 6),
-                    const Text(
+                    Text(
                       'DEEP WORK & TIMER',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.8,
-                        color: brandPurple,
+                        color: wm.brandForeground,
                       ),
                     ),
                   ],
@@ -790,11 +794,11 @@ class _FocusViewState extends State<FocusView>
                     icon: const Icon(CupertinoIcons.slider_horizontal_3, size: 19),
                     tooltip: 'Adjust Duration',
                     style: IconButton.styleFrom(
-                      foregroundColor: const Color(0xFF64748B),
-                      backgroundColor: Colors.white,
+                      foregroundColor: wm.textSecondary,
+                      backgroundColor: wm.bgElevated,
                       padding: const EdgeInsets.all(7),
                       minimumSize: const Size(38, 38),
-                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      side: BorderSide(color: wm.border),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -806,8 +810,8 @@ class _FocusViewState extends State<FocusView>
                     icon: const Icon(CupertinoIcons.fullscreen, size: 19),
                     tooltip: 'Zen Mode',
                     style: IconButton.styleFrom(
-                      foregroundColor: brandPurple,
-                      backgroundColor: brandPurple.withValues(alpha: 0.08),
+                      foregroundColor: wm.brandForeground,
+                      backgroundColor: wm.brandSoftBg,
                       padding: const EdgeInsets.all(7),
                       minimumSize: const Size(38, 38),
                       shape: RoundedRectangleBorder(
@@ -824,23 +828,23 @@ class _FocusViewState extends State<FocusView>
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Focus Session',
             style: TextStyle(
               fontSize: 27,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1B1D28),
+              color: wm.textPrimary,
               letterSpacing: -0.6,
               height: 1.15,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             'Stay in the zone with interval timers & deep flow tools',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w400,
-              color: Color(0xFF8E95A5),
+              color: wm.textMuted,
               height: 1.3,
             ),
           ),
@@ -850,9 +854,9 @@ class _FocusViewState extends State<FocusView>
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
+              color: wm.bgMuted,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
+              border: Border.all(color: wm.border, width: 1.0),
             ),
             child: Row(
               children: [
@@ -872,12 +876,12 @@ class _FocusViewState extends State<FocusView>
               physics: const BouncingScrollPhysics(),
               child: Row(
                 children: [
-                  const Text(
+                  Text(
                     'Presets: ',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF8E95A5),
+                      color: wm.textMuted,
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -890,19 +894,19 @@ class _FocusViewState extends State<FocusView>
                     Icons.local_fire_department_rounded,
                   ),
                   ActionChip(
-                    avatar: const Icon(
+                    avatar: Icon(
                       Icons.tune_rounded,
                       size: 14,
-                      color: brandPurple,
+                      color: wm.brandForeground,
                     ),
                     label: const Text('Custom'),
-                    labelStyle: const TextStyle(
+                    labelStyle: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: brandPurple,
+                      color: wm.brandForeground,
                     ),
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                    backgroundColor: wm.bgElevated,
+                    side: BorderSide(color: wm.border),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -933,18 +937,24 @@ class _FocusViewState extends State<FocusView>
                         height: 240,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.white,
+                          color: wm.bgElevated,
+                          border: Border.all(
+                            color: wm.isDark ? wm.border : Colors.transparent,
+                            width: 1.2,
+                          ),
                           boxShadow: [
                             BoxShadow(
                               color: _currentModeColor.withValues(
-                                alpha: 0.08 + (glowVal * 0.12),
+                                alpha: (wm.isDark ? 0.16 : 0.08) + (glowVal * 0.14),
                               ),
                               blurRadius: 36 + (glowVal * 12),
                               spreadRadius: glowVal * 4,
                               offset: const Offset(0, 8),
                             ),
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.03),
+                              color: wm.cardShadowColor.withValues(
+                                alpha: wm.shadowOpacity,
+                              ),
                               blurRadius: 12,
                               offset: const Offset(0, 2),
                             ),
@@ -965,7 +975,7 @@ class _FocusViewState extends State<FocusView>
                               value: null,
                               strokeWidth: 10,
                               strokeCap: StrokeCap.round,
-                              backgroundColor: _currentModeLightBg,
+                              backgroundColor: _modeTintBg(wm),
                               valueColor: AlwaysStoppedAnimation(
                                 _currentModeColor,
                               ),
@@ -975,7 +985,7 @@ class _FocusViewState extends State<FocusView>
                             value: progress,
                             strokeWidth: 10,
                             strokeCap: StrokeCap.round,
-                            backgroundColor: _currentModeLightBg,
+                            backgroundColor: _modeTintBg(wm),
                             valueColor: AlwaysStoppedAnimation(
                               _currentModeColor,
                             ),
@@ -993,7 +1003,7 @@ class _FocusViewState extends State<FocusView>
                           vertical: 3,
                         ),
                         decoration: BoxDecoration(
-                          color: _currentModeLightBg,
+                          color: _modeTintBg(wm),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -1005,7 +1015,7 @@ class _FocusViewState extends State<FocusView>
                               decoration: BoxDecoration(
                                 color: _isRunning
                                     ? const Color(0xFF10B981)
-                                    : const Color(0xFF94A3B8),
+                                    : wm.textFaint,
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -1027,21 +1037,21 @@ class _FocusViewState extends State<FocusView>
                       const SizedBox(height: 6),
                       Text(
                         '$minutes:$seconds',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 50,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -1.2,
-                          color: Color(0xFF1B1D28),
-                          fontFeatures: [FontFeature.tabularFigures()],
+                          color: wm.textPrimary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         _modeTitle,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF8E95A5),
+                          color: wm.textMuted,
                         ),
                       ),
                       if (!_isFlowMode) ...[
@@ -1082,22 +1092,19 @@ class _FocusViewState extends State<FocusView>
                     width: 54,
                     height: 54,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: wm.bgElevated,
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      border: Border.all(color: wm.border, width: 1.2),
+                      boxShadow: wm.softShadow,
                     ),
                     child: IconButton(
                       onPressed: _resetTimer,
                       iconSize: 22,
-                      color: const Color(0xFF64748B),
-                      icon: const Icon(CupertinoIcons.arrow_counterclockwise, size: 20),
+                      color: wm.textSecondary,
+                      icon: const Icon(
+                        CupertinoIcons.arrow_counterclockwise,
+                        size: 20,
+                      ),
                       tooltip: 'Reset timer',
                     ),
                   ),
@@ -1183,16 +1190,10 @@ class _FocusViewState extends State<FocusView>
                     width: 54,
                     height: 54,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: wm.bgElevated,
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      border: Border.all(color: wm.border, width: 1.2),
+                      boxShadow: wm.softShadow,
                     ),
                     child: IconButton(
                       onPressed: () {
@@ -1200,8 +1201,11 @@ class _FocusViewState extends State<FocusView>
                         _session.finishSessionEarly();
                       },
                       iconSize: 22,
-                      color: const Color(0xFF64748B),
-                      icon: const Icon(CupertinoIcons.forward_end_fill, size: 19),
+                      color: wm.textSecondary,
+                      icon: const Icon(
+                        CupertinoIcons.forward_end_fill,
+                        size: 19,
+                      ),
                       tooltip: 'Finish / Skip interval',
                     ),
                   ),
@@ -1232,22 +1236,23 @@ class _FocusViewState extends State<FocusView>
   }
 
   Widget _buildMicroAdjustButton(String label, VoidCallback onTap) {
+    final wm = context.wm;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(0xFFF1F5F9),
+          color: wm.bgMuted,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
+          border: Border.all(color: wm.border, width: 1.0),
         ),
         child: Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF475569),
+            color: wm.textSecondary,
           ),
         ),
       ),
@@ -1255,6 +1260,7 @@ class _FocusViewState extends State<FocusView>
   }
 
   Widget _buildModeTab(String modeKey, String label) {
+    final wm = context.wm;
     final active = _mode == modeKey;
     return Expanded(
       child: GestureDetector(
@@ -1264,12 +1270,15 @@ class _FocusViewState extends State<FocusView>
           curve: Curves.easeInOut,
           padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
           decoration: BoxDecoration(
-            color: active ? Colors.white : Colors.transparent,
+            color: active ? wm.bgElevated : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
+            border: active && wm.isDark ? Border.all(color: wm.border) : null,
             boxShadow: active
                 ? [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
+                      color: wm.cardShadowColor.withValues(
+                        alpha: wm.isDark ? 0.25 : 0.08,
+                      ),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -1285,7 +1294,7 @@ class _FocusViewState extends State<FocusView>
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                  color: active ? _currentModeColor : const Color(0xFF64748B),
+                  color: active ? _currentModeColor : wm.textMuted,
                 ),
               ),
             ),
@@ -1296,6 +1305,7 @@ class _FocusViewState extends State<FocusView>
   }
 
   Widget _buildPresetChip(int minutes, String label, IconData icon) {
+    final wm = context.wm;
     final active = _session.workMinutes == minutes;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
@@ -1303,18 +1313,18 @@ class _FocusViewState extends State<FocusView>
         avatar: Icon(
           icon,
           size: 14,
-          color: active ? Colors.white : const Color(0xFF64748B),
+          color: active ? Colors.white : wm.textMuted,
         ),
         label: Text('$minutes min ($label)'),
         selected: active,
-        selectedColor: brandPurple,
+        selectedColor: wm.brand,
         labelStyle: TextStyle(
           fontSize: 11,
           fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-          color: active ? Colors.white : const Color(0xFF64748B),
+          color: active ? Colors.white : wm.textSecondary,
         ),
-        backgroundColor: Colors.white,
-        side: BorderSide(color: active ? brandPurple : const Color(0xFFE2E8F0)),
+        backgroundColor: wm.bgElevated,
+        side: BorderSide(color: active ? wm.brand : wm.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         onSelected: (_) => _setCustomMinutes(minutes),
       ),
@@ -1323,21 +1333,11 @@ class _FocusViewState extends State<FocusView>
 
   // Target Focus Task Card
   Widget _buildTargetTaskCard(Task? selectedTask, List<Task> pendingTasks) {
+    final wm = context.wm;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFF0F2F8), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: wm.cardDecoration(radius: 22, borderWidth: 1.2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1346,14 +1346,12 @@ class _FocusViewState extends State<FocusView>
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFECE9FF), Color(0xFFE0E7FF)],
-                  ),
+                  color: wm.brandSoftBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.adjust_rounded,
-                  color: brandPurple,
+                  color: wm.brandForeground,
                   size: 22,
                 ),
               ),
@@ -1362,13 +1360,13 @@ class _FocusViewState extends State<FocusView>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'TARGET FOCUS TASK',
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
-                        color: Color(0xFF8E95A5),
+                        color: wm.textMuted,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1379,10 +1377,10 @@ class _FocusViewState extends State<FocusView>
                               : 'Mindful breathing & deep flow'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1B1D28),
+                        color: wm.textPrimary,
                         height: 1.25,
                       ),
                     ),
@@ -1391,9 +1389,9 @@ class _FocusViewState extends State<FocusView>
               ),
               if (pendingTasks.isNotEmpty)
                 IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.swap_horiz_rounded,
-                    color: Color(0xFF64748B),
+                    color: wm.textMuted,
                   ),
                   tooltip: 'Switch Task',
                   onPressed: () => _showTaskPicker(),
@@ -1413,15 +1411,15 @@ class _FocusViewState extends State<FocusView>
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
+                      color: wm.bgMuted,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       selectedTask.category,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF475569),
+                        color: wm.textSecondary,
                       ),
                     ),
                   ),
@@ -1431,11 +1429,7 @@ class _FocusViewState extends State<FocusView>
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: selectedTask.priority == 'high'
-                        ? const Color(0xFFFFE4E6)
-                        : (selectedTask.priority == 'medium'
-                              ? const Color(0xFFFEF3C7)
-                              : const Color(0xFFE2E8F0)),
+                    color: wm.priorityBg(selectedTask.priority),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1443,11 +1437,7 @@ class _FocusViewState extends State<FocusView>
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: selectedTask.priority == 'high'
-                          ? const Color(0xFFE11D48)
-                          : (selectedTask.priority == 'medium'
-                                ? const Color(0xFFD97706)
-                                : const Color(0xFF475569)),
+                      color: wm.priorityFg(selectedTask.priority),
                     ),
                   ),
                 ),
@@ -1458,15 +1448,15 @@ class _FocusViewState extends State<FocusView>
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0FDF4),
+                      color: wm.successBg,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       '✓ ${selectedTask.completedSubtasks}/${selectedTask.subtasks.length} Subtasks',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF16A34A),
+                        color: wm.successFg,
                       ),
                     ),
                   ),
@@ -1489,9 +1479,9 @@ class _FocusViewState extends State<FocusView>
                         : const Icon(Icons.check_circle_rounded, size: 18),
                     label: const Text('Mark Done'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF10B981),
-                      side: const BorderSide(
-                        color: Color(0xFF10B981),
+                      foregroundColor: wm.successFg,
+                      side: BorderSide(
+                        color: wm.successFg,
                         width: 1.2,
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1508,9 +1498,9 @@ class _FocusViewState extends State<FocusView>
                     icon: const Icon(Icons.list_alt_rounded, size: 18),
                     label: const Text('Change Task'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF64748B),
-                      side: const BorderSide(
-                        color: Color(0xFFE2E8F0),
+                      foregroundColor: wm.textSecondary,
+                      side: BorderSide(
+                        color: wm.borderStrong,
                         width: 1.2,
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1526,25 +1516,21 @@ class _FocusViewState extends State<FocusView>
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
+              decoration: wm.subtleDecoration(radius: 14),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.self_improvement_rounded,
                     size: 20,
-                    color: brandPurple,
+                    color: wm.brandForeground,
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'No specific task selected. Focusing freely on deep flow.',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF64748B),
+                        color: wm.textMuted,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -1565,21 +1551,11 @@ class _FocusViewState extends State<FocusView>
 
   // Distraction Pad / Brain Dump Tool
   Widget _buildBrainDumpCard() {
+    final wm = context.wm;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFF0F2F8), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: wm.cardDecoration(radius: 22, borderWidth: 1.2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1588,17 +1564,17 @@ class _FocusViewState extends State<FocusView>
               Container(
                 padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFEF3C7),
+                  color: wm.warningBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.lightbulb_outline_rounded,
-                  color: Color(0xFFD97706),
+                  color: wm.warningFg,
                   size: 20,
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1608,14 +1584,14 @@ class _FocusViewState extends State<FocusView>
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 0.6,
-                        color: Color(0xFF8E95A5),
+                        color: wm.textMuted,
                       ),
                     ),
                     Text(
                       'Capture stray thoughts without breaking flow',
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: Color(0xFF64748B),
+                        color: wm.textSecondary,
                       ),
                     ),
                   ],
@@ -1631,31 +1607,31 @@ class _FocusViewState extends State<FocusView>
                   controller: _scratchpadController,
                   focusNode: _scratchpadFocusNode,
                   onSubmitted: (_) => _addDistractionNote(),
-                  style: const TextStyle(fontSize: 13.5),
+                  style: TextStyle(fontSize: 13.5, color: wm.textPrimary),
                   decoration: InputDecoration(
                     hintText: 'Quick idea, to-do, or stray thought…',
-                    hintStyle: const TextStyle(
+                    hintStyle: TextStyle(
                       fontSize: 13,
-                      color: Color(0xFFA0AEC0),
+                      color: wm.textFaint,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 11,
                     ),
                     filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
+                    fillColor: wm.bgSubtle,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      borderSide: BorderSide(color: wm.inputBorder),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                      borderSide: BorderSide(color: wm.inputBorder),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(
-                        color: brandPurple,
+                      borderSide: BorderSide(
+                        color: wm.brand,
                         width: 1.5,
                       ),
                     ),
@@ -1665,7 +1641,8 @@ class _FocusViewState extends State<FocusView>
               const SizedBox(width: 8),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF1B1D28),
+                  backgroundColor: wm.isDark ? wm.brand : const Color(0xFF1B1D28),
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   minimumSize: const Size(46, 46),
                   shape: RoundedRectangleBorder(
@@ -1686,30 +1663,26 @@ class _FocusViewState extends State<FocusView>
                   horizontal: 12,
                   vertical: 9,
                 ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
+                decoration: wm.subtleDecoration(radius: 12),
                 child: Row(
                   children: [
-                    const Icon(Icons.circle, size: 6, color: Color(0xFF94A3B8)),
+                    Icon(Icons.circle, size: 6, color: wm.textFaint),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         note,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: Color(0xFF334155),
+                          color: wm.textSecondary,
                         ),
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.add_task_rounded,
                         size: 18,
-                        color: brandPurple,
+                        color: wm.brandForeground,
                       ),
                       tooltip: 'Convert to Task',
                       onPressed: _convertingNotes.contains(note)
@@ -1720,10 +1693,10 @@ class _FocusViewState extends State<FocusView>
                     ),
                     const SizedBox(width: 10),
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
                         size: 18,
-                        color: Color(0xFF94A3B8),
+                        color: wm.textFaint,
                       ),
                       tooltip: 'Dismiss',
                       onPressed: _convertingNotes.contains(note)
@@ -1748,160 +1721,149 @@ class _FocusViewState extends State<FocusView>
       context,
       barrierLabel: 'Daily Focus Target',
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => WorkMindModalCard(
-          badgeLabel: 'DAILY TARGET',
-          title: 'Daily Focus Target',
-          subtitle: 'Set how many Pomodoro sessions you want each day',
-          icon: Icons.track_changes_rounded,
-          palette: WorkMindModalPalette.success,
-          maxWidth: 380,
-          body: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 14,
-                  horizontal: 20,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: const Color(0xFFE2E8F0),
-                    width: 1.2,
+        builder: (ctx, setDialogState) {
+          final wm = ctx.wm;
+          return WorkMindModalCard(
+            badgeLabel: 'DAILY TARGET',
+            title: 'Daily Focus Target',
+            subtitle: 'Set how many Pomodoro sessions you want each day',
+            icon: Icons.track_changes_rounded,
+            palette: WorkMindModalPalette.success,
+            maxWidth: 380,
+            body: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 14,
+                    horizontal: 20,
                   ),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
-                          transitionBuilder: (child, anim) => FadeTransition(
-                            opacity: anim,
-                            child: ScaleTransition(
-                              scale: Tween<double>(
-                                begin: 0.82,
-                                end: 1.0,
-                              ).animate(anim),
-                              child: child,
+                  decoration: wm.subtleDecoration(radius: 20, borderWidth: 1.2),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            transitionBuilder: (child, anim) => FadeTransition(
+                              opacity: anim,
+                              child: ScaleTransition(
+                                scale: Tween<double>(
+                                  begin: 0.82,
+                                  end: 1.0,
+                                ).animate(anim),
+                                child: child,
+                              ),
+                            ),
+                            child: Text(
+                              '$goal',
+                              key: ValueKey<int>(goal),
+                              style: TextStyle(
+                                fontSize: 44,
+                                fontWeight: FontWeight.w900,
+                                color: wm.successFg,
+                                letterSpacing: -1.0,
+                                height: 1.0,
+                              ),
                             ),
                           ),
-                          child: Text(
-                            '$goal',
-                            key: ValueKey<int>(goal),
-                            style: const TextStyle(
-                              fontSize: 44,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF10B981),
-                              letterSpacing: -1.0,
-                              height: 1.0,
+                          const SizedBox(width: 8),
+                          Text(
+                            'BLOCKS / DAY',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              color: wm.textMuted,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'BLOCKS / DAY',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '≈ ${(goal * _session.workMinutes / 60).toStringAsFixed(1)} hours of deep focus',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF10B981),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              SliderTheme(
-                data: SliderTheme.of(ctx).copyWith(
-                  trackHeight: 6,
-                  activeTrackColor: const Color(0xFF10B981),
-                  inactiveTrackColor: const Color(0xFFE2E8F0),
-                  thumbColor: const Color(0xFF10B981),
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 10,
+                      const SizedBox(height: 8),
+                      Text(
+                        '≈ ${(goal * _session.workMinutes / 60).toStringAsFixed(1)} hours of deep focus',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: wm.successFg,
+                        ),
+                      ),
+                    ],
                   ),
-                  overlayColor: const Color(0xFF10B981).withValues(alpha: 0.18),
                 ),
-                child: Slider(
-                  value: goal.toDouble(),
-                  min: 1,
-                  max: 12,
-                  divisions: 11,
-                  onChanged: (v) {
-                    final rounded = v.round();
-                    if (rounded != goal) {
-                      HapticFeedback.selectionClick();
-                      setDialogState(() => goal = rounded);
-                    }
-                  },
+                const SizedBox(height: 14),
+                SliderTheme(
+                  data: SliderTheme.of(ctx).copyWith(
+                    trackHeight: 6,
+                    activeTrackColor: const Color(0xFF10B981),
+                    inactiveTrackColor: wm.bgMuted,
+                    thumbColor: const Color(0xFF10B981),
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 10,
+                    ),
+                    overlayColor: const Color(0xFF10B981).withValues(alpha: 0.18),
+                  ),
+                  child: Slider(
+                    value: goal.toDouble(),
+                    min: 1,
+                    max: 24,
+                    divisions: 23,
+                    onChanged: (v) {
+                      final rounded = v.round();
+                      if (rounded != goal) {
+                        HapticFeedback.selectionClick();
+                        setDialogState(() => goal = rounded);
+                      }
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
-          footer: Row(
-            children: [
-              Expanded(
-                child: WorkMindSecondaryButton(
-                  label: 'Cancel',
-                  onTap: () => Navigator.pop(ctx),
+              ],
+            ),
+            footer: Row(
+              children: [
+                Expanded(
+                  child: WorkMindSecondaryButton(
+                    label: 'Cancel',
+                    onTap: () => Navigator.pop(ctx),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: WorkMindGradientButton(
-                  label: 'Save Target',
-                  palette: WorkMindModalPalette.success,
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    _session.setDailyGoal(goal);
-                    Navigator.pop(ctx);
-                  },
+                const SizedBox(width: 12),
+                Expanded(
+                  child: WorkMindGradientButton(
+                    label: 'Save Target',
+                    palette: WorkMindModalPalette.success,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      unawaited(widget.state.updateDailyFocusTarget(goal));
+                      Navigator.pop(ctx);
+                    },
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
   // Daily Goals & Productivity Stats Card
   Widget _buildDailyGoalsCard() {
+    final wm = context.wm;
     final dailyGoal = _session.dailyGoalSessions;
-    final completed = _session.completedSessions;
-    final progress = _session.dailyProgress;
+    final completed = math.max(
+      _session.completedSessions,
+      widget.state.syncedFocusSessionsToday,
+    );
+    final progress = (completed / dailyGoal.clamp(1, 24)).clamp(0.0, 1.0);
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFF0F2F8), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: wm.cardDecoration(radius: 22, borderWidth: 1.2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1914,17 +1876,17 @@ class _FocusViewState extends State<FocusView>
                     Container(
                       padding: const EdgeInsets.all(9),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF0FDF4),
+                        color: wm.successBg,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.emoji_events_rounded,
-                        color: Color(0xFF10B981),
+                        color: wm.successFg,
                         size: 20,
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1934,7 +1896,7 @@ class _FocusViewState extends State<FocusView>
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.6,
-                              color: Color(0xFF8E95A5),
+                              color: wm.textMuted,
                             ),
                           ),
                           Text(
@@ -1943,7 +1905,7 @@ class _FocusViewState extends State<FocusView>
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: Color(0xFF64748B),
+                              color: wm.textSecondary,
                             ),
                           ),
                         ],
@@ -1962,15 +1924,15 @@ class _FocusViewState extends State<FocusView>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: brandPurple.withValues(alpha: 0.08),
+                    color: wm.brandSoftBg,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     '$completed / $dailyGoal Blocks',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
-                      color: brandPurple,
+                      color: wm.brandForeground,
                     ),
                   ),
                 ),
@@ -1992,17 +1954,17 @@ class _FocusViewState extends State<FocusView>
                 width: boxWidth,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: done ? brandPurple : const Color(0xFFF1F5F9),
+                  color: done ? wm.brand : wm.bgMuted,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: done ? brandPurple : const Color(0xFFE2E8F0),
+                    color: done ? wm.brand : wm.border,
                   ),
                 ),
                 child: Center(
                   child: Icon(
                     done ? Icons.check_rounded : Icons.timer_outlined,
                     size: 18,
-                    color: done ? Colors.white : const Color(0xFF94A3B8),
+                    color: done ? Colors.white : wm.textFaint,
                   ),
                 ),
               );
@@ -2016,8 +1978,8 @@ class _FocusViewState extends State<FocusView>
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 6,
-              backgroundColor: const Color(0xFFF1F5F9),
-              valueColor: const AlwaysStoppedAnimation(brandPurple),
+              backgroundColor: wm.bgMuted,
+              valueColor: AlwaysStoppedAnimation(wm.brand),
             ),
           ),
           const SizedBox(height: 16),
@@ -2030,7 +1992,7 @@ class _FocusViewState extends State<FocusView>
                   'Sessions finished',
                   '${_session.completedSessions}',
                   Icons.check_circle_outline_rounded,
-                  const Color(0xFF10B981),
+                  wm.successFg,
                 ),
               ),
               const SizedBox(width: 12),
@@ -2039,7 +2001,7 @@ class _FocusViewState extends State<FocusView>
                   'Focus time today',
                   '${_session.completedMinutes}m',
                   Icons.timer_outlined,
-                  brandPurple,
+                  wm.brandForeground,
                 ),
               ),
             ],
@@ -2051,19 +2013,20 @@ class _FocusViewState extends State<FocusView>
 
   // Motivational Quote Card
   Widget _buildMotivationalQuoteCard() {
+    final wm = context.wm;
     final current = _quotes[_quoteIndex % _quotes.length];
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
+      decoration: wm.subtleDecoration(radius: 18),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.format_quote_rounded, color: brandPurple, size: 24),
+          Icon(
+            Icons.format_quote_rounded,
+            color: wm.brandForeground,
+            size: 24,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -2071,21 +2034,21 @@ class _FocusViewState extends State<FocusView>
               children: [
                 Text(
                   '"${current['quote']}"',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontStyle: FontStyle.italic,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFF334155),
+                    color: wm.textSecondary,
                     height: 1.35,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   '— ${current['author']}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF8E95A5),
+                    color: wm.textMuted,
                   ),
                 ),
               ],
@@ -2097,7 +2060,7 @@ class _FocusViewState extends State<FocusView>
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
             style: IconButton.styleFrom(
-              foregroundColor: const Color(0xFF64748B),
+              foregroundColor: wm.textMuted,
             ),
             onPressed: () {
               HapticFeedback.selectionClick();
@@ -2117,19 +2080,16 @@ class _FocusViewState extends State<FocusView>
     IconData icon,
     Color color,
   ) {
+    final wm = context.wm;
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-      ),
+      decoration: wm.subtleDecoration(radius: 14),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
+              color: color.withValues(alpha: wm.isDark ? 0.20 : 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: color, size: 18),
@@ -2141,19 +2101,19 @@ class _FocusViewState extends State<FocusView>
               children: [
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1B1D28),
+                    color: wm.textPrimary,
                   ),
                 ),
                 Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
-                    color: Color(0xFF8E95A5),
+                    color: wm.textMuted,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -2325,6 +2285,7 @@ class _FocusTargetOptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return BouncingInteractive(
       scaleFactor: 0.98,
       onTap: onTap,
@@ -2332,12 +2293,10 @@ class _FocusTargetOptionCard extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEEF2FF) : const Color(0xFFF8FAFC),
+          color: selected ? wm.brandSoftBg : wm.bgSubtle,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected
-                ? brandPurple.withValues(alpha: 0.45)
-                : const Color(0xFFE2E8F0),
+            color: selected ? wm.brandSoftBorder : wm.border,
             width: selected ? 1.5 : 1.1,
           ),
         ),
@@ -2347,16 +2306,14 @@ class _FocusTargetOptionCard extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: selected ? brandPurple : Colors.white,
+                color: selected ? wm.brand : wm.bgElevated,
                 borderRadius: BorderRadius.circular(11),
-                border: selected
-                    ? null
-                    : Border.all(color: const Color(0xFFE2E8F0)),
+                border: selected ? null : Border.all(color: wm.border),
               ),
               child: Icon(
                 icon,
                 size: 18,
-                color: selected ? Colors.white : const Color(0xFF64748B),
+                color: selected ? Colors.white : wm.textMuted,
               ),
             ),
             const SizedBox(width: 12),
@@ -2371,7 +2328,7 @@ class _FocusTargetOptionCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                      color: selected ? brandPurple : const Color(0xFF0F172A),
+                      color: selected ? wm.brandForeground : wm.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -2379,20 +2336,20 @@ class _FocusTargetOptionCard extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: Color(0xFF64748B),
+                      color: wm.textMuted,
                     ),
                   ),
                 ],
               ),
             ),
             if (selected)
-              const Padding(
-                padding: EdgeInsets.only(left: 8),
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
                 child: Icon(
                   Icons.check_circle_rounded,
-                  color: brandPurple,
+                  color: wm.brandForeground,
                   size: 20,
                 ),
               ),

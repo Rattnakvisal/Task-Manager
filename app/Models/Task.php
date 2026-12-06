@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\WorkspaceSyncService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -43,6 +44,16 @@ class Task extends Model
         static::saving(function (Task $task) {
             if ($task->isDirty('status')) {
                 $task->completed_at = $task->status === 'completed' ? now() : null;
+            }
+        });
+
+        static::saved(function (Task $task) {
+            if ($task->status === 'completed' && ($task->wasRecentlyCreated || $task->wasChanged('status'))) {
+                app(WorkspaceSyncService::class)->recordActivityDay(
+                    $task->user_id,
+                    ($task->completed_at ?? now())->toDateString(),
+                    'task_completed',
+                );
             }
         });
     }

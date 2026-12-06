@@ -102,7 +102,9 @@ class TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     final isDone = task.completed;
+    final isDark = wm.isDark;
     final today = dateOnly(DateTime.now());
     final isDueToday = task.dueDate != null && task.dueDate == today;
     final isDueTomorrow =
@@ -130,20 +132,18 @@ class TaskCard extends StatelessWidget {
         ? task.category.trim()
         : 'UI/UX';
 
-    final catClr = categoryColor(catName);
-    final catBg = categoryBgColor(catName);
+    final catClr = wm.categoryFg(catName);
+    final catBg = wm.categoryBg(catName);
 
     final Color leftAccentColor = isDone
         ? const Color(0xFF10B981)
         : task.priority == 'high'
             ? const Color(0xFFEF4444)
             : task.status == 'in_progress'
-                ? brandPurple
+                ? wm.brand
                 : const Color(0xFF3864ED);
 
-    final Color checkFillColor = isDone
-        ? const Color(0xFF10B981)
-        : brandPurple;
+    final Color checkFillColor = isDone ? const Color(0xFF10B981) : wm.brand;
 
     return Dismissible(
       key: ValueKey('task-dismiss-${task.id}'),
@@ -226,21 +226,21 @@ class TaskCard extends StatelessWidget {
         child: AnimatedContainer(
           duration: motionDuration(context),
           decoration: BoxDecoration(
-            color: isDone ? const Color(0xFFF9F8FE) : Colors.white,
+            color: isDone ? wm.doneCardBg : wm.bgElevated,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDone ? const Color(0xFFE4DCFF) : const Color(0xFFF0F2F8),
+              color: isDone ? wm.doneCardBorder : wm.border,
               width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 14,
+                color: wm.cardShadowColor.withValues(alpha: wm.shadowOpacity),
+                blurRadius: isDark ? 16 : 14,
                 offset: const Offset(0, 4),
               ),
               if (isDone)
                 BoxShadow(
-                  color: brandPurple.withValues(alpha: 0.04),
+                  color: wm.brand.withValues(alpha: isDark ? 0.08 : 0.04),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -318,14 +318,13 @@ class TaskCard extends StatelessWidget {
                                             decoration: BoxDecoration(
                                               color: isDone
                                                   ? checkFillColor
-                                                  : Colors.white,
+                                                  : wm.bgElevated,
                                               borderRadius:
                                                   BorderRadius.circular(7.5),
                                               border: isDone
                                                   ? null
                                                   : Border.all(
-                                                      color:
-                                                          const Color(0xFFCBD5E1),
+                                                      color: wm.borderStrong,
                                                       width: 1.8,
                                                     ),
                                               boxShadow: isDone
@@ -377,8 +376,8 @@ class TaskCard extends StatelessWidget {
                                         decorationColor:
                                             const Color(0xFF7E8494),
                                         color: isDone
-                                            ? const Color(0xFF7E8494)
-                                            : const Color(0xFF1B1D28),
+                                            ? wm.textFaint
+                                            : wm.textPrimary,
                                         letterSpacing: -0.2,
                                       ),
                                       child: Text(
@@ -389,12 +388,12 @@ class TaskCard extends StatelessWidget {
                                     ),
                                   ),
                                   if (task.isPinned)
-                                    const Padding(
-                                      padding: EdgeInsets.only(left: 6),
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 6),
                                       child: Icon(
                                         CupertinoIcons.pin_fill,
                                         size: 14,
-                                        color: brandPurple,
+                                        color: wm.brandForeground,
                                       ),
                                     ),
                                 ],
@@ -413,8 +412,8 @@ class TaskCard extends StatelessWidget {
                                         CupertinoIcons.calendar,
                                         size: 13,
                                         color: task.overdue
-                                            ? const Color(0xFFEF4444)
-                                            : const Color(0xFF8E95A5),
+                                            ? wm.dangerFg
+                                            : wm.textMuted,
                                       ),
                                       const SizedBox(width: 4),
                                       Flexible(
@@ -425,8 +424,8 @@ class TaskCard extends StatelessWidget {
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w500,
                                             color: task.overdue
-                                                ? const Color(0xFFEF4444)
-                                                : const Color(0xFF8E95A5),
+                                                ? wm.dangerFg
+                                                : wm.textMuted,
                                           ),
                                         ),
                                       ),
@@ -446,24 +445,26 @@ class TaskCard extends StatelessWidget {
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            categoryIcon(catName),
-                                            size: 12,
-                                            color: catClr,
-                                          ),
-                                          const SizedBox(width: 3.5),
-                                          Text(
-                                            catName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
+                                          children: [
+                                            Icon(
+                                              categoryIcon(catName),
+                                              size: 12,
                                               color: catClr,
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 3.5),
+                                            Flexible(
+                                              child: Text(
+                                                catName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: catClr,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                       ),
                                     ),
                                 ],
@@ -474,8 +475,14 @@ class TaskCard extends StatelessWidget {
                         const SizedBox(width: 8),
 
                       // Status & Priority Badges (Top Right)
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width < 360
+                              ? 112
+                              : 220,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           // Interactive Animated Status Badge (Todo, In Progress, Done)
                           InteractiveTaskStatusBadge(
@@ -507,18 +514,19 @@ class TaskCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: priorityBgColor(task.priority),
+                              color: wm.priorityBg(task.priority),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: priorityColor(task.priority)
-                                    .withValues(alpha: 0.25),
+                                color: wm.priorityBorder(task.priority),
                                 width: 1,
                               ),
                             ),
                             child: Text(
                               '${task.priority[0].toUpperCase()}${task.priority.substring(1)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: priorityColor(task.priority),
+                                color: wm.priorityFg(task.priority),
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.2,
@@ -526,6 +534,7 @@ class TaskCard extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
                       ),
                     ],
                   ),
@@ -547,9 +556,7 @@ class TaskCard extends StatelessWidget {
                     const SizedBox(height: 10),
                     Container(
                       height: 1,
-                      color: isDone
-                          ? const Color(0xFFEDE9FE)
-                          : const Color(0xFFF1F5F9),
+                      color: isDone ? wm.doneCardBorder : wm.divider,
                     ),
                     const SizedBox(height: 8),
 
@@ -565,15 +572,9 @@ class TaskCard extends StatelessWidget {
                                 ? CupertinoIcons.arrow_counterclockwise
                                 : CupertinoIcons.checkmark_circle_fill,
                             label: isDone ? 'Mark to do' : 'Mark done',
-                            textColor: isDone
-                                ? const Color(0xFF64748B)
-                                : const Color(0xFF059669),
-                            bgColor: isDone
-                                ? const Color(0xFFF1F5F9)
-                                : const Color(0xFFECFDF5),
-                            borderColor: isDone
-                                ? const Color(0xFFE2E8F0)
-                                : const Color(0xFFA7F3D0),
+                            textColor: isDone ? wm.textMuted : wm.successFg,
+                            bgColor: isDone ? wm.bgMuted : wm.successBg,
+                            borderColor: isDone ? wm.border : wm.successBorder,
                             onTap: busy
                                 ? null
                                 : () {
@@ -588,9 +589,9 @@ class TaskCard extends StatelessWidget {
                           _ActionPill(
                             icon: CupertinoIcons.pencil,
                             label: 'Edit',
-                            textColor: const Color(0xFF2563EB),
-                            bgColor: const Color(0xFFEFF6FF),
-                            borderColor: const Color(0xFFBFDBFE),
+                            textColor: wm.infoFg,
+                            bgColor: wm.infoBg,
+                            borderColor: wm.infoBorder,
                             onTap: busy
                                 ? null
                                 : () {
@@ -605,9 +606,9 @@ class TaskCard extends StatelessWidget {
                             _ActionPill(
                               icon: CupertinoIcons.trash,
                               label: 'Delete',
-                              textColor: const Color(0xFFE11D48),
-                              bgColor: const Color(0xFFFEF2F2),
-                              borderColor: const Color(0xFFFECDD3),
+                              textColor: wm.dangerFg,
+                              bgColor: wm.dangerBg,
+                              borderColor: wm.dangerBorder,
                               onTap: busy
                                   ? null
                                   : () async {
@@ -713,64 +714,74 @@ class EmptyTasks extends StatelessWidget {
   final String title, message;
   final VoidCallback? onAdd;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
-    child: Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: const Color(0xFFECE9FF),
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: brandPurple.withValues(alpha: 0.12),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: wm.brandSoftBg,
+              shape: BoxShape.circle,
+              border: Border.all(color: wm.brandSoftBorder),
+              boxShadow: [
+                BoxShadow(
+                  color: wm.brand.withValues(alpha: wm.isDark ? 0.18 : 0.12),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Icon(
+              CupertinoIcons.checkmark_rectangle_fill,
+              color: wm.brandForeground,
+              size: 36,
+            ),
           ),
-          child: const Icon(
-            CupertinoIcons.checkmark_rectangle_fill,
-            color: brandPurple,
-            size: 36,
-          ),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          title,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Color(0xFF8E95A5)),
-        ),
-        if (onAdd != null) ...[
           const SizedBox(height: 18),
-          BouncingInteractive(
-            onTap: onAdd,
-            child: FilledButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(CupertinoIcons.add, size: 18),
-              label: const Text(
-                'Create a task',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: brandPurple,
-                foregroundColor: Colors.white,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: wm.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: wm.textMuted),
+          ),
+          if (onAdd != null) ...[
+            const SizedBox(height: 18),
+            BouncingInteractive(
+              onTap: onAdd,
+              child: FilledButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(CupertinoIcons.add, size: 18),
+                label: const Text(
+                  'Create a task',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: wm.brand,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 14,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

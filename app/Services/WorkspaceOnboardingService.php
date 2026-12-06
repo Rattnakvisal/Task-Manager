@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Models\UserProfile;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class WorkspaceOnboardingService
 {
@@ -223,6 +225,36 @@ class WorkspaceOnboardingService
         });
     }
 
+    public function storeAvatar(User $user, UploadedFile|string $input): User
+    {
+        $dataUri = $this->normalizeAvatarDataUri($input);
+
+        return DB::transaction(function () use ($user, $dataUri) {
+            $attributes = ['avatar_data' => $dataUri];
+            if (! $user->profile()->exists()) {
+                $attributes['onboarding_completed_at'] = now();
+            }
+            $user->profile()->updateOrCreate(
+                ['user_id' => $user->id],
+                $attributes,
+            );
+
+            return $user->fresh(['profile', 'aiPreference']);
+        });
+    }
+
+    public function removeAvatar(User $user): User
+    {
+        return DB::transaction(function () use ($user) {
+            $user->profile()->updateOrCreate(
+                ['user_id' => $user->id],
+                ['avatar_data' => null],
+            );
+
+            return $user->fresh(['profile', 'aiPreference']);
+        });
+    }
+
     public function parseList(mixed $value): array
     {
         if ($value === null || $value === '') {
@@ -292,6 +324,7 @@ class WorkspaceOnboardingService
         $profile = $user->profile;
         $preference = $user->aiPreference;
         $selectedSections = $this->selectedSections($profile);
+        $syncSummary = app(WorkspaceSyncService::class)->summary($user);
 
         return [
             'id' => $user->id,
@@ -299,6 +332,17 @@ class WorkspaceOnboardingService
             'email' => $user->email,
             'onboarding_completed' => $profile ? $profile->onboarding_completed_at !== null : true,
             'onboarding_completed_at' => $profile?->onboarding_completed_at?->toIso8601String(),
+            'preferences' => $syncSummary['preferences'],
+            'sync_summary' => [
+                'streak' => $syncSummary['streak'],
+                'focus' => [
+                    'daily_target' => $syncSummary['focus']['daily_target'],
+                    'today_sessions' => $syncSummary['focus']['today_sessions'],
+                    'today_minutes' => $syncSummary['focus']['today_minutes'],
+                    'total_sessions' => $syncSummary['focus']['total_sessions'],
+                    'total_minutes' => $syncSummary['focus']['total_minutes'],
+                ],
+            ],
             'profile' => [
                 'headline' => $profile?->headline,
                 'bio' => $profile?->bio,
@@ -316,6 +360,7 @@ class WorkspaceOnboardingService
                 'skills' => $profile?->skills ?? [],
                 'interests' => $profile?->interests ?? [],
                 'website' => $profile?->website,
+                'avatar_url' => $profile?->avatar_data,
                 'completion_percentage' => $this->profileCompletion($user, $profile),
             ],
             'ai_preference' => $preference ? [
@@ -366,5 +411,111 @@ class WorkspaceOnboardingService
                 }
             },
         ];
+    }
+
+    private function normalizeAvatarDataUri(UploadedFile|string $input): string
+    {
+        if ($input instanceof UploadedFile) {
+            if (! $input->isValid()) {
+                throw new InvalidArgumentException('The uploaded profile photo is invalid.');
+            }
+            $rawBytes = @file_get_contents($input->getRealPath());
+            if ($rawBytes === false || $rawBytes === '') {
+                throw new InvalidArgumentException('Could not read the uploaded image.');
+            }
+        } else {
+            $trimmed = trim($input);
+            if (! preg_match('/^data:image\/(jpeg|jpg|png|webp|gif);base64,([A-Za-z0-9+\/\r\n=]+)$/i', $trimmed, $matches)) {
+                throw new InvalidArgumentException('Profile photo must be a valid JPEG, PNG, WebP, or GIF image.');
+            }
+            $rawBytes = base64_decode($matches[2], true);
+            if ($rawBytes === false || $rawBytes === '') {
+                throw new InvalidArgumentException('Profile photo image data could not be decoded.');
+            }
+        }
+
+        if (strlen($rawBytes) > 4 * 1024 * 1024) {
+            throw new InvalidArgumentException('Profile photo must be smaller than 4 MB.');
+        }
+
+        $imageInfo = @getimagesizefromstring($rawBytes);
+        if ($imageInfo === false) {
+            throw new InvalidArgumentException('Uploaded file is not a supported raster image.');
+        }
+
+        [$srcWidth, $srcHeight, $imageType] = $imageInfo;
+        $allowedTypes = [
+            IMAGETYPE_JPEG => 'image/jpeg',
+            IMAGETYPE_PNG => 'image/png',
+            IMAGETYPE_GIF => 'image/gif',
+        ];
+        if (defined('IMAGETYPE_WEBP')) {
+            $allowedTypes[IMAGETYPE_WEBP] = 'image/webp';
+        }
+        if (! isset($allowedTypes[$imageType]) || $srcWidth < 1 || $srcHeight < 1) {
+            throw new InvalidArgumentException('Only JPEG, PNG, WebP, and GIF images are allowed.');
+        }
+
+        $detectedMime = $allowedTypes[$imageType];
+
+        if (function_exists('imagecreatefromstring')) {
+            $source = @imagecreatefromstring($rawBytes);
+            if ($source !== false) {
+                $targetSize = 320;
+                $cropEdge = min($srcWidth, $srcHeight);
+                $srcX = (int) floor(($srcWidth - $cropEdge) / 2);
+                $srcY = (int) floor(($srcHeight - $cropEdge) / 2);
+                $destSize = min($targetSize, $cropEdge);
+
+                $canvas = imagecreatetruecolor($destSize, $destSize);
+                if ($canvas !== false) {
+                    $preserveAlpha = in_array($imageType, [IMAGETYPE_PNG, IMAGETYPE_GIF], true)
+                        || (defined('IMAGETYPE_WEBP') && $imageType === IMAGETYPE_WEBP);
+
+                    if ($preserveAlpha) {
+                        imagealphablending($canvas, false);
+                        imagesavealpha($canvas, true);
+                        $transparent = imagecolorallocatealpha($canvas, 0, 0, 0, 127);
+                        imagefill($canvas, 0, 0, $transparent);
+                    }
+
+                    imagecopyresampled(
+                        $canvas,
+                        $source,
+                        0,
+                        0,
+                        $srcX,
+                        $srcY,
+                        $destSize,
+                        $destSize,
+                        $cropEdge,
+                        $cropEdge,
+                    );
+
+                    ob_start();
+                    if ($preserveAlpha && function_exists('imagewebp')) {
+                        imagewebp($canvas, null, 82);
+                        $encodedMime = 'image/webp';
+                    } elseif ($preserveAlpha) {
+                        imagepng($canvas, null, 6);
+                        $encodedMime = 'image/png';
+                    } else {
+                        imagejpeg($canvas, null, 84);
+                        $encodedMime = 'image/jpeg';
+                    }
+                    $encodedBytes = ob_get_clean();
+
+                    if (is_string($encodedBytes) && $encodedBytes !== '') {
+                        return 'data:'.$encodedMime.';base64,'.base64_encode($encodedBytes);
+                    }
+                }
+            }
+        }
+
+        if (strlen($rawBytes) > 512 * 1024) {
+            throw new InvalidArgumentException('Profile photo is too large. Please choose a smaller image.');
+        }
+
+        return 'data:'.$detectedMime.';base64,'.base64_encode($rawBytes);
     }
 }

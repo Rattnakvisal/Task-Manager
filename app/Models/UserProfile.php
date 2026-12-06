@@ -25,7 +25,11 @@ class UserProfile extends Model
         'skills',
         'interests',
         'website',
+        'avatar_data',
         'onboarding_completed_at',
+        'preferred_language',
+        'preferred_theme',
+        'daily_focus_target',
     ];
 
     protected function casts(): array
@@ -35,6 +39,7 @@ class UserProfile extends Model
             'interests' => 'array',
             'profile_sections' => 'array',
             'onboarding_completed_at' => 'datetime',
+            'daily_focus_target' => 'integer',
         ];
     }
 

@@ -27,12 +27,18 @@
                 <img class="welcome-art" src="{{ asset('images/Task.png') }}" alt="Blue task clipboard with a small calendar and green plant" fetchpriority="high">
                 <div class="welcome-copy">
                     @auth
-                        <p class="welcome-greeting">Good morning,</p>
+                        @php
+                            $greeting = now()->hour < 12
+                                ? 'Good morning,'
+                                : (now()->hour < 18 ? 'Good afternoon,' : 'Good evening,');
+                        @endphp
+                        <p class="welcome-greeting">{{ $greeting }}</p>
                         <h1 id="welcome-heading">{{ auth()->user()->name }} <span class="welcome-wave">👋</span></h1>
                         <p class="welcome-description">Stay focused on what matters most. Track deadlines, priority tasks,<br class="wide-break"> and make progress every day.</p>
                         <div class="welcome-actions">
                             <a href="{{ route('tasks.create') }}" data-open-task-modal data-icon-tone="violet" class="dashboard-button primary"><x-icon name="plus" /> <span data-i18n="new_task">New Task</span></a>
                             <a class="dashboard-button secondary" data-icon-tone="rose" href="{{ route('calendar') }}"><x-icon name="calendar" /> Open Calendar</a>
+                            <a class="dashboard-button secondary" data-icon-tone="indigo" href="{{ route('focus') }}"><x-icon name="zap" /> Start Focus</a>
                         </div>
                     @else
                         <p class="welcome-greeting">Welcome to WorkMind</p>
@@ -171,6 +177,43 @@
                     @empty
                         <p class="compact-empty">No upcoming tasks. Enjoy the breathing room.</p>
                     @endforelse
+                </div>
+            </section>
+
+            @php
+                $dashStreak = $syncSummary['streak'] ?? ['current_streak' => 0, 'longest_streak' => 0, 'weekly_status' => []];
+                $dashFocus = $syncSummary['focus'] ?? ['daily_target' => 4, 'today_sessions' => 0, 'today_minutes' => 0];
+            @endphp
+            <section class="dashboard-surface streak-panel" data-icon-tone="amber">
+                <div class="panel-heading">
+                    <h2 class="dashboard-panel-title"><x-icon name="flame" /> <span data-i18n="focus_and_streak">Focus & Streak</span></h2>
+                    <a class="panel-link" href="{{ auth()->check() ? route('focus') : route('login') }}">{{ auth()->check() ? 'Start Focus' : 'Sign in' }} <x-icon name="arrow-right" /></a>
+                </div>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 p-4 dark:from-amber-950/30 dark:to-orange-950/30">
+                        <div>
+                            <div class="flex items-baseline gap-1.5">
+                                <strong class="text-2xl font-black text-slate-950 dark:text-white">{{ $dashStreak['current_streak'] }}</strong>
+                                <span class="text-xs font-bold text-amber-700 dark:text-amber-300" data-i18n="day_streak">Day Productivity Streak!</span>
+                            </div>
+                            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                Best: {{ $dashStreak['longest_streak'] }} · Today: {{ $dashFocus['today_sessions'] }}/{{ $dashFocus['daily_target'] }} focus ({{ $dashFocus['today_minutes'] }}m)
+                            </p>
+                        </div>
+                        <span class="text-2xl" aria-hidden="true">🔥</span>
+                    </div>
+                    @if (!empty($dashStreak['weekly_status']))
+                        <div class="grid grid-cols-7 gap-1.5 text-center">
+                            @foreach ($dashStreak['weekly_status'] as $day)
+                                <div class="flex flex-col items-center gap-1">
+                                    <span class="text-[10px] font-bold text-slate-400">{{ $day['day_label'] }}</span>
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg text-[11px] font-bold {{ $day['is_completed'] ? 'bg-emerald-500 text-white' : ($day['is_today'] ? 'border border-amber-400 text-amber-600 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400') }}">
+                                        {{ $day['is_completed'] ? '✓' : $day['day_number'] }}
+                                    </span>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             </section>
         </div>

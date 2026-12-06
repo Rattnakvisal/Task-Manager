@@ -95,9 +95,35 @@ npm run build
 
 SQLite is configured by default. Laravel creates `database/database.sqlite` during setup. To use MySQL or PostgreSQL, update the `DB_*` values in `.env`, create the database, and run `php artisan migrate`.
 
+## Cache maintenance
+
+Local development uses `CACHE_STORE=file`. After changing `.env`, routes, or
+templates, clear Laravel's compiled files while keeping application cache,
+rate limits, and locks intact:
+
+```bash
+php artisan optimize:clear --except=cache
+```
+
+On a persistent production server, run migrations and build the website, then
+run `php artisan optimize` to cache configuration, routes, events, and views.
+Rebuild those caches after each release or environment change. Keep local
+configuration and routes uncached while using `composer run dev`.
+
+Vercel uses `CACHE_STORE=database` so rate limits and FCM OAuth tokens survive
+between requests and function instances. Its runtime bootstrap files and Blade
+views use writable `/tmp` paths; do not upload local compiled caches. See the
+[deployment guide](docs/vercel-deployment.md) for the release steps.
+
+Dynamic pages and API responses use `no-store, private` to keep task and account
+state fresh. Vite assets with content hashes can be cached for one year;
+images and manifests with stable filenames must revalidate after deployment.
+
 ## AI configuration
 
-Set `GEMINI_API_KEY` in `.env` to enable Gemini-backed answers. `GEMINI_MODEL` defaults to `gemini-3.8-flash`; without a key, Nova continues to support task commands and planning through its local heuristic fallback.
+Set `GEMINI_API_KEY` in `.env` to enable Gemini-backed answers on Web and Android. `GEMINI_MODEL` defaults to `gemini-4-carbon`, which requires a paid Gemini API project. Nova tries Gemini 3.8 Flash and 3.5 Flash-Lite when the primary model is unavailable. Without a working Gemini model, task commands and planning continue through the local fallback.
+
+Nova receives a guide to WorkMind's features and a limited snapshot of the signed-in user's tasks and preferences. It can use categories, dates, statuses, and checklist progress to answer workspace questions.
 
 The application timezone defaults to `Asia/Phnom_Penh` so phrases such as “today” and “tomorrow” resolve consistently. Override `APP_TIMEZONE` when deploying for another locale.
 

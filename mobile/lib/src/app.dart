@@ -1,16 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/workspace_onboarding_screen.dart';
 import 'state/app_state.dart';
+import 'theme/workmind_theme.dart';
 
-const brandBlue = Color(0xFF5B4DFF);
-const brandPurple = Color(0xFF5B4DFF);
-const surfaceBg = Color(
-  0xFFF2F2F7,
-); // Authentic Apple iOS System Grouped Background
+export 'theme/workmind_theme.dart';
 
 class TaskManagerApp extends StatefulWidget {
   const TaskManagerApp({super.key, required this.state});
@@ -27,51 +25,34 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Work-Mind',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: brandPurple,
-        primary: brandPurple,
-      ),
-      scaffoldBackgroundColor: surfaceBg,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: surfaceBg,
-        scrolledUnderElevation: 0,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 52),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: widget.state,
+    builder: (context, _) => MaterialApp(
+      title: 'Work-Mind',
+      debugShowCheckedModeBanner: false,
+      themeMode: widget.state.flutterThemeMode,
+      themeAnimationDuration: const Duration(milliseconds: 260),
+      themeAnimationCurve: Curves.easeOutCubic,
+      theme: WorkMindTheme.light(),
+      darkTheme: WorkMindTheme.dark(),
+      builder: (context, child) {
+        final wm = context.wm;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: (wm.isDark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark)
+              .copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: wm.bgElevated,
+            systemNavigationBarIconBrightness: wm.isDark
+                ? Brightness.light
+                : Brightness.dark,
           ),
-        ),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: Colors.white,
-        margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFFF0F2F8)),
-        ),
-      ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: _SessionGate(state: widget.state),
     ),
-    home: _SessionGate(state: widget.state),
   );
 }
 
@@ -148,7 +129,7 @@ class _SessionGateState extends State<_SessionGate> {
     final state = widget.state;
     if (state.starting && state.readingSession) {
       // Wait for local credentials before choosing the guest or workspace UI.
-      return const Scaffold(backgroundColor: surfaceBg);
+      return Scaffold(backgroundColor: context.wm.bgPrimary);
     }
     if (state.user == null && state.api.token == null) {
       if (!_showAuthentication) {

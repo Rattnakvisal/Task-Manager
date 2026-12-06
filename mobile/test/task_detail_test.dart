@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:task_manager_mobile/src/app.dart';
 import 'package:task_manager_mobile/src/models/app_user.dart';
 import 'package:task_manager_mobile/src/models/task.dart';
 import 'package:task_manager_mobile/src/screens/home_shell.dart';
@@ -198,6 +199,90 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Task Details'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TaskDetailScreen Start Focus pill selects task and triggers callback', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final state = createState();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      state.dispose();
+    });
+
+    var launchedFocus = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: WorkMindTheme.dark(),
+        home: TaskDetailScreen(
+          state: state,
+          task: state.tasks.single,
+          onStartFocus: () => launchedFocus = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('task-detail-focus-button')));
+    await tester.pumpAndSettle();
+
+    expect(launchedFocus, isTrue);
+    expect(state.focus.selectedTaskId, 42);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('TaskDetailScreen adds quick step inline when empty in dark narrow layout', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic>? savedPayload;
+    final state = createState(onSave: (body) => savedPayload = body);
+    state.tasks = [
+      Task.fromJson({
+        ...sampleTaskJson(),
+        'subtasks': <Map<String, dynamic>>[],
+      }),
+    ];
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      state.dispose();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: WorkMindTheme.dark(),
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(1.4),
+          ),
+          child: TaskDetailScreen(state: state, task: state.tasks.single),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final field = find.byType(TextField);
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'Draft architecture diagram');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(savedPayload, isNotNull);
+    expect(
+      (savedPayload!['subtasks'] as List).first['title'],
+      'Draft architecture diagram',
+    );
     expect(tester.takeException(), isNull);
   });
 }

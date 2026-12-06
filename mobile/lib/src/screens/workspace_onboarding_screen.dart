@@ -7,6 +7,7 @@ import '../models/app_user.dart';
 import '../services/api_exception.dart';
 import '../state/app_state.dart';
 import '../widgets/motion.dart';
+import '../widgets/user_avatar.dart';
 
 /// Multi-step workspace profile and Nova AI onboarding screen mirroring the web flow.
 class WorkspaceOnboardingScreen extends StatefulWidget {
@@ -415,17 +416,6 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     setState(() {});
   }
 
-  String _initials(String name) {
-    final parts = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return 'WM';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
-  }
-
   void _handleBackNavigation() {
     if (_saving) return;
     if (_step > 0) {
@@ -468,7 +458,7 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
             if (!didPop) _handleBackNavigation();
           },
           child: Scaffold(
-            backgroundColor: surfaceBg,
+            backgroundColor: context.wm.bgPrimary,
             body: Column(
               children: [
                 Expanded(
@@ -687,17 +677,14 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 21,
+                        UserAvatar(
+                          name: displayName,
+                          avatarUrl: widget.state.user?.profile.avatarUrl,
+                          size: 42,
+                          fontSize: 14,
                           backgroundColor: Colors.white,
-                          child: Text(
-                            _initials(displayName),
-                            style: const TextStyle(
-                              color: Color(0xFF4338CA),
-                              fontWeight: FontWeight.w900,
-                              fontSize: 14,
-                            ),
-                          ),
+                          foregroundColor: const Color(0xFF4338CA),
+                          borderWidth: 0,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -876,112 +863,117 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     );
   }
 
-  Widget _buildErrorBanner(String message) => Container(
-    margin: const EdgeInsets.only(bottom: 14),
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFF1F2),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xFFFECDD3)),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(
-          CupertinoIcons.exclamationmark_circle_fill,
-          color: Color(0xFFE11D48),
-          size: 18,
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            message,
-            style: const TextStyle(
-              color: Color(0xFF9F1239),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              height: 1.35,
+  Widget _buildErrorBanner(String message) {
+    final wm = context.wm;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: wm.dangerBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: wm.dangerBorder),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            CupertinoIcons.exclamationmark_circle_fill,
+            color: wm.dangerFg,
+            size: 18,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: wm.dangerFg,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
-  Widget _buildStepOne(String email) => _SectionCard(
-    eyebrow: _t('STEP 1 OF 3', 'ជំហាន ១ នៃ ៣'),
-    title: _t('About you', 'អំពីអ្នក'),
-    subtitle: _t(
-      'Start with the identity you want to use across your workspace.',
-      'ចាប់ផ្តើមជាមួយព័ត៌មានអត្តសញ្ញាណដែលអ្នកចង់ប្រើក្នុង WorkMind។',
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (email.isNotEmpty) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  CupertinoIcons.mail_solid,
-                  size: 16,
-                  color: Color(0xFF0EA5E9),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _t('ACCOUNT EMAIL', 'អ៊ីមែលគណនី'),
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.7,
-                          color: Color(0xFF64748B),
+  Widget _buildStepOne(String email) {
+    final wm = context.wm;
+    return _SectionCard(
+      eyebrow: _t('STEP 1 OF 3', 'ជំហាន ១ នៃ ៣'),
+      title: _t('About you', 'អំពីអ្នក'),
+      subtitle: _t(
+        'Start with the identity you want to use across your workspace.',
+        'ចាប់ផ្តើមជាមួយព័ត៌មានអត្តសញ្ញាណដែលអ្នកចង់ប្រើក្នុង WorkMind។',
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (email.isNotEmpty) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: wm.bgSubtle,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: wm.border),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    CupertinoIcons.mail_solid,
+                    size: 16,
+                    color: wm.infoFg,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _t('ACCOUNT EMAIL', 'អ៊ីមែលគណនី'),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                            color: wm.textMuted,
+                          ),
                         ),
-                      ),
-                      Text(
-                        email,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                        Text(
+                          email,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: wm.textPrimary,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECFDF5),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    _t('Active', 'កំពុងដំណើរការ'),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF059669),
+                      ],
                     ),
                   ),
-                ),
-              ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: wm.successBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      _t('Active', 'កំពុងដំណើរការ'),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: wm.successFg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
-        ],
+            const SizedBox(height: 16),
+          ],
         _LabeledField(
           label: _t('Full name *', 'ឈ្មោះពេញ *'),
           child: TextField(
@@ -1067,6 +1059,7 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
       ],
     ),
   );
+  }
 
   Widget _buildStepTwo() {
     final activeSkills = _parsedList(_skills.text)
@@ -1094,11 +1087,11 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
             children: [
               Text(
                 _t('I USE WORKMIND FOR *', 'ខ្ញុំប្រើ WORKMIND សម្រាប់ *'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
-                  color: Color(0xFF475569),
+                  color: context.wm.textSecondary,
                 ),
               ),
               const SizedBox(height: 10),
@@ -1447,11 +1440,11 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
               const SizedBox(height: 14),
               Text(
                 _t('EXPERIENCE LEVEL *', 'កម្រិតបទពិសោធន៍ *'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
-                  color: Color(0xFF475569),
+                  color: context.wm.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -1488,11 +1481,11 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                   'WHAT DO YOU WANT TO LEARN? *',
                   'តើអ្នកចង់រៀនអ្វីខ្លះ? *',
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
-                  color: Color(0xFF475569),
+                  color: context.wm.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -1520,11 +1513,11 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                   'HOW SHOULD NOVA HELP? *',
                   'តើអ្នកចង់ឱ្យ Nova ជួយផ្នែកអ្វីខ្លះ? *',
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
-                  color: Color(0xFF475569),
+                  color: context.wm.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -1665,16 +1658,16 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: const Color(0xFFECFDF5),
+            color: context.wm.successBg,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFA7F3D0)),
+            border: Border.all(color: context.wm.successBorder),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 CupertinoIcons.lock_shield_fill,
-                color: Color(0xFF059669),
+                color: context.wm.successFg,
                 size: 18,
               ),
               const SizedBox(width: 10),
@@ -1684,9 +1677,9 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
                     'Private by design — Your profile details stay connected to your private account and help Nova tailor task suggestions and plans.',
                     'ឯកជនភាពជាចម្បង — ព័ត៌មានប្រវត្តិរូបរបស់អ្នកត្រូវបានរក្សាទុកក្នុងគណនីឯកជន និងជួយ Nova ណែនាំកិច្ចការឱ្យសមនឹងអ្នក។',
                   ),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF065F46),
+                    color: context.wm.successFg,
                     height: 1.4,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1699,50 +1692,50 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     );
   }
 
-  Widget _buildFooter() => Container(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
-    ),
-    child: SafeArea(
-      top: false,
-      child: Center(
-        heightFactor: 1.0,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: (_step + 1) / 3,
-                    minHeight: 5,
-                    backgroundColor: const Color(0xFFF1F5F9),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      brandPurple,
+  Widget _buildFooter() {
+    final wm = context.wm;
+    return Container(
+      decoration: BoxDecoration(
+        color: wm.bgElevated,
+        border: Border(top: BorderSide(color: wm.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1.0,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: (_step + 1) / 3,
+                      minHeight: 5,
+                      backgroundColor: wm.bgMuted,
+                      valueColor: AlwaysStoppedAnimation<Color>(wm.brand),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    if (_step > 0)
-                      TextButton(
-                        onPressed: _saving ? null : () => _goToStep(_step - 1),
-                        child: Text(_t('Back', 'ថយក្រោយ')),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (_step > 0)
+                        TextButton(
+                          onPressed: _saving ? null : () => _goToStep(_step - 1),
+                          child: Text(_t('Back', 'ថយក្រោយ')),
+                        ),
+                      const Spacer(),
+                      Text(
+                        '${_step + 1} / 3',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: wm.textMuted,
+                        ),
                       ),
-                    const Spacer(),
-                    Text(
-                      '${_step + 1} / 3',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF64748B),
-                      ),
-                    ),
                     const SizedBox(width: 10),
                     Flexible(
                       child: FilledButton(
@@ -1795,6 +1788,7 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
       ),
     ),
   );
+  }
 }
 
 class _SectionCard extends StatelessWidget {
@@ -1812,61 +1806,64 @@ class _SectionCard extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      eyebrow,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                        color: brandPurple,
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        eyebrow,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                          color: wm.brandForeground,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.4,
-                        color: Color(0xFF0F172A),
+                      const SizedBox(height: 4),
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
+                          color: wm.textPrimary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                subtitle!,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: wm.textMuted,
+                  height: 1.4,
                 ),
               ),
-              ?trailing,
             ],
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              subtitle!,
-              style: const TextStyle(
-                fontSize: 13,
-                color: Color(0xFF64748B),
-                height: 1.4,
-              ),
-            ),
+            const SizedBox(height: 16),
+            child,
           ],
-          const SizedBox(height: 16),
-          child,
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _SummaryEditChip extends StatelessWidget {
@@ -1876,25 +1873,28 @@ class _SummaryEditChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(999),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEEF2FF),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          color: brandPurple,
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: wm.brandSoftBg,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w800,
+            color: wm.brandForeground,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _LabeledField extends StatelessWidget {
@@ -1908,10 +1908,10 @@ class _LabeledField extends StatelessWidget {
     children: [
       Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w700,
-          color: Color(0xFF334155),
+          color: context.wm.textSecondary,
         ),
       ),
       const SizedBox(height: 6),
@@ -1935,71 +1935,72 @@ class _AreaToggleCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(16),
-    child: AnimatedContainer(
-      duration: motionDuration(context),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: selected ? const Color(0xFFEEF2FF) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: selected ? brandPurple : const Color(0xFFE2E8F0),
-          width: selected ? 1.6 : 1,
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: motionDuration(context),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: selected ? wm.brandSoftBg : wm.bgSubtle,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? wm.brand : wm.border,
+            width: selected ? 1.6 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: selected ? wm.brand : wm.bgElevated,
+                borderRadius: BorderRadius.circular(11),
+              ),
+              child: Icon(
+                icon,
+                size: 18,
+                color: selected ? Colors.white : wm.textMuted,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: selected ? wm.brandForeground : wm.textPrimary,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: wm.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              selected
+                  ? CupertinoIcons.checkmark_circle_fill
+                  : CupertinoIcons.circle,
+              color: selected ? wm.brand : wm.borderStrong,
+              size: 21,
+            ),
+          ],
         ),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: selected ? brandPurple : Colors.white,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(
-              icon,
-              size: 18,
-              color: selected ? Colors.white : const Color(0xFF64748B),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: selected
-                        ? const Color(0xFF312E81)
-                        : const Color(0xFF0F172A),
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            selected
-                ? CupertinoIcons.checkmark_circle_fill
-                : CupertinoIcons.circle,
-            color: selected ? brandPurple : const Color(0xFFCBD5E1),
-            size: 21,
-          ),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class _SummaryRow extends StatelessWidget {
@@ -2007,33 +2008,36 @@ class _SummaryRow extends StatelessWidget {
   final String label, value;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 96,
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF64748B),
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 96,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: wm.textMuted,
+              ),
             ),
           ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF0F172A),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: wm.textPrimary,
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

@@ -7,10 +7,13 @@ import '../app.dart';
 import '../models/app_user.dart';
 import '../services/api_exception.dart';
 import '../state/app_state.dart';
+import '../widgets/profile_photo_sheet.dart';
 import '../widgets/sweet_alert.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/workspace_page_header.dart';
 import 'edit_profile_page.dart';
 import 'notifications_page.dart';
+import 'nova_ai_sheet.dart';
 import 'onboarding_screen.dart';
 import 'workspace_onboarding_screen.dart';
 
@@ -37,15 +40,19 @@ class _ProfileViewState extends State<ProfileView> {
   bool get _isKm => state.isKhmer;
   String _t(String en, String km) => _isKm ? km : en;
 
-  String _initials(String? name) {
-    final parts = (name ?? '')
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return 'U';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
+  Future<void> _pickPhoto() async {
+    final updated = await showProfilePhotoOptionsModal(context, state: state);
+    if (updated && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            (state.user?.profile.avatarUrl?.isNotEmpty ?? false)
+                ? _t('Profile photo updated.', 'បានអាប់ដេតរូបភាពប្រវត្តិរូប។')
+                : _t('Profile photo removed.', 'បានលុបរូបភាពប្រវត្តិរូប។'),
+          ),
+        ),
+      );
+    }
   }
 
   void _openNotifications() {
@@ -153,31 +160,33 @@ class _ProfileViewState extends State<ProfileView> {
             ),
           ),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Column(
-              children: [
-                _SheetDetailRow(
-                  label: _t('Account Holder', 'ម្ចាស់គណនី'),
-                  value: state.user?.name ?? _t('User', 'អ្នកប្រើប្រាស់'),
+          Builder(
+            builder: (innerCtx) {
+              final wm = innerCtx.wm;
+              return Container(
+                padding: const EdgeInsets.all(16),
+                decoration: wm.subtleDecoration(radius: 18),
+                child: Column(
+                  children: [
+                    _SheetDetailRow(
+                      label: _t('Account Holder', 'ម្ចាស់គណនី'),
+                      value: state.user?.name ?? _t('User', 'អ្នកប្រើប្រាស់'),
+                    ),
+                    Divider(height: 20, color: wm.border),
+                    _SheetDetailRow(
+                      label: _t('Email', 'អ៊ីមែល'),
+                      value:
+                          state.user?.email ?? _t('Not signed in', 'មិនទាន់ចូល'),
+                    ),
+                    Divider(height: 20, color: wm.border),
+                    _SheetDetailRow(
+                      label: _t('Account ID', 'លេខសម្គាល់គណនី'),
+                      value: state.user != null ? '#${state.user!.id}' : '—',
+                    ),
+                  ],
                 ),
-                const Divider(height: 20, color: Color(0xFFE2E8F0)),
-                _SheetDetailRow(
-                  label: _t('Email', 'អ៊ីមែល'),
-                  value: state.user?.email ?? _t('Not signed in', 'មិនទាន់ចូល'),
-                ),
-                const Divider(height: 20, color: Color(0xFFE2E8F0)),
-                _SheetDetailRow(
-                  label: _t('Account ID', 'លេខសម្គាល់គណនី'),
-                  value: state.user != null ? '#${state.user!.id}' : '—',
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ],
       ),
@@ -198,6 +207,90 @@ class _ProfileViewState extends State<ProfileView> {
         ),
       ),
     );
+  }
+
+  String _themeLabel(String theme) => switch (theme) {
+    'dark' => _t('Dark', 'ងងឹត (Dark)'),
+    'light' => _t('Light', 'ភ្លឺ (Light)'),
+    _ => _t('System', 'តាមប្រព័ន្ធ'),
+  };
+
+  Future<void> _cycleOrPickTheme() async {
+    final current = state.themePreference;
+    final chosen = await showWorkMindModalCard<String>(
+      context,
+      barrierLabel: _t('Appearance', 'រូបរាង (Theme)'),
+      builder: (ctx) => WorkMindModalCard(
+        badgeLabel: _t('APPEARANCE', 'រូបរាងកម្មវិធី'),
+        title: _t('Choose Theme', 'ជ្រើសរើសរូបរាង'),
+        subtitle: _t(
+          'Synced automatically across your Work-Mind web and mobile workspace.',
+          'រូបរាងនេះត្រូវបាន Sync ដោយស្វ័យប្រវត្តិរវាង Web និង Mobile ។',
+        ),
+        icon: current == 'dark'
+            ? CupertinoIcons.moon_stars_fill
+            : CupertinoIcons.sun_max_fill,
+        palette: WorkMindModalPalette.brand,
+        maxWidth: 390,
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ThemeOptionCard(
+              id: 'light',
+              title: _t('Light Mode', 'ផ្ទៃភ្លឺ (Light)'),
+              subtitle: _t(
+                'Crisp porcelain studio canvas & high-contrast cards',
+                'ផ្ទៃភ្លឺស្អាត ច្បាស់ និងងាយស្រួលអាននៅពេលថ្ងៃ',
+              ),
+              icon: CupertinoIcons.sun_max_fill,
+              previewBg: const Color(0xFFF3F5FA),
+              previewCard: Colors.white,
+              previewText: const Color(0xFF0F172A),
+              selected: current == 'light',
+              onTap: () => Navigator.pop(ctx, 'light'),
+            ),
+            const SizedBox(height: 10),
+            _ThemeOptionCard(
+              id: 'dark',
+              title: _t('Dark Mode', 'ផ្ទៃងងឹត (Dark)'),
+              subtitle: _t(
+                'Deep obsidian slate for comfortable low-light focus',
+                'ផ្ទៃងងឹតជួយការពារភ្នែក និងផ្តោតអារម្មណ៍បានល្អ',
+              ),
+              icon: CupertinoIcons.moon_fill,
+              previewBg: const Color(0xFF080C16),
+              previewCard: const Color(0xFF111827),
+              previewText: const Color(0xFFF8FAFC),
+              selected: current == 'dark',
+              onTap: () => Navigator.pop(ctx, 'dark'),
+            ),
+            const SizedBox(height: 10),
+            _ThemeOptionCard(
+              id: 'system',
+              title: _t('System default', 'តាមប្រព័ន្ធ (System)'),
+              subtitle: _t(
+                'Automatically adapts to your device appearance',
+                'ផ្លាស់ប្តូរដោយស្វ័យប្រវត្តិតាមការកំណត់ទូរស័ព្ទ',
+              ),
+              icon: CupertinoIcons.device_phone_portrait,
+              previewBg: const Color(0xFFE2E8F0),
+              previewCard: const Color(0xFF1E293B),
+              previewText: const Color(0xFFA5B4FC),
+              splitPreview: true,
+              selected: current == 'system',
+              onTap: () => Navigator.pop(ctx, 'system'),
+            ),
+          ],
+        ),
+        footer: WorkMindSecondaryButton(
+          label: _t('Close', 'បិទ'),
+          onTap: () => Navigator.pop(ctx),
+        ),
+      ),
+    );
+    if (chosen != null) {
+      await state.setThemePreference(chosen);
+    }
   }
 
   Future<void> _showAbout() => SweetAlert.info(
@@ -260,7 +353,6 @@ class _ProfileViewState extends State<ProfileView> {
       builder: (context, _) {
         final user = state.user;
         final profile = user?.profile ?? const UserProfileData();
-        final initials = _initials(user?.name);
         final email = user?.email ?? _t('No email available', 'មិនមានអ៊ីមែល');
         final unreadCount = state.unreadAlertCount + state.unreadReminderCount;
 
@@ -302,10 +394,11 @@ class _ProfileViewState extends State<ProfileView> {
             ),
             const SizedBox(height: 16),
             _ProfileIdentityCard(
-              initials: initials,
               name: user?.name ?? 'Work-Mind User',
+              avatarUrl: profile.avatarUrl,
               email: email,
               onTap: _openManageProfile,
+              onPickPhoto: _pickPhoto,
             ),
             const SizedBox(height: 20),
             _MinimalMenuGroup(
@@ -338,12 +431,26 @@ class _ProfileViewState extends State<ProfileView> {
                   trailingText: _isKm ? 'ខ្មែរ' : 'English',
                   onTap: state.toggleLanguage,
                 ),
+                _MinimalMenuRowData(
+                  rowKey: const ValueKey('profile-theme-toggle'),
+                  icon: state.themePreference == 'dark'
+                      ? CupertinoIcons.moon_fill
+                      : CupertinoIcons.sun_max,
+                  title: _t('Appearance', 'រូបរាង (Theme)'),
+                  trailingText: _themeLabel(state.themePreference),
+                  onTap: _cycleOrPickTheme,
+                ),
               ],
             ),
             const SizedBox(height: 18),
             _MinimalMenuGroup(
               title: _t('Preferences', 'ចំណូលចិត្ត'),
               items: [
+                _MinimalMenuRowData(
+                  icon: CupertinoIcons.sparkles,
+                  title: _t('Nova AI Copilot', 'ជំនួយការ Nova AI'),
+                  onTap: () => showNovaAiSheet(context, state: state),
+                ),
                 _MinimalMenuRowData(
                   icon: CupertinoIcons.slider_horizontal_3,
                   title: _t(
@@ -385,9 +492,9 @@ class _ProfileViewState extends State<ProfileView> {
               onPressed: _signingOut ? null : _logout,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
-                foregroundColor: const Color(0xFFE11D48),
-                backgroundColor: Colors.white,
-                side: const BorderSide(color: Color(0xFFFEE2E2)),
+                foregroundColor: context.wm.dangerFg,
+                backgroundColor: context.wm.bgElevated,
+                side: BorderSide(color: context.wm.dangerBorder),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18),
                 ),
@@ -410,9 +517,9 @@ class _ProfileViewState extends State<ProfileView> {
                   'Work-Mind · Personal Account',
                   'Work-Mind · គណនីផ្ទាល់ខ្លួន',
                 ),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: Color(0xFF94A3B8),
+                  color: context.wm.textFaint,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -426,32 +533,24 @@ class _ProfileViewState extends State<ProfileView> {
 
 class _ProfileIdentityCard extends StatelessWidget {
   const _ProfileIdentityCard({
-    required this.initials,
     required this.name,
     required this.email,
     required this.onTap,
+    required this.onPickPhoto,
+    this.avatarUrl,
   });
 
-  final String initials;
   final String name;
+  final String? avatarUrl;
   final String email;
   final VoidCallback onTap;
+  final VoidCallback onPickPhoto;
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF0F2F8)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+      decoration: wm.cardDecoration(radius: 18, borderWidth: 1.0),
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(18),
@@ -462,26 +561,13 @@ class _ProfileIdentityCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             child: Row(
               children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFFEEF2FF),
-                    border: Border.all(
-                      color: const Color(0xFFE0E7FF),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Text(
-                    initials,
-                    style: const TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF4F46E5),
-                    ),
-                  ),
+                UserAvatar(
+                  name: name,
+                  avatarUrl: avatarUrl,
+                  size: 56,
+                  showCameraBadge: true,
+                  showShadow: true,
+                  onTap: onPickPhoto,
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -492,10 +578,10 @@ class _ProfileIdentityCard extends StatelessWidget {
                         name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16.5,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
+                          color: wm.textPrimary,
                           letterSpacing: -0.2,
                         ),
                       ),
@@ -504,10 +590,10 @@ class _ProfileIdentityCard extends StatelessWidget {
                         email,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w400,
-                          color: Color(0xFF64748B),
+                          color: wm.textMuted,
                         ),
                       ),
                     ],
@@ -546,6 +632,7 @@ class _MinimalMenuGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -553,36 +640,25 @@ class _MinimalMenuGroup extends StatelessWidget {
           padding: const EdgeInsets.only(left: 2, bottom: 8),
           child: Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w500,
-              color: Color(0xFF64748B),
+              color: wm.textMuted,
             ),
           ),
         ),
         Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFF0F2F8)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.025),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+          decoration: wm.cardDecoration(radius: 18, borderWidth: 1.0),
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
               for (var i = 0; i < items.length; i++) ...[
                 if (i > 0)
-                  const Divider(
+                  Divider(
                     height: 1,
                     indent: 16,
                     endIndent: 16,
-                    color: Color(0xFFF1F5F9),
+                    color: wm.divider,
                   ),
                 _MinimalMenuRow(data: items[i]),
               ],
@@ -601,6 +677,7 @@ class _MinimalMenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -610,17 +687,21 @@ class _MinimalMenuRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14.5),
           child: Row(
             children: [
-              Icon(data.icon, size: 20, color: const Color(0xFF1E293B)),
+              Icon(
+                data.icon,
+                size: 20,
+                color: wm.textPrimary,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
                   data.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w500,
-                    color: Color(0xFF111827),
+                    color: wm.textPrimary,
                   ),
                 ),
               ),
@@ -632,19 +713,19 @@ class _MinimalMenuRow extends StatelessWidget {
                     data.trailingText!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF64748B),
+                      color: wm.textMuted,
                     ),
                   ),
                 ),
               ],
               const SizedBox(width: 10),
-              const Icon(
+              Icon(
                 CupertinoIcons.arrow_right,
                 size: 15,
-                color: Color(0xFF475569),
+                color: wm.textFaint,
               ),
             ],
           ),
@@ -656,8 +737,9 @@ class _MinimalMenuRow extends StatelessWidget {
 
 /// Dedicated full-information screen reached from `Manage Profile` so all
 /// Account, Personal, Work, Study, Skills, and Nova AI fields are displayed
-/// completely without cluttering the main Profile menu.
-class ProfileDetailsScreen extends StatelessWidget {
+/// Modern studio-style Manage Profile page with interactive photo picker,
+/// activity snapshot stats, section filter tabs, and complete profile details.
+class ProfileDetailsScreen extends StatefulWidget {
   const ProfileDetailsScreen({
     super.key,
     required this.state,
@@ -669,15 +751,32 @@ class ProfileDetailsScreen extends StatelessWidget {
   final Future<void> Function({String? section}) onEditProfile;
   final Future<void> Function(int step) onOpenSetupStep;
 
-  String _initials(String? name) {
-    final parts = (name ?? '')
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .toList();
-    if (parts.isEmpty) return 'U';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts[0].substring(0, 1) + parts[1].substring(0, 1)).toUpperCase();
+  @override
+  State<ProfileDetailsScreen> createState() => _ProfileDetailsScreenState();
+}
+
+class _ProfileDetailsScreenState extends State<ProfileDetailsScreen> {
+  String _selectedTab = 'all';
+
+  AppState get state => widget.state;
+
+  Future<void> _openPhotoPicker() async {
+    final changed = await showProfilePhotoOptionsModal(context, state: state);
+    if (changed && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            (state.user?.profile.avatarUrl?.isNotEmpty ?? false)
+                ? (state.isKhmer
+                      ? 'បានអាប់ដេតរូបភាពប្រវត្តិរូប។'
+                      : 'Profile photo updated.')
+                : (state.isKhmer
+                      ? 'បានលុបរូបភាពប្រវត្តិរូប។'
+                      : 'Profile photo removed.'),
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -692,8 +791,12 @@ class ProfileDetailsScreen extends StatelessWidget {
         final user = state.user;
         final profile = user?.profile ?? const UserProfileData();
         final aiPreference = user?.aiPreference;
-        final initials = _initials(user?.name);
         final email = user?.email ?? t('No email available', 'មិនមានអ៊ីមែល');
+        final totalTasks = state.tasks.length;
+        final completedTasks = state.tasks.where((t) => t.completed).length;
+        final streakCount = state.streak.streakCount > 0
+            ? state.streak.streakCount
+            : (user?.syncSummary.currentStreak ?? 0);
         final sectionLabels = profile.profileSections
             .map(
               (section) =>
@@ -706,36 +809,43 @@ class ProfileDetailsScreen extends StatelessWidget {
             )
             .toList();
 
+        final showPersonal = _selectedTab == 'all' || _selectedTab == 'personal';
+        final showWorkStudy =
+            _selectedTab == 'all' || _selectedTab == 'work_study';
+        final showSkillsAi =
+            _selectedTab == 'all' || _selectedTab == 'skills_ai';
+
+        final wm = context.wm;
         return Scaffold(
-          backgroundColor: surfaceBg,
+          backgroundColor: wm.bgPrimary,
           appBar: AppBar(
-            backgroundColor: surfaceBg,
+            backgroundColor: wm.bgPrimary,
             elevation: 0,
             scrolledUnderElevation: 0,
             leading: const BackButton(key: ValueKey('manage-profile-back')),
             title: Text(
               t('Manage Profile', 'គ្រប់គ្រងប្រវត្តិរូប'),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF0F172A),
+                color: wm.textPrimary,
               ),
             ),
             actions: [
               TextButton(
-                onPressed: () => onEditProfile(),
+                onPressed: () => widget.onEditProfile(),
                 child: Text(
                   t('Edit profile', 'កែប្រែប្រវត្តិរូប'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: brandPurple,
+                    color: wm.brandForeground,
                   ),
                 ),
               ),
             ],
           ),
           body: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
@@ -743,23 +853,54 @@ class ProfileDetailsScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _ProfileHeroCard(
-                      initials: initials,
                       name: user?.name ?? 'Work-Mind User',
+                      avatarUrl: profile.avatarUrl,
                       email: email,
                       headline: profile.headline,
                       location: profile.locationLabel,
                       completionPercentage: profile.completionPercentage,
+                      completedTasks: completedTasks,
+                      totalTasks: totalTasks,
+                      streakDays: streakCount,
+                      isVerified: user?.onboardingCompleted == true,
                       isKhmer: isKm,
-                      onEdit: () => onEditProfile(),
+                      onEdit: () => widget.onEditProfile(),
+                      onPickPhoto: _openPhotoPicker,
                     ),
-                    const SizedBox(height: 20),
-                    _detailsSectionHeader(
-                      t('PERSONAL INFORMATION', 'ព័ត៌មានផ្ទាល់ខ្លួន'),
-                      actionLabel: t('Edit', 'កែប្រែ'),
-                      onAction: () => onEditProfile(section: 'personal'),
+                    const SizedBox(height: 16),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final tab in [
+                            ('all', t('Overview', 'ទូទៅ')),
+                            ('personal', t('Personal', 'ផ្ទាល់ខ្លួន')),
+                            ('work_study', t('Work & Study', 'ការងារ និងសិក្សា')),
+                            ('skills_ai', t('Skills & AI', 'ជំនាញ និង AI')),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: _ManageFilterChip(
+                                key: ValueKey('manage-filter-${tab.$1}'),
+                                label: tab.$2,
+                                selected: _selectedTab == tab.$1,
+                                onTap: () =>
+                                    setState(() => _selectedTab = tab.$1),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                    Card(
-                      child: Padding(
+                    const SizedBox(height: 18),
+                    if (showPersonal) ...[
+                      _detailsSectionHeader(
+                        t('PERSONAL INFORMATION', 'ព័ត៌មានផ្ទាល់ខ្លួន'),
+                        actionLabel: t('Edit', 'កែប្រែ'),
+                        onAction: () =>
+                            widget.onEditProfile(section: 'personal'),
+                      ),
+                      Container(
+                        decoration: wm.cardDecoration(radius: 22),
                         padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -838,10 +979,10 @@ class ProfileDetailsScreen extends StatelessWidget {
                                     children: [
                                       Text(
                                         t('Account status', 'ស្ថានភាពគណនី'),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w600,
-                                          color: Color(0xFF64748B),
+                                          color: wm.textMuted,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -851,11 +992,14 @@ class ProfileDetailsScreen extends StatelessWidget {
                                                 'Member #${user.id} · Active & synced',
                                                 'សមាជិក #${user.id} · សកម្ម និង Sync',
                                               )
-                                            : t('Active & synced', 'សកម្ម និង Sync'),
-                                        style: const TextStyle(
+                                            : t(
+                                                'Active & synced',
+                                                'សកម្ម និង Sync',
+                                              ),
+                                        style: TextStyle(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w700,
-                                          color: Color(0xFF0F172A),
+                                          color: wm.textPrimary,
                                         ),
                                       ),
                                     ],
@@ -870,8 +1014,11 @@ class ProfileDetailsScreen extends StatelessWidget {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFECFDF5),
+                                      color: wm.successBg,
                                       borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: wm.successBorder,
+                                      ),
                                     ),
                                     child: Text(
                                       user?.onboardingCompleted == true
@@ -879,10 +1026,10 @@ class ProfileDetailsScreen extends StatelessWidget {
                                           : t('Pending setup', 'មិនទាន់រៀបចំ'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF059669),
+                                        color: wm.successFg,
                                       ),
                                     ),
                                   ),
@@ -892,15 +1039,16 @@ class ProfileDetailsScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    _detailsSectionHeader(
-                      t('WORK & STUDY', 'ការងារ និងការសិក្សា'),
-                      actionLabel: t('Edit', 'កែប្រែ'),
-                      onAction: () => onEditProfile(section: 'work'),
-                    ),
-                    Card(
-                      child: Padding(
+                      const SizedBox(height: 18),
+                    ],
+                    if (showWorkStudy) ...[
+                      _detailsSectionHeader(
+                        t('WORK & STUDY', 'ការងារ និងការសិក្សា'),
+                        actionLabel: t('Edit', 'កែប្រែ'),
+                        onAction: () => widget.onEditProfile(section: 'work'),
+                      ),
+                      Container(
+                        decoration: wm.cardDecoration(radius: 22),
                         padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -973,15 +1121,16 @@ class ProfileDetailsScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    _detailsSectionHeader(
-                      t('SKILLS & NOVA AI', 'ជំនាញ និង NOVA AI'),
-                      actionLabel: t('Edit', 'កែប្រែ'),
-                      onAction: () => onEditProfile(section: 'skills'),
-                    ),
-                    Card(
-                      child: Padding(
+                      const SizedBox(height: 18),
+                    ],
+                    if (showSkillsAi) ...[
+                      _detailsSectionHeader(
+                        t('SKILLS & NOVA AI', 'ជំនាញ និង NOVA AI'),
+                        actionLabel: t('Edit', 'កែប្រែ'),
+                        onAction: () => widget.onEditProfile(section: 'skills'),
+                      ),
+                      Container(
+                        decoration: wm.cardDecoration(radius: 22),
                         padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1074,17 +1223,17 @@ class ProfileDetailsScreen extends StatelessWidget {
                               _TagChipGroup(
                                 icon: CupertinoIcons
                                     .chevron_left_slash_chevron_right,
-                                tint: const Color(0xFF2563EB),
+                                tint: wm.infoFg,
                                 label: t('Skills', 'ជំនាញ'),
                                 tags: profile.skills,
-                                bgColor: const Color(0xFFEFF6FF),
-                                fgColor: const Color(0xFF1D4ED8),
+                                bgColor: wm.infoBg,
+                                fgColor: wm.infoFg,
                               )
                             else
                               _StructuredDetailRow(
                                 icon: CupertinoIcons
                                     .chevron_left_slash_chevron_right,
-                                tint: const Color(0xFF2563EB),
+                                tint: wm.infoFg,
                                 label: t('Skills', 'ជំនាញ'),
                                 value: notSet,
                                 muted: true,
@@ -1096,8 +1245,8 @@ class ProfileDetailsScreen extends StatelessWidget {
                                 tint: const Color(0xFFE11D48),
                                 label: t('Interests', 'ចំណាប់អារម្មណ៍'),
                                 tags: profile.interests,
-                                bgColor: const Color(0xFFF5F3FF),
-                                fgColor: const Color(0xFF6D28D9),
+                                bgColor: wm.violetBg,
+                                fgColor: wm.violetFg,
                               )
                             else
                               _StructuredDetailRow(
@@ -1121,15 +1270,15 @@ class ProfileDetailsScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
+                      const SizedBox(height: 18),
+                    ],
                     OutlinedButton.icon(
-                      onPressed: () => onOpenSetupStep(0),
+                      onPressed: () => widget.onOpenSetupStep(0),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
-                        backgroundColor: Colors.white,
-                        foregroundColor: brandPurple,
-                        side: const BorderSide(color: Color(0xFFE0E7FF)),
+                        backgroundColor: wm.bgElevated,
+                        foregroundColor: wm.brandForeground,
+                        side: BorderSide(color: wm.brandSoftBorder),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -1160,39 +1309,47 @@ class ProfileDetailsScreen extends StatelessWidget {
     String title, {
     String? actionLabel,
     VoidCallback? onAction,
-  }) => Padding(
-    padding: const EdgeInsets.only(left: 4, right: 2, bottom: 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.1,
-              color: Color(0xFF94A3B8),
-            ),
-          ),
-        ),
-        if (actionLabel != null && onAction != null)
-          InkWell(
-            onTap: onAction,
-            borderRadius: BorderRadius.circular(999),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+  }) => Builder(
+    builder: (context) {
+      final wm = context.wm;
+      return Padding(
+        padding: const EdgeInsets.only(left: 4, right: 2, bottom: 8),
+        child: Row(
+          children: [
+            Expanded(
               child: Text(
-                actionLabel,
-                style: const TextStyle(
-                  fontSize: 12,
+                title,
+                style: TextStyle(
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF4F46E5),
+                  letterSpacing: 1.1,
+                  color: wm.textMuted,
                 ),
               ),
             ),
-          ),
-      ],
-    ),
+            if (actionLabel != null && onAction != null)
+              InkWell(
+                onTap: onAction,
+                borderRadius: BorderRadius.circular(999),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    actionLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: wm.brandForeground,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -1201,7 +1358,7 @@ class _HairlineDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Divider(height: 22, color: Color(0xFFF1F5F9));
+      Divider(height: 22, color: context.wm.divider);
 }
 
 class _StructuredDetailRow extends StatelessWidget {
@@ -1222,42 +1379,43 @@ class _StructuredDetailRow extends StatelessWidget {
   final bool muted;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: multiline
-        ? CrossAxisAlignment.start
-        : CrossAxisAlignment.center,
-    children: [
-      _IconSquircle(icon: icon, color: tint, size: 34, iconSize: 17),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF64748B),
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Row(
+      crossAxisAlignment: multiline
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      children: [
+        _IconSquircle(icon: icon, color: tint, size: 34, iconSize: 17),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: wm.textMuted,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: muted ? FontWeight.w500 : FontWeight.w700,
-                height: 1.35,
-                color: muted
-                    ? const Color(0xFF94A3B8)
-                    : const Color(0xFF0F172A),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: muted ? FontWeight.w500 : FontWeight.w700,
+                  height: 1.35,
+                  color: muted ? wm.textFaint : wm.textPrimary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _ProfileGroupBlock extends StatelessWidget {
@@ -1276,90 +1434,93 @@ class _ProfileGroupBlock extends StatelessWidget {
   final List<(String, String, bool)> rows;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _IconSquircle(icon: icon, color: tint, size: 34, iconSize: 17),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _IconSquircle(icon: icon, color: tint, size: 34, iconSize: 17),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                      color: wm.textPrimary,
+                    ),
                   ),
-                ),
-                if (badge != null && badge!.trim().isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tint.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      badge!,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: tint,
+                  if (badge != null && badge!.trim().isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tint.withValues(alpha: wm.isDark ? 0.18 : 0.1),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: wm.isDark
+                              ? Color.lerp(tint, Colors.white, 0.35)!
+                              : tint,
+                        ),
                       ),
                     ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (rows.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 96,
+                  child: Text(
+                    rows[i].$1,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: wm.textMuted,
+                    ),
                   ),
+                ),
+                Expanded(
+                  child: Text(
+                    rows[i].$2,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: rows[i].$3 ? FontWeight.w500 : FontWeight.w700,
+                      color: rows[i].$3 ? wm.textFaint : wm.textPrimary,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
               ],
             ),
-          ),
-        ],
-      ),
-      if (rows.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0) const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 96,
-                child: Text(
-                  rows[i].$1,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF64748B),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  rows[i].$2,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: rows[i].$3 ? FontWeight.w500 : FontWeight.w700,
-                    color: rows[i].$3
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF0F172A),
-                    height: 1.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          ],
         ],
       ],
-    ],
-  );
+    );
+  }
 }
 
 class _TagChipGroup extends StatelessWidget {
@@ -1380,23 +1541,25 @@ class _TagChipGroup extends StatelessWidget {
   final Color fgColor;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          _IconSquircle(icon: icon, color: tint, size: 32, iconSize: 16),
-          const SizedBox(width: 10),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _IconSquircle(icon: icon, color: tint, size: 32, iconSize: 16),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: wm.textPrimary,
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       const SizedBox(height: 10),
       Wrap(
         spacing: 7,
@@ -1423,6 +1586,7 @@ class _TagChipGroup extends StatelessWidget {
       ),
     ],
   );
+  }
 }
 
 class _IconSquircle extends StatelessWidget {
@@ -1452,281 +1616,477 @@ class _IconSquircle extends StatelessWidget {
 
 class _ProfileHeroCard extends StatelessWidget {
   const _ProfileHeroCard({
-    required this.initials,
     required this.name,
     required this.email,
+    required this.completedTasks,
+    required this.totalTasks,
+    required this.streakDays,
+    required this.isVerified,
+    required this.onEdit,
+    required this.onPickPhoto,
+    this.avatarUrl,
     this.headline,
     this.location,
     this.completionPercentage,
     this.isKhmer = false,
-    required this.onEdit,
   });
 
-  final String initials;
   final String name;
+  final String? avatarUrl;
   final String email;
   final String? headline;
   final String? location;
   final int? completionPercentage;
+  final int completedTasks;
+  final int totalTasks;
+  final int streakDays;
+  final bool isVerified;
   final bool isKhmer;
   final VoidCallback onEdit;
+  final VoidCallback onPickPhoto;
 
   @override
-  Widget build(BuildContext context) => Container(
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF5B4DFF), Color(0xFF6D28D9)],
-      ),
-      borderRadius: BorderRadius.circular(28),
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFF5B4DFF).withValues(alpha: 0.28),
-          blurRadius: 24,
-          offset: const Offset(0, 12),
-        ),
-      ],
-    ),
-    child: Stack(
-      children: [
-        Positioned(
-          right: -34,
-          top: -34,
-          child: Container(
-            width: 140,
-            height: 140,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.08),
-            ),
-          ),
-        ),
-        Positioned(
-          left: -28,
-          bottom: -44,
-          child: Container(
-            width: 110,
-            height: 110,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.06),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Container(
-                        width: 66,
-                        height: 66,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.45),
-                            width: 3,
-                          ),
-                        ),
-                        child: Text(
-                          initials,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF5B4DFF),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        right: -1,
-                        bottom: -1,
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF10B981),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
-                          child: const Icon(
-                            CupertinoIcons.checkmark_alt,
-                            size: 12,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.35,
-                          ),
-                        ),
-                        if (headline != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            headline!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFFA5F3FC),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 3),
-                        Text(
-                          email,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.82),
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (completionPercentage != null) ...[
-                const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: (completionPercentage! / 100).clamp(0.05, 1.0),
-                    minHeight: 4,
-                    backgroundColor: Colors.white.withValues(alpha: 0.16),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFF67E8F9),
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    final hasPhoto = avatarUrl != null && avatarUrl!.trim().isNotEmpty;
+    final pct = (completionPercentage ?? 0).clamp(0, 100);
+
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: wm.cardDecoration(radius: 26, borderWidth: 1.2),
+      child: Stack(
+        children: [
+          // Top Studio Cover Banner + Status pill
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 92,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: wm.isDark
+                          ? const [
+                              Color(0xFF312E81),
+                              Color(0xFF4C1D95),
+                              Color(0xFF1E1B4B),
+                            ]
+                          : const [
+                              Color(0xFF4F46E5),
+                              Color(0xFF6366F1),
+                              Color(0xFF7C3AED),
+                            ],
                     ),
                   ),
                 ),
-              ],
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  Container(
+                Positioned(
+                  right: -24,
+                  top: -28,
+                  child: Container(
+                    width: 116,
+                    height: 116,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.1),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 38,
+                  bottom: -36,
+                  child: Container(
+                    width: 96,
+                    height: 96,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 12,
+                  right: 14,
+                  child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 6,
+                      horizontal: 10,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
+                      color: Colors.black.withValues(alpha: 0.24),
                       borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.22),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          location != null
-                              ? CupertinoIcons.location_solid
-                              : CupertinoIcons.checkmark_seal_fill,
-                          size: 14,
-                          color: Colors.white,
+                          isVerified
+                              ? CupertinoIcons.checkmark_seal_fill
+                              : CupertinoIcons.sparkles,
+                          size: 13,
+                          color: isVerified
+                              ? const Color(0xFF6EE7B7)
+                              : const Color(0xFFA5F3FC),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
+                        Text(
+                          isVerified
+                              ? (isKhmer ? 'បានផ្ទៀងផ្ទាត់' : 'Synced Workspace')
+                              : (isKhmer ? 'កំពុងរៀបចំ' : 'Workspace Setup'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Overlapping avatar & studio identity body
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 52, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    UserAvatar(
+                      name: name,
+                      avatarUrl: avatarUrl,
+                      size: 82,
+                      fontSize: 28,
+                      borderColor: wm.bgElevated,
+                      borderWidth: 3.5,
+                      showShadow: true,
+                      showCameraBadge: true,
+                      onTap: onPickPhoto,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomRight,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.end,
+                          children: [
+                            OutlinedButton.icon(
+                              key: const ValueKey('manage-profile-photo-button'),
+                              onPressed: onPickPhoto,
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                backgroundColor: wm.bgSubtle,
+                                foregroundColor: wm.textPrimary,
+                                side: BorderSide(color: wm.border),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: Icon(
+                                CupertinoIcons.camera_fill,
+                                size: 14,
+                                color: wm.brandForeground,
+                              ),
+                              label: Text(
+                                hasPhoto
+                                    ? (isKhmer ? 'ប្តូររូបភាព' : 'Change photo')
+                                    : (isKhmer ? 'បន្ថែមរូបភាព' : 'Add photo'),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            FilledButton.icon(
+                              onPressed: onEdit,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 38),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                backgroundColor: wm.brand,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: const Icon(CupertinoIcons.pencil, size: 14),
+                              label: Text(
+                                isKhmer ? 'កែប្រែប្រវត្តិរូប' : 'Edit profile',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: wm.textPrimary,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                if (headline != null && headline!.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    headline!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: wm.brandForeground,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          CupertinoIcons.mail,
+                          size: 13,
+                          color: wm.textMuted,
+                        ),
+                        const SizedBox(width: 5),
                         Flexible(
                           child: Text(
-                            location ??
-                                (isKhmer ? 'គណនីផ្ទាល់ខ្លួន' : 'Personal Account'),
+                            email,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: wm.textMuted,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  if (completionPercentage != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        isKhmer
-                            ? 'ប្រវត្តិរូប $completionPercentage%'
-                            : 'Profile $completionPercentage%',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                    if (location != null && location!.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: wm.bgSubtle,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: wm.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              CupertinoIcons.location_solid,
+                              size: 11,
+                              color: wm.infoFg,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                location!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: wm.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  FilledButton.tonal(
-                    onPressed: onEdit,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 42),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // 3-Column Bento Snapshot Strip
+                Row(
+                  children: [
+                    Expanded(
+                      child: _HeroStatTile(
+                        icon: CupertinoIcons.check_mark_circled_solid,
+                        color: wm.successFg,
+                        value: '$completedTasks/$totalTasks',
+                        label: isKhmer ? 'កិច្ចការសម្រេច' : 'Tasks Done',
                       ),
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF4338CA),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _HeroStatTile(
+                        icon: CupertinoIcons.flame_fill,
+                        color: wm.warningFg,
+                        value: '${streakDays}d',
+                        label: isKhmer ? 'ថ្ងៃបន្តបន្ទាប់' : 'Day Streak',
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(CupertinoIcons.pencil, size: 16),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            isKhmer ? 'កែប្រែប្រវត្តិរូប' : 'Edit profile',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _HeroStatTile(
+                        icon: CupertinoIcons.chart_pie_fill,
+                        color: wm.brandForeground,
+                        value: '$pct%',
+                        label: isKhmer ? 'ភាពពេញលេញ' : 'Completion',
+                      ),
+                    ),
+                  ],
+                ),
+                if (completionPercentage != null) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: (pct / 100).clamp(0.05, 1.0),
+                      minHeight: 5,
+                      backgroundColor: wm.bgMuted,
+                      valueColor: AlwaysStoppedAnimation<Color>(wm.brand),
                     ),
                   ),
                 ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroStatTile extends StatelessWidget {
+  const _HeroStatTile({
+    required this.icon,
+    required this.color,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: wm.subtleDecoration(radius: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 13, color: color),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: wm.textPrimary,
+                  ),
+                ),
               ),
             ],
           ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: wm.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ManageFilterChip extends StatelessWidget {
+  const _ManageFilterChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Material(
+      color: selected ? wm.brandSoftBg : wm.bgElevated,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? wm.brand : wm.border,
+              width: selected ? 1.4 : 1.0,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              color: selected ? wm.brandForeground : wm.textSecondary,
+            ),
+          ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _InfoBanner extends StatelessWidget {
@@ -1743,45 +2103,50 @@ class _InfoBanner extends StatelessWidget {
   final String subtitle;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: color.withValues(alpha: 0.2)),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _IconSquircle(icon: icon, color: color),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: Color(0xFF475569),
-                ),
-              ),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: wm.isDark ? 0.14 : 0.08),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: color.withValues(alpha: wm.isDark ? 0.35 : 0.2),
         ),
-      ],
-    ),
-  );
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _IconSquircle(icon: icon, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: wm.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: wm.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SheetDetailRow extends StatelessWidget {
@@ -1791,28 +2156,219 @@ class _SheetDetailRow extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Text(
-        label,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF64748B),
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Row(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: wm.textMuted,
+          ),
         ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Text(
-          value,
-          textAlign: TextAlign.end,
-          style: const TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF0F172A),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: wm.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ThemeOptionCard extends StatelessWidget {
+  const _ThemeOptionCard({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.previewBg,
+    required this.previewCard,
+    required this.previewText,
+    required this.selected,
+    required this.onTap,
+    this.splitPreview = false,
+  });
+
+  final String id;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color previewBg;
+  final Color previewCard;
+  final Color previewText;
+  final bool splitPreview;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        key: ValueKey('theme-option-$id'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: selected ? wm.brandSoftBg : wm.bgSubtle,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? wm.brandSoftBorder : wm.border,
+              width: selected ? 1.6 : 1.1,
+            ),
+          ),
+          child: Row(
+            children: [
+              // Mini visual preview swatch
+              Container(
+                width: 48,
+                height: 40,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: previewBg,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: wm.borderStrong, width: 1),
+                ),
+                child: splitPreview
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              color: const Color(0xFFF3F5FA),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                CupertinoIcons.sun_max_fill,
+                                size: 12,
+                                color: Color(0xFFF59E0B),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Container(
+                              color: const Color(0xFF080C16),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                CupertinoIcons.moon_fill,
+                                size: 12,
+                                color: Color(0xFFA5B4FC),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Stack(
+                        children: [
+                          Positioned(
+                            left: 6,
+                            right: 6,
+                            top: 8,
+                            bottom: 6,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: previewCard,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 4,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    height: 4,
+                                    width: 18,
+                                    decoration: BoxDecoration(
+                                      color: previewText,
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Container(
+                                    height: 3,
+                                    width: 12,
+                                    decoration: BoxDecoration(
+                                      color: previewText.withValues(alpha: 0.4),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          icon,
+                          size: 14,
+                          color: selected ? wm.brandForeground : wm.textMuted,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: selected
+                                  ? wm.brandForeground
+                                  : wm.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: wm.textMuted,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                selected
+                    ? CupertinoIcons.checkmark_alt_circle_fill
+                    : CupertinoIcons.circle,
+                size: 20,
+                color: selected ? wm.brandForeground : wm.borderStrong,
+              ),
+            ],
           ),
         ),
       ),
-    ],
-  );
+    );
+  }
 }

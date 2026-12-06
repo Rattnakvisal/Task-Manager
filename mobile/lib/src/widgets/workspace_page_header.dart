@@ -26,6 +26,7 @@ class WorkspacePageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -42,7 +43,9 @@ class WorkspacePageHeader extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: eyebrowColor.withValues(alpha: 0.08),
+                      color: eyebrowColor.withValues(
+                        alpha: wm.isDark ? 0.22 : 0.09,
+                      ),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Row(
@@ -52,7 +55,7 @@ class WorkspacePageHeader extends StatelessWidget {
                           width: 4.5,
                           height: 4.5,
                           decoration: BoxDecoration(
-                            color: eyebrowColor,
+                            color: wm.isDark ? wm.brandForeground : eyebrowColor,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -66,7 +69,9 @@ class WorkspacePageHeader extends StatelessWidget {
                               fontSize: 9.5,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
-                              color: eyebrowColor,
+                              color: wm.isDark
+                                  ? wm.brandForeground
+                                  : eyebrowColor,
                             ),
                           ),
                         ),
@@ -81,10 +86,10 @@ class WorkspacePageHeader extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF1B1D28),
+                            color: wm.textPrimary,
                             letterSpacing: -0.6,
                             height: 1.15,
                           ),
@@ -101,10 +106,10 @@ class WorkspacePageHeader extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w400,
-                      color: Color(0xFF8E95A5),
+                      color: wm.textMuted,
                       height: 1.3,
                     ),
                   ),
@@ -141,6 +146,7 @@ class WorkspaceHeaderCircleButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasBadge = badgeCount > 0;
+    final wm = context.wm;
     return BouncingInteractive(
       onTap: onTap,
       scaleFactor: 0.92,
@@ -148,16 +154,10 @@ class WorkspaceHeaderCircleButton extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: wm.bgElevated,
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF1B1D28).withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          border: Border.all(color: wm.borderStrong, width: 1),
+          boxShadow: wm.softShadow,
         ),
         child: Stack(
           clipBehavior: Clip.none,
@@ -165,7 +165,7 @@ class WorkspaceHeaderCircleButton extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: const Color(0xFF1B1D28),
+              color: wm.textPrimary,
               size: 19,
               semanticLabel: semanticLabel,
             ),
@@ -182,7 +182,7 @@ class WorkspaceHeaderCircleButton extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: const Color(0xFFFF3B30),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: Colors.white, width: 1.5),
+                    border: Border.all(color: wm.bgElevated, width: 1.5),
                   ),
                   child: Center(
                     child: Text(

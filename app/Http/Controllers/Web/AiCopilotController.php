@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AiChatMessage;
 use App\Models\Task;
 use App\Services\AiTaskCopilotService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -231,19 +232,24 @@ class AiCopilotController extends Controller
         if (($result['action_type'] ?? null) === 'task_draft' && is_array($result['action_data'] ?? null)) {
             $draftId = (string) Str::uuid();
             $expiresAt = now()->addMinutes(15);
-            $drafts = collect($request->session()->get('ai_task_drafts', []))
-                ->filter(fn ($draft) => is_array($draft) && ($draft['expires_at'] ?? 0) > now()->timestamp)
-                ->take(-9)
-                ->all();
 
             $result['action_data']['draft_id'] = $draftId;
             $result['action_data']['expires_at'] = $expiresAt->toIso8601String();
-            $drafts[$draftId] = [
-                'payload' => $result['action_data'],
-                'message_id' => $result['message_id'] ?? null,
-                'expires_at' => $expiresAt->timestamp,
-            ];
-            $request->session()->put('ai_task_drafts', $drafts);
+            $result['action_data']['expires_at_ts'] = $expiresAt->timestamp;
+
+            if ($request->hasSession()) {
+                $drafts = collect($request->session()->get('ai_task_drafts', []))
+                    ->filter(fn ($draft) => is_array($draft) && ($draft['expires_at'] ?? 0) > now()->timestamp)
+                    ->take(-9)
+                    ->all();
+
+                $drafts[$draftId] = [
+                    'payload' => $result['action_data'],
+                    'message_id' => $result['message_id'] ?? null,
+                    'expires_at' => $expiresAt->timestamp,
+                ];
+                $request->session()->put('ai_task_drafts', $drafts);
+            }
 
             if (! empty($result['message_id'])) {
                 AiChatMessage::where('id', $result['message_id'])
@@ -252,19 +258,62 @@ class AiCopilotController extends Controller
             }
         }
 
-        return response()->json($result);
+        // Released Android clients read reply; Web uses message.
+        return response()->json([...$result, 'reply' => $result['message']]);
     }
 
     /**
-     * Confirm a previously generated draft. The session payload is authoritative;
-     * no task fields are accepted from the browser.
+     * Confirm a previously generated draft. Supports both session-backed web
+     * requests and stateless mobile API requests via persisted chat messages.
      */
     public function confirmDraft(Request $request, string $draftId): JsonResponse
     {
         abort_unless(Str::isUuid($draftId), 404);
 
-        $drafts = $request->session()->get('ai_task_drafts', []);
-        $stored = $drafts[$draftId] ?? null;
+        $existingTask = $request->user()->tasks()->where('ai_request_id', $draftId)->first();
+        if ($existingTask) {
+            $actionData = $this->aiService->confirmedTaskActionData($existingTask, []);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Task created successfully.',
+                'action_type' => 'task_created',
+                'action_data' => $actionData,
+            ]);
+        }
+
+        $stored = null;
+        $hasSession = $request->hasSession();
+        $drafts = $hasSession ? $request->session()->get('ai_task_drafts', []) : [];
+        if (is_array($drafts[$draftId] ?? null) && is_array($drafts[$draftId]['payload'] ?? null)) {
+            $stored = $drafts[$draftId];
+        } else {
+            $draftMessage = AiChatMessage::query()
+                ->where('user_id', $request->user()->id)
+                ->where('action_type', 'task_draft')
+                ->latest('id')
+                ->limit(30)
+                ->get()
+                ->first(fn (AiChatMessage $msg) => ($msg->action_data['draft_id'] ?? null) === $draftId);
+
+            if ($draftMessage && is_array($draftMessage->action_data)) {
+                $expiresTs = $draftMessage->action_data['expires_at_ts'] ?? null;
+                if ($expiresTs === null && ! empty($draftMessage->action_data['expires_at'])) {
+                    try {
+                        $expiresTs = Carbon::parse($draftMessage->action_data['expires_at'])->timestamp;
+                    } catch (\Throwable) {
+                        $expiresTs = 0;
+                    }
+                }
+
+                $stored = [
+                    'payload' => $draftMessage->action_data,
+                    'message_id' => $draftMessage->id,
+                    'expires_at' => (int) ($expiresTs ?? 0),
+                ];
+            }
+        }
+
         if (! is_array($stored) || ! is_array($stored['payload'] ?? null)) {
             return response()->json([
                 'success' => false,
@@ -273,8 +322,10 @@ class AiCopilotController extends Controller
         }
 
         if (($stored['expires_at'] ?? 0) < now()->timestamp) {
-            unset($drafts[$draftId]);
-            $request->session()->put('ai_task_drafts', $drafts);
+            if ($hasSession) {
+                unset($drafts[$draftId]);
+                $request->session()->put('ai_task_drafts', $drafts);
+            }
 
             return response()->json([
                 'success' => false,
@@ -423,7 +474,7 @@ class AiCopilotController extends Controller
         return response()->json([
             'success' => true,
             'provider' => 'Google Gemini',
-            'model' => config('services.gemini.model', 'gemini-3.8-flash'),
+            'model' => $this->aiService->configuredGeminiModel(),
             // A configured key is not proof of network connectivity or provider health.
             'status' => $hasKey ? 'configured' : 'fallback_only',
             'context_window' => config('services.gemini.context_window', '1,048,576 tokens'),

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class ProfileController extends Controller
 {
@@ -105,5 +106,45 @@ class ProfileController extends Controller
 
         return redirect()->to(route('profile.edit').'#'.$section)
             ->with('success', ucfirst($section).' information has been updated.');
+    }
+
+    public function updateAvatar(Request $request, WorkspaceOnboardingService $onboarding): RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'avatar' => 'nullable|file|mimes:jpg,jpeg,png,webp,gif|max:4096',
+            'avatar_data' => 'nullable|string|max:5500000',
+        ]);
+
+        $validator->after(function ($validator) use ($request) {
+            if (! $request->hasFile('avatar') && ! filled($request->input('avatar_data'))) {
+                $validator->errors()->add('avatar', 'Please select a profile photo to upload.');
+            }
+        });
+
+        if ($validator->fails()) {
+            return redirect()->route('profile.edit')
+                ->withErrors($validator);
+        }
+
+        try {
+            $input = $request->hasFile('avatar')
+                ? $request->file('avatar')
+                : $request->string('avatar_data')->toString();
+            $onboarding->storeAvatar($request->user(), $input);
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('profile.edit')
+                ->withErrors(['avatar' => $e->getMessage()]);
+        }
+
+        return redirect()->route('profile.edit')
+            ->with('success', 'Profile photo updated.');
+    }
+
+    public function destroyAvatar(Request $request, WorkspaceOnboardingService $onboarding): RedirectResponse
+    {
+        $onboarding->removeAvatar($request->user());
+
+        return redirect()->route('profile.edit')
+            ->with('success', 'Profile photo removed.');
     }
 }

@@ -12,10 +12,18 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
-<body class="task-manager-ui min-h-screen bg-[#f6f8fc] text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 {{ request()->routeIs('dashboard', 'home') ? 'dashboard-page' : '' }} {{ request()->routeIs('tasks.show') ? 'task-details-page' : '' }}">
+@php
+    $currentUser = auth()->user();
+    $userSyncProfile = $currentUser?->profile;
+    $userAvatarData = $userSyncProfile?->avatar_data;
+@endphp
+<body
+    data-authenticated="{{ $currentUser ? 'true' : 'false' }}"
+    data-synced-lang="{{ $userSyncProfile?->preferred_language ?? '' }}"
+    data-synced-theme="{{ $userSyncProfile?->preferred_theme ?? '' }}"
+    class="task-manager-ui min-h-screen bg-[#f6f8fc] text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 {{ request()->routeIs('dashboard', 'home') ? 'dashboard-page' : '' }} {{ request()->routeIs('tasks.show') ? 'task-details-page' : '' }}">
 
     @php
-        $currentUser = auth()->user();
         $headerInitials = $currentUser
             ? collect(preg_split('/\s+/', trim($currentUser->name)))
                 ->filter()
@@ -47,7 +55,7 @@
 
         $webIconTones = [
             'layout-dashboard' => 'indigo', 'kanban' => 'cyan', 'project' => 'violet',
-            'calendar' => 'rose', 'flag' => 'amber', 'analytics' => 'emerald', 'bell' => 'rose', 'user' => 'sky',
+            'calendar' => 'rose', 'flag' => 'amber', 'timer' => 'indigo', 'analytics' => 'emerald', 'bell' => 'rose', 'user' => 'sky',
         ];
         $navItems = [
             [
@@ -89,6 +97,14 @@
                 'icon' => 'flag',
                 'group' => 'Workspace',
                 'active' => request()->routeIs('priority'),
+            ],
+            [
+                'label' => 'Focus Mode',
+                'key' => 'focus_mode',
+                'route' => 'focus',
+                'icon' => 'timer',
+                'group' => 'Workspace',
+                'active' => request()->routeIs('focus'),
             ],
             [
                 'label' => 'Analytics',
@@ -364,7 +380,11 @@
                 <div class="flex items-center gap-2 rounded-xl px-2 py-2">
                     <a href="{{ route('profile.edit') }}" class="group flex min-w-0 flex-1 items-center gap-3 rounded-lg" title="Open My Profile">
                         <span class="sidebar-user-avatar">
-                            {{ $headerInitials ?: 'WM' }}
+                            @if ($userAvatarData)
+                                <img src="{{ $userAvatarData }}" alt="{{ $currentUser->name }}" class="h-full w-full object-cover">
+                            @else
+                                {{ $headerInitials ?: 'WM' }}
+                            @endif
                         </span>
 
                         <span class="sidebar-label min-w-0 flex-1">
@@ -465,6 +485,8 @@
                                 Calendar
                             @elseif(request()->routeIs('priority'))
                                 Priority
+                            @elseif(request()->routeIs('focus'))
+                                <span data-i18n="focus_mode">Focus Mode</span>
                             @elseif(request()->routeIs('projects'))
                                 Projects
                             @elseif(request()->routeIs('analytics'))
@@ -661,7 +683,13 @@
                                 </div>
                             </div>
                         </div>
-                        <a href="{{ route('profile.edit') }}" class="header-avatar" aria-label="Open your WorkMind profile" title="My Profile">{{ $headerInitials ?: 'WM' }}</a>
+                        <a href="{{ route('profile.edit') }}" class="header-avatar" aria-label="Open your WorkMind profile" title="My Profile">
+                            @if ($userAvatarData)
+                                <img src="{{ $userAvatarData }}" alt="{{ $currentUser->name }}" class="h-full w-full object-cover">
+                            @else
+                                {{ $headerInitials ?: 'WM' }}
+                            @endif
+                        </a>
                         @else
                         <a href="{{ route('login') }}" class="hidden h-10 items-center justify-center rounded-xl px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-100 hover:text-blue-600 sm:inline-flex dark:text-slate-300 dark:hover:bg-slate-800">
                             Sign in
@@ -1539,6 +1567,16 @@
                         <span data-i18n="priority">Priority</span>
                     </span>
                     <kbd class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 dark:border-slate-700 dark:bg-slate-800">G P</kbd>
+                </a>
+
+                <a href="{{ route('focus') }}" class="cmd-item flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-800 transition dark:text-slate-200">
+                    <span class="flex items-center gap-3">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                            <x-icon name="timer" class="h-4 w-4" />
+                        </span>
+                        <span data-i18n="focus_mode">Focus Mode</span>
+                    </span>
+                    <kbd class="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-mono text-slate-400 dark:border-slate-700 dark:bg-slate-800">G F</kbd>
                 </a>
 
                 <a href="{{ route('analytics') }}" class="cmd-item flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-800 transition dark:text-slate-200">

@@ -2,7 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../state/app_state.dart';
+import '../theme/workmind_theme.dart';
 import 'motion.dart';
+import 'user_avatar.dart';
 
 /// Top header shared by the Home and Profile views so navigation between
 /// tabs keeps the greeting bar and notification bell aligned cleanly.
@@ -11,11 +13,13 @@ class WorkspaceHomeHeader extends StatelessWidget {
     super.key,
     required this.state,
     required this.onOpenNotifications,
+    this.onOpenNova,
     this.bellKey,
   });
 
   final AppState state;
   final VoidCallback onOpenNotifications;
+  final VoidCallback? onOpenNova;
   final Key? bellKey;
 
   @override
@@ -27,43 +31,21 @@ class WorkspaceHomeHeader extends StatelessWidget {
         .where((part) => part.isNotEmpty)
         .toList();
     final displayName = parts.isNotEmpty ? parts.first : 'Chun';
-    final initial = parts.isNotEmpty ? parts.first[0].toUpperCase() : 'C';
     final isKhmer = state.isKhmer;
+    final wm = context.wm;
     final badgeCount = state.unreadAlertCount + state.unreadReminderCount;
     final hasBellActivity = badgeCount > 0;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.25),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            border: Border.all(color: Colors.white, width: 2),
-          ),
-          child: Center(
-            child: Text(
-              initial,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
+        UserAvatar(
+          name: user?.name ?? displayName,
+          avatarUrl: user?.profile.avatarUrl,
+          size: 48,
+          fontSize: 20,
+          gradientColors: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
+          showShadow: true,
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -77,10 +59,10 @@ class WorkspaceHomeHeader extends StatelessWidget {
                       isKhmer ? 'សួស្តី $displayName' : 'Hello, $displayName',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 21,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF0F172A),
+                        color: wm.textPrimary,
                         letterSpacing: -0.4,
                       ),
                     ),
@@ -96,16 +78,49 @@ class WorkspaceHomeHeader extends StatelessWidget {
                     : 'Plan · Organize · Get Things Done',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
-                  color: Color(0xFF64748B),
+                  color: wm.textMuted,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 12),
+        if (onOpenNova != null) ...[
+          const SizedBox(width: 8),
+          BouncingInteractive(
+            key: const ValueKey('home-nova-ai-button'),
+            onTap: onOpenNova!,
+            scaleFactor: 0.92,
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF5B4DFF), Color(0xFF7C3AED)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF5B4DFF).withValues(alpha: 0.28),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(
+                CupertinoIcons.sparkles,
+                color: Colors.white,
+                size: 20,
+                semanticLabel: 'Open Nova AI',
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(width: 8),
         BouncingInteractive(
           key: bellKey,
           onTap: onOpenNotifications,
@@ -114,16 +129,10 @@ class WorkspaceHomeHeader extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: wm.bgElevated,
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+              border: Border.all(color: wm.borderStrong, width: 1),
+              boxShadow: wm.softShadow,
             ),
             child: Stack(
               clipBehavior: Clip.none,
@@ -133,7 +142,7 @@ class WorkspaceHomeHeader extends StatelessWidget {
                   hasBellActivity
                       ? CupertinoIcons.bell_fill
                       : CupertinoIcons.bell,
-                  color: const Color(0xFF1E293B),
+                  color: wm.textPrimary,
                   size: 21,
                   semanticLabel: isKhmer
                       ? 'បើកការជូនដំណឹង'
@@ -152,7 +161,7 @@ class WorkspaceHomeHeader extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: const Color(0xFFFF3B30),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: Colors.white, width: 1.5),
+                        border: Border.all(color: wm.bgElevated, width: 1.5),
                       ),
                       child: Center(
                         child: Text(

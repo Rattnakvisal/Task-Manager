@@ -6,7 +6,6 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
-use Throwable;
 
 class SecurityHeaders
 {
@@ -50,17 +49,10 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        $user = null;
-        try {
-            $user = $request->user();
-        } catch (Throwable) {
-            // Database might be initializing or credentials pending reset
-        }
-
-        if ($user || $request->routeIs('login', 'register')) {
-            $response->headers->set('Cache-Control', 'no-store, private');
-            $response->headers->set('Pragma', 'no-cache');
-        }
+        // Dynamic pages contain session/CSRF state; API responses change as
+        // tasks and preferences sync. Only static assets get public caching.
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('Pragma', 'no-cache');
 
         return $response;
     }

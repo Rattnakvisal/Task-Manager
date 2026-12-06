@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app.dart';
 import '../state/app_state.dart';
+import '../utils/app_strings.dart';
 
 class AnalyticsView extends StatelessWidget {
   const AnalyticsView({super.key, required this.state});
@@ -9,6 +10,12 @@ class AnalyticsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
+    final isKm = state.isKhmer;
+    final titleColor = wm.textPrimary;
+    final subColor = wm.textMuted;
+    final borderColor = wm.border;
+
     final tasks = state.tasks;
     final total = tasks.length;
     final completed = tasks.where((t) => t.completed).length;
@@ -43,9 +50,9 @@ class AnalyticsView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 5),
-                const Text(
-                  'PRODUCTIVITY INSIGHTS',
-                  style: TextStyle(
+                Text(
+                  wmText(isKm, 'PRODUCTIVITY INSIGHTS', 'ការវិភាគផលិតភាព'),
+                  style: const TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.8,
@@ -56,23 +63,27 @@ class AnalyticsView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Analytics',
+          Text(
+            wmText(isKm, 'Analytics', 'ស្ថិតិ'),
             style: TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1B1D28),
+              color: titleColor,
               letterSpacing: -0.6,
               height: 1.15,
             ),
           ),
           const SizedBox(height: 3),
-          const Text(
-            'Performance & completion trends',
+          Text(
+            wmText(
+              isKm,
+              'Performance & completion trends',
+              'ការអនុវត្ត និងទំនោរនៃការបំពេញការងារ',
+            ),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w400,
-              color: Color(0xFF8E95A5),
+              color: subColor,
               height: 1.3,
             ),
           ),
@@ -175,12 +186,12 @@ class AnalyticsView extends StatelessWidget {
           const SizedBox(height: 24),
 
           // Priority Breakdown Section
-          const Text(
-            'Priority Breakdown',
+          Text(
+            wmText(isKm, 'Priority Breakdown', 'ការបែងចែកតាមអាទិភាព'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1B1D28),
+              color: titleColor,
             ),
           ),
           const SizedBox(height: 12),
@@ -188,28 +199,34 @@ class AnalyticsView extends StatelessWidget {
             children: [
               Expanded(
                 child: _buildPriorityChip(
+                  wm,
                   'High',
                   high,
-                  const Color(0xFFEF4444),
-                  const Color(0xFFFEE2E2),
+                  wm.priorityFg('high'),
+                  wm.priorityBg('high'),
+                  wm.priorityBorder('high'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _buildPriorityChip(
+                  wm,
                   'Medium',
                   medium,
-                  const Color(0xFFD97706),
-                  const Color(0xFFFEF3C7),
+                  wm.priorityFg('medium'),
+                  wm.priorityBg('medium'),
+                  wm.priorityBorder('medium'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _buildPriorityChip(
+                  wm,
                   'Low',
                   low,
-                  const Color(0xFF10B981),
-                  const Color(0xFFD1FAE5),
+                  wm.priorityFg('low'),
+                  wm.priorityBg('low'),
+                  wm.priorityBorder('low'),
                 ),
               ),
             ],
@@ -217,59 +234,100 @@ class AnalyticsView extends StatelessWidget {
           const SizedBox(height: 24),
 
           // Status Distribution Cards
-          const Text(
-            'Status Distribution',
+          Text(
+            wmText(isKm, 'Status Distribution', 'ការបែងចែកតាមស្ថានភាព'),
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1B1D28),
+              color: titleColor,
             ),
           ),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFF0F2F8), width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
+            decoration: wm.cardDecoration(radius: 20, borderWidth: 1.2),
             child: Column(
               children: [
                 _buildStatusRow(
+                  wm,
                   'To Do',
                   pending,
                   total,
-                  const Color(0xFF3864ED),
+                  wm.infoFg,
                   Icons.radio_button_unchecked_rounded,
                 ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Divider(height: 1, color: Color(0xFFF0F2F8)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Divider(height: 1, color: borderColor),
                 ),
                 _buildStatusRow(
+                  wm,
                   'In Progress',
                   inProgress,
                   total,
-                  const Color(0xFFF59E0B),
+                  wm.warningFg,
                   Icons.play_arrow_outlined,
                 ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Divider(height: 1, color: Color(0xFFF0F2F8)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Divider(height: 1, color: borderColor),
                 ),
                 _buildStatusRow(
+                  wm,
                   'Completed',
                   completed,
                   total,
-                  const Color(0xFF10B981),
+                  wm.successFg,
                   Icons.check_circle_outline_rounded,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: wm.cardDecoration(radius: 20, borderWidth: 1.2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        wmText(isKm, 'Synced Streak', 'Streak សម្រេចបាន'),
+                        style: TextStyle(fontSize: 12, color: subColor),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${state.streak.streakCount} 🔥',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: titleColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        wmText(isKm, 'Focus Time', 'ពេលវេលាផ្តោត'),
+                        style: TextStyle(fontSize: 12, color: subColor),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${state.syncedTotalFocusMinutes}m',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: titleColor,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -280,25 +338,16 @@ class AnalyticsView extends StatelessWidget {
   }
 
   Widget _buildPriorityChip(
+    WorkMindColors wm,
     String label,
     int count,
     Color color,
     Color bg,
+    Color pillBorder,
   ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFF0F2F8), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: wm.cardDecoration(radius: 18, borderWidth: 1.2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -307,6 +356,7 @@ class AnalyticsView extends StatelessWidget {
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: pillBorder, width: 0.8),
             ),
             child: Text(
               label,
@@ -320,18 +370,18 @@ class AnalyticsView extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             '$count',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1B1D28),
+              color: wm.textPrimary,
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
+          Text(
             'tasks',
             style: TextStyle(
               fontSize: 11,
-              color: Color(0xFF8E95A5),
+              color: wm.textMuted,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -341,6 +391,7 @@ class AnalyticsView extends StatelessWidget {
   }
 
   Widget _buildStatusRow(
+    WorkMindColors wm,
     String label,
     int count,
     int total,
@@ -353,7 +404,7 @@ class AnalyticsView extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
+            color: color.withValues(alpha: wm.isDark ? 0.18 : 0.12),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(icon, color: color, size: 20),
@@ -368,18 +419,18 @@ class AnalyticsView extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF1B1D28),
+                      color: wm.textPrimary,
                     ),
                   ),
                   Text(
                     '$count (${(ratio * 100).toInt()}%)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF8E95A5),
+                      color: wm.textMuted,
                     ),
                   ),
                 ],
@@ -391,7 +442,7 @@ class AnalyticsView extends StatelessWidget {
                   value: ratio,
                   minHeight: 6,
                   color: color,
-                  backgroundColor: const Color(0xFFF1F5F9),
+                  backgroundColor: wm.bgMuted,
                 ),
               ),
             ],

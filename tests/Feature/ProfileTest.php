@@ -2,6 +2,8 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
 
@@ -184,4 +186,98 @@ test('users can choose multiple profile areas and unselected tabs stay hidden', 
     expect($response->getContent())->toMatch('/data-profile-tab="work"[^>]+class="profile-tab inline-flex/')
         ->toMatch('/data-profile-tab="study"[^>]+class="profile-tab inline-flex/')
         ->toMatch('/data-profile-tab="other"[^>]+class="profile-tab hidden/');
+});
+
+test('web users can upload, view, and remove a profile photo', function () {
+    $user = User::factory()->create(['name' => 'Sreyneang Chan']);
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAADklEQVR4AWP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==');
+    $file = UploadedFile::fake()->createWithContent('avatar.png', $png);
+
+    $this->actingAs($user)
+        ->post(route('profile.avatar.update'), [
+            'avatar' => $file,
+        ])
+        ->assertRedirect(route('profile.edit'))
+        ->assertSessionHas('success');
+
+    $avatarData = $user->profile()->first()?->avatar_data;
+    expect($avatarData)->toBeString()->toStartWith('data:image/');
+
+    $this->actingAs($user)
+        ->get(route('profile.edit'))
+        ->assertOk()
+        ->assertSee('Change photo')
+        ->assertSee($avatarData, false);
+
+    $this->actingAs($user)
+        ->delete(route('profile.avatar.destroy'))
+        ->assertRedirect(route('profile.edit'))
+        ->assertSessionHas('success');
+
+    expect($user->profile()->first()?->avatar_data)->toBeNull();
+});
+
+test('mobile users can upload, sync, and remove a profile photo via API', function () {
+    $user = User::factory()->create(['name' => 'Mobile Member']);
+    Sanctum::actingAs($user);
+
+    $pngDataUri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAADklEQVR4AWP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
+
+    $this->postJson('/api/mobile/profile/avatar', [
+        'avatar_data' => $pngDataUri,
+    ])->assertOk()
+        ->assertJsonPath('message', 'Profile photo updated.');
+
+    $avatarUrl = $this->getJson('/api/mobile/me')
+        ->assertOk()
+        ->json('user.profile.avatar_url');
+
+    expect($avatarUrl)->toBeString()->toStartWith('data:image/');
+
+    $this->postJson('/api/mobile/profile/avatar', [
+        'avatar_data' => 'data:image/svg+xml;base64,'.base64_encode('<svg></svg>'),
+    ])->assertStatus(422);
+
+    expect($user->profile()->first()?->avatar_data)->toBe($avatarUrl);
+
+    $this->actingAs($user, 'web')->get(route('profile.edit'))
+        ->assertOk()
+        ->assertSee($avatarUrl, false);
+
+    Sanctum::actingAs($user);
+    $this->deleteJson('/api/mobile/profile/avatar')
+        ->assertOk()
+        ->assertJsonPath('user.profile.avatar_url', null);
+
+    expect($user->profile()->first()?->avatar_data)->toBeNull();
+});
+
+test('profile photo routes require authentication', function () {
+    $this->postJson('/api/mobile/profile/avatar')->assertUnauthorized();
+    $this->deleteJson('/api/mobile/profile/avatar')->assertUnauthorized();
+    $this->post(route('profile.avatar.update'))->assertRedirect(route('login'));
+    $this->delete(route('profile.avatar.destroy'))->assertRedirect(route('login'));
+});
+
+test('mobile photo replacement only updates the signed-in account', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $oldPhoto = 'data:image/png;base64,'.base64_encode('previous photo');
+    $owner->profile()->create(['avatar_data' => $oldPhoto, 'headline' => 'Keep my headline']);
+    $other->profile()->create(['avatar_data' => $oldPhoto]);
+    Sanctum::actingAs($owner);
+
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAADklEQVR4AWP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==');
+    $photo = $this->postJson('/api/mobile/profile/avatar', [
+        'avatar' => UploadedFile::fake()->createWithContent('replacement.png', $png),
+        'user_id' => $other->id,
+    ])->assertOk()->json('user.profile.avatar_url');
+
+    expect($photo)->toStartWith('data:image/')->not->toBe($oldPhoto);
+    expect($owner->profile()->first()->headline)->toBe('Keep my headline');
+    expect($other->profile()->first()->avatar_data)->toBe($oldPhoto);
+
+    $this->deleteJson('/api/mobile/profile/avatar')->assertOk();
+    expect($owner->profile()->first()->avatar_data)->toBeNull();
+    expect($other->profile()->first()->avatar_data)->toBe($oldPhoto);
 });

@@ -36,21 +36,22 @@ class AnimatedTaskbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final disableMotion =
         MediaQuery.disableAnimationsOf(context) || isRunningInTest;
+    final wm = context.wm;
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.88),
-        border: const Border(
+        color: wm.navGlassBg,
+        border: Border(
           top: BorderSide(
-            color: Color(0x1F000000), // iOS 0.5px hairline top border
-            width: 0.5,
+            color: wm.navBorder,
+            width: wm.isDark ? 0.8 : 0.6,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.035),
-            blurRadius: 16,
-            offset: const Offset(0, -3),
+            color: Colors.black.withValues(alpha: wm.isDark ? 0.35 : 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
           ),
         ],
       ),
@@ -63,7 +64,7 @@ class AnimatedTaskbar extends StatelessWidget {
               data: NavigationBarThemeData(
                 height: 70,
                 backgroundColor: Colors.transparent,
-                indicatorColor: const Color(0xFFEDE9FE),
+                indicatorColor: wm.brandSoftBg,
                 indicatorShape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -72,7 +73,7 @@ class AnimatedTaskbar extends StatelessWidget {
                   return TextStyle(
                     fontSize: 11,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? brandPurple : const Color(0xFF8E8E93),
+                    color: isSelected ? wm.brandForeground : wm.textMuted,
                     letterSpacing: -0.2,
                   );
                 }),
@@ -80,7 +81,7 @@ class AnimatedTaskbar extends StatelessWidget {
                   final isSelected = states.contains(WidgetState.selected);
                   return IconThemeData(
                     size: 23,
-                    color: isSelected ? brandPurple : const Color(0xFF8E8E93),
+                    color: isSelected ? wm.brandForeground : wm.textMuted,
                   );
                 }),
               ),

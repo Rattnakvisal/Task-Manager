@@ -107,6 +107,7 @@ class ApiClient {
             '/me',
             '/onboarding',
             '/profile',
+            '/profile/avatar',
             '/tasks',
             '/dashboard',
             '/calendar',

@@ -44,15 +44,44 @@
             {{-- Profile summary --}}
             <aside class="self-start overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-950/5 dark:border-slate-800 dark:bg-slate-900">
                 <div class="p-5 text-center">
-                    <div class="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full border-4 border-white bg-gradient-to-br from-blue-100 to-indigo-200 text-2xl font-extrabold text-blue-700 shadow-lg dark:border-slate-900 dark:from-blue-950 dark:to-indigo-900 dark:text-blue-300">
-                        {{ $initials ?: 'WM' }}
-                        <span class="absolute bottom-0 right-0 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white dark:border-slate-900" title="WorkMind member">
-                            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 12 4 4L19 6" /></svg>
-                        </span>
+                    <div class="relative mx-auto h-24 w-24">
+                        <label for="profile-avatar-input" class="group relative flex h-24 w-24 cursor-pointer items-center justify-center overflow-hidden rounded-full border-4 border-white bg-gradient-to-br from-blue-100 to-indigo-200 text-2xl font-extrabold text-blue-700 shadow-lg transition hover:ring-4 hover:ring-blue-500/20 dark:border-slate-900 dark:from-blue-950 dark:to-indigo-900 dark:text-blue-300" title="Change profile photo">
+                            @if ($profile->avatar_data)
+                                <img src="{{ $profile->avatar_data }}" alt="{{ $user->name }}" class="h-full w-full object-cover" data-profile-avatar-preview>
+                            @else
+                                <span data-profile-avatar-initials>{{ $initials ?: 'WM' }}</span>
+                                <img src="" alt="{{ $user->name }}" class="hidden h-full w-full object-cover" data-profile-avatar-preview>
+                            @endif
+                            <span class="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/35 text-[11px] font-bold text-white opacity-0 transition group-hover:opacity-100">Change</span>
+                        </label>
+                        <label for="profile-avatar-input" class="absolute bottom-0 right-0 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-md transition hover:bg-blue-700 dark:border-slate-900" title="Upload profile photo" aria-label="Upload profile photo">
+                            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        </label>
                     </div>
                     <h2 class="mt-3 text-base font-extrabold text-slate-950 dark:text-white">{{ $user->name }}</h2>
                     <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $profile->headline ?: 'Add a professional headline' }}</p>
                     <p class="mt-1 truncate text-[11px] text-slate-400">{{ $user->email }}</p>
+
+                    <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+                        <form method="POST" action="{{ route('profile.avatar.update') }}" enctype="multipart/form-data" data-profile-avatar-form>
+                            @csrf
+                            <input id="profile-avatar-input" type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only" data-profile-avatar-input>
+                            <input type="hidden" name="avatar_data" value="" data-profile-avatar-data>
+                            <label for="profile-avatar-input" class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-bold text-slate-700 transition hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-600 dark:hover:text-blue-300">
+                                <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                                <span data-i18n="{{ $profile->avatar_data ? 'prof_change_photo' : 'prof_upload_photo' }}">{{ $profile->avatar_data ? 'Change photo' : 'Upload photo' }}</span>
+                            </label>
+                        </form>
+                        @if ($profile->avatar_data)
+                            <form method="POST" action="{{ route('profile.avatar.destroy') }}">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-600 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                                    <span data-i18n="prof_remove_photo">Remove</span>
+                                </button>
+                            </form>
+                        @endif
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 border-y border-slate-100 dark:border-slate-800">

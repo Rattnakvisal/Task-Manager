@@ -372,6 +372,59 @@
         </section>
 
         {{-- =========================================================
+            SYNCED FOCUS & STREAK INSIGHTS
+        ========================================================== --}}
+        @php
+            $analyticsStreak = $syncSummary['streak'] ?? ['current_streak' => 0, 'longest_streak' => 0, 'total_active_days' => 0];
+            $analyticsFocus = $syncSummary['focus'] ?? ['daily_target' => 4, 'today_sessions' => 0, 'today_minutes' => 0, 'total_sessions' => 0, 'total_minutes' => 0];
+        @endphp
+        <section class="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            <div class="rounded-2xl border border-amber-200/70 bg-white p-5 shadow-sm dark:border-amber-900/40 dark:bg-slate-900">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Synced Streak</span>
+                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-orange-500 dark:bg-amber-950/60">
+                        <x-icon name="flame" class="h-4.5 w-4.5" />
+                    </span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span class="text-3xl font-extrabold text-slate-950 dark:text-white">{{ $analyticsStreak['current_streak'] }}</span>
+                    <span class="text-xs font-semibold text-slate-400">days · best {{ $analyticsStreak['longest_streak'] }}</span>
+                </div>
+                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{{ $analyticsStreak['total_active_days'] }} total active days across Web & Mobile</p>
+            </div>
+
+            <div class="rounded-2xl border border-indigo-200/70 bg-white p-5 shadow-sm dark:border-indigo-900/40 dark:bg-slate-900">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Today's Deep Work</span>
+                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                        <x-icon name="timer" class="h-4.5 w-4.5" />
+                    </span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span class="text-3xl font-extrabold text-slate-950 dark:text-white">{{ $analyticsFocus['today_sessions'] }}</span>
+                    <span class="text-xs font-semibold text-slate-400">/ {{ $analyticsFocus['daily_target'] }} target ({{ $analyticsFocus['today_minutes'] }}m)</span>
+                </div>
+                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    <a href="{{ route('focus') }}" class="font-bold text-indigo-600 hover:underline dark:text-indigo-400">Open Focus Mode →</a>
+                </p>
+            </div>
+
+            <div class="rounded-2xl border border-emerald-200/70 bg-white p-5 shadow-sm dark:border-emerald-900/40 dark:bg-slate-900">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Focus Time</span>
+                    <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                        <x-icon name="clock" class="h-4.5 w-4.5" />
+                    </span>
+                </div>
+                <div class="mt-3 flex items-baseline gap-2">
+                    <span class="text-3xl font-extrabold text-slate-950 dark:text-white">{{ $analyticsFocus['total_minutes'] }}</span>
+                    <span class="text-xs font-semibold text-slate-400">minutes ({{ $analyticsFocus['total_sessions'] }} sessions)</span>
+                </div>
+                <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Combined Web & Mobile Pomodoro/Flow log</p>
+            </div>
+        </section>
+
+        {{-- =========================================================
             AI PRODUCTIVITY COACH BANNER
         ========================================================== --}}
         <section class="relative overflow-hidden rounded-3xl border border-indigo-200/80 bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 p-6 sm:p-8 text-white shadow-xl dark:border-indigo-900">

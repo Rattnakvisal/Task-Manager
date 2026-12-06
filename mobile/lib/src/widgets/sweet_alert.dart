@@ -5,6 +5,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../theme/workmind_theme.dart';
 import 'motion.dart';
 
 enum SweetAlertType { success, confirm, danger, warning, info, error }
@@ -81,9 +82,9 @@ Widget buildWorkMindDialogTransition(
       children: [
         Positioned.fill(
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
             child: ColoredBox(
-              color: const Color(0xFF0F172A).withValues(alpha: 0.34),
+              color: context.wm.modalBackdrop,
             ),
           ),
         ),
@@ -247,12 +248,28 @@ class _WorkMindModalCardState extends State<WorkMindModalCard>
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     final palette = widget.palette;
     final iconScale = CurvedAnimation(
       parent: _iconController,
       curve: Curves.easeOutBack,
     );
     final iconPop = Tween<double>(begin: 0.45, end: 1.0).animate(iconScale);
+    final headerTopBg = wm.isDark
+        ? Color.alphaBlend(
+            palette.primary.withValues(alpha: 0.16),
+            wm.bgElevated,
+          )
+        : palette.softBg.withValues(alpha: 0.92);
+    final orbSoftBg = wm.isDark
+        ? Color.alphaBlend(
+            palette.primary.withValues(alpha: 0.22),
+            wm.bgSubtle,
+          )
+        : palette.softBg;
+    final badgeTextColor = wm.isDark
+        ? Color.lerp(palette.primary, Colors.white, 0.35)!
+        : palette.secondary;
 
     final compactHeader = widget.body != null;
     final header = Container(
@@ -265,8 +282,8 @@ class _WorkMindModalCardState extends State<WorkMindModalCard>
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            palette.softBg.withValues(alpha: 0.92),
-            Colors.white,
+            headerTopBg,
+            wm.bgElevated,
           ],
         ),
       ),
@@ -279,7 +296,7 @@ class _WorkMindModalCardState extends State<WorkMindModalCard>
                 popAnimation: iconPop,
                 primaryColor: palette.primary,
                 secondaryColor: palette.secondary,
-                softBg: palette.softBg,
+                softBg: orbSoftBg,
                 icon: widget.icon,
                 showSparkles: widget.showSparkles,
                 scale: compactHeader ? 0.84 : 1.0,
@@ -288,7 +305,7 @@ class _WorkMindModalCardState extends State<WorkMindModalCard>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: palette.primary.withValues(alpha: 0.10),
+              color: palette.primary.withValues(alpha: wm.isDark ? 0.22 : 0.10),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
@@ -298,7 +315,7 @@ class _WorkMindModalCardState extends State<WorkMindModalCard>
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.9,
-                color: palette.secondary,
+                color: badgeTextColor,
               ),
             ),
           ),
@@ -310,7 +327,7 @@ class _WorkMindModalCardState extends State<WorkMindModalCard>
               fontSize: compactHeader ? 19.5 : 21,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.45,
-              color: const Color(0xFF0F172A),
+              color: wm.textPrimary,
               height: 1.2,
             ),
           ),
@@ -321,7 +338,7 @@ class _WorkMindModalCardState extends State<WorkMindModalCard>
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: compactHeader ? 13.5 : 14.5,
-                color: const Color(0xFF64748B),
+                color: wm.textMuted,
                 height: 1.45,
               ),
             ),
@@ -343,17 +360,17 @@ class _WorkMindModalCardState extends State<WorkMindModalCard>
         child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: wm.bgElevated,
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: const Color(0xFFE7EAF3)),
+            border: Border.all(color: wm.border),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.16),
+                color: Colors.black.withValues(alpha: wm.isDark ? 0.48 : 0.16),
                 blurRadius: 36,
                 offset: const Offset(0, 18),
               ),
               BoxShadow(
-                color: palette.primary.withValues(alpha: 0.10),
+                color: palette.primary.withValues(alpha: wm.isDark ? 0.16 : 0.10),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
               ),
@@ -491,6 +508,7 @@ class WorkMindSecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return Opacity(
       opacity: onTap == null ? 0.6 : 1.0,
       child: BouncingInteractive(
@@ -501,19 +519,19 @@ class WorkMindSecondaryButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
+            color: wm.bgMuted,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            border: Border.all(color: wm.border),
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
               label,
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF475569),
+                color: wm.textSecondary,
               ),
             ),
           ),
@@ -807,7 +825,7 @@ class _SweetAlertState extends State<SweetAlert> with TickerProviderStateMixin {
                     return Container(
                       height: 4,
                       width: double.infinity,
-                      color: const Color(0xFFF1F5F9),
+                      color: context.wm.bgMuted,
                       alignment: Alignment.centerLeft,
                       child: FractionallySizedBox(
                         widthFactor: remaining,

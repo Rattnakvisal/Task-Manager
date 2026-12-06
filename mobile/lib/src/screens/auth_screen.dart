@@ -91,8 +91,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return Scaffold(
-      backgroundColor: surfaceBg,
+      backgroundColor: wm.bgPrimary,
       body: Stack(
         children: [
           // Ambient Mesh Glow Orbs in background
@@ -106,8 +107,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    brandPurple.withValues(alpha: 0.14),
-                    brandPurple.withValues(alpha: 0.0),
+                    wm.brand.withValues(alpha: wm.isDark ? 0.22 : 0.14),
+                    wm.brand.withValues(alpha: 0.0),
                   ],
                 ),
               ),
@@ -123,7 +124,9 @@ class _AuthScreenState extends State<AuthScreen> {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFF3864ED).withValues(alpha: 0.12),
+                    const Color(0xFF3864ED).withValues(
+                      alpha: wm.isDark ? 0.18 : 0.12,
+                    ),
                     const Color(0xFF3864ED).withValues(alpha: 0.0),
                   ],
                 ),
@@ -215,11 +218,11 @@ class _AuthScreenState extends State<AuthScreen> {
                                     _register
                                         ? 'Make room for\nwhat matters.'
                                         : 'A little focus.\nA lot of progress.',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 32,
                                       fontWeight: FontWeight.w900,
                                       height: 1.15,
-                                      color: Color(0xFF1B1D28),
+                                      color: wm.textPrimary,
                                       letterSpacing: -0.8,
                                     ),
                                   ),
@@ -228,9 +231,9 @@ class _AuthScreenState extends State<AuthScreen> {
                                     _register
                                         ? 'Create your account and organize your daily work.'
                                         : 'Welcome back. Let’s plan a productive day.',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 15,
-                                      color: Color(0xFF7E8494),
+                                      color: wm.textMuted,
                                     ),
                                   ),
                                 ],
@@ -375,25 +378,25 @@ class _AuthScreenState extends State<AuthScreen> {
                                       vertical: 12,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFFEE2E2),
+                                      color: wm.dangerBg,
                                       borderRadius: BorderRadius.circular(14),
                                       border: Border.all(
-                                        color: const Color(0xFFFCA5A5),
+                                        color: wm.dangerBorder,
                                       ),
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                           Icons.error_outline_rounded,
-                                          color: Color(0xFFEF4444),
+                                          color: wm.dangerFg,
                                           size: 20,
                                         ),
                                         const SizedBox(width: 10),
                                         Expanded(
                                           child: Text(
                                             _error!,
-                                            style: const TextStyle(
-                                              color: Color(0xFFDC2626),
+                                            style: TextStyle(
+                                              color: wm.dangerFg,
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -476,10 +479,10 @@ class _AuthScreenState extends State<AuthScreen> {
                                   _register
                                       ? 'Already have an account? Sign in'
                                       : 'New here? Create an account',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: brandPurple,
+                                    color: wm.brandForeground,
                                   ),
                                 ),
                               ),
@@ -511,19 +514,21 @@ class _AuthSegmentedSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return Container(
       height: 48,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFEBEFF8),
+        color: wm.bgMuted,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: wm.border),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final itemWidth = constraints.maxWidth / 2;
           return Stack(
             children: [
-              // Gliding White Pill Indicator
+              // Gliding Pill Indicator
               AnimatedPositioned(
                 duration: motionDuration(context, 260),
                 curve: Curves.easeOutCubic,
@@ -533,15 +538,9 @@ class _AuthSegmentedSelector extends StatelessWidget {
                 width: itemWidth,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: wm.bgElevated,
                     borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+                    boxShadow: wm.softShadow,
                   ),
                 ),
               ),
@@ -564,8 +563,8 @@ class _AuthSegmentedSelector extends StatelessWidget {
                             fontWeight:
                                 !isRegister ? FontWeight.w800 : FontWeight.w600,
                             color: !isRegister
-                                ? brandPurple
-                                : const Color(0xFF6B7280),
+                                ? wm.brandForeground
+                                : wm.textMuted,
                           ),
                           child: const Text('Sign In'),
                         ),
@@ -587,8 +586,8 @@ class _AuthSegmentedSelector extends StatelessWidget {
                             fontWeight:
                                 isRegister ? FontWeight.w800 : FontWeight.w600,
                             color: isRegister
-                                ? brandPurple
-                                : const Color(0xFF6B7280),
+                                ? wm.brandForeground
+                                : wm.textMuted,
                           ),
                           child: const Text('Create Account'),
                         ),
@@ -653,7 +652,7 @@ class _PasswordStrengthMeter extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                   child: Container(
                     height: 5,
-                    color: const Color(0xFFE2E8F0),
+                    color: context.wm.bgMuted,
                     alignment: Alignment.centerLeft,
                     child: AnimatedFractionallySizedBox(
                       duration: const Duration(milliseconds: 300),
@@ -700,13 +699,17 @@ class _RequirementChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final wm = context.wm;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeOutCubic,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: met ? const Color(0xFFD1FAE5) : const Color(0xFFF1F5F9),
+        color: met ? wm.successBg : wm.bgSubtle,
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: met ? wm.successBorder.withValues(alpha: 0.5) : wm.border,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -716,7 +719,7 @@ class _RequirementChip extends StatelessWidget {
                 ? Icons.check_circle_rounded
                 : Icons.radio_button_unchecked_rounded,
             size: 11,
-            color: met ? const Color(0xFF10B981) : const Color(0xFF94A3B8),
+            color: met ? wm.successFg : wm.textFaint,
           ),
           const SizedBox(width: 4),
           Text(
@@ -724,7 +727,7 @@ class _RequirementChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: met ? const Color(0xFF065F46) : const Color(0xFF64748B),
+              color: met ? wm.successFg : wm.textMuted,
             ),
           ),
         ],

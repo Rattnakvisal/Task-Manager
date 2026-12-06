@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\MobileOnboardingController;
 use App\Http\Controllers\Api\MobileProfileController;
 use App\Http\Controllers\Api\TaskAlertController;
 use App\Http\Controllers\Api\TaskApiController;
+use App\Http\Controllers\Api\WorkspaceSyncController;
+use App\Http\Controllers\Web\AiCopilotController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +36,8 @@ Route::prefix('mobile')->group(function () {
         Route::post('/onboarding', [MobileOnboardingController::class, 'store'])->middleware('throttle:30,1');
         Route::get('/profile', [MobileProfileController::class, 'show']);
         Route::patch('/profile', [MobileProfileController::class, 'update'])->middleware('throttle:30,1');
+        Route::post('/profile/avatar', [MobileProfileController::class, 'uploadAvatar'])->middleware('throttle:30,1');
+        Route::delete('/profile/avatar', [MobileProfileController::class, 'removeAvatar'])->middleware('throttle:30,1');
         Route::post('/logout', [MobileAuthController::class, 'logout']);
         Route::get('/dashboard', [TaskApiController::class, 'dashboard']);
         Route::get('/calendar', [TaskApiController::class, 'calendar']);
@@ -46,6 +50,38 @@ Route::prefix('mobile')->group(function () {
         Route::patch('/reminders/{task}/read', [TaskAlertController::class, 'markReminderRead']);
         Route::post('/device-tokens', [MobileDeviceTokenController::class, 'store']);
         Route::delete('/device-tokens', [MobileDeviceTokenController::class, 'destroy']);
+
+        Route::get('/focus', [WorkspaceSyncController::class, 'focusSummary']);
+        Route::post('/focus/sessions', [WorkspaceSyncController::class, 'storeFocusSession'])->middleware('throttle:30,1');
+        Route::post('/streak/sync', [WorkspaceSyncController::class, 'syncStreak'])->middleware('throttle:30,1');
+        Route::get('/preferences', [WorkspaceSyncController::class, 'preferences']);
+        Route::patch('/preferences', [WorkspaceSyncController::class, 'updatePreferences'])->middleware('throttle:30,1');
+
+        Route::prefix('ai')->group(function () {
+            Route::middleware('throttle:20,1')->group(function () {
+                Route::post('/breakdown', [AiCopilotController::class, 'breakdown']);
+                Route::post('/tasks/{task}/breakdown', [AiCopilotController::class, 'breakdownExistingTask']);
+                Route::post('/enhance', [AiCopilotController::class, 'enhance']);
+                Route::post('/analyze', [AiCopilotController::class, 'analyze']);
+                Route::post('/chat', [AiCopilotController::class, 'chat']);
+            });
+
+            Route::middleware('throttle:120,1')->group(function () {
+                Route::post('/parse-nlp', [AiCopilotController::class, 'parseNlp']);
+                Route::get('/standup-brief', [AiCopilotController::class, 'standupBrief']);
+                Route::get('/chat/history', [AiCopilotController::class, 'chatHistory']);
+                Route::get('/preferences', [AiCopilotController::class, 'preferences']);
+                Route::get('/status', [AiCopilotController::class, 'itStatus']);
+            });
+
+            Route::middleware('throttle:30,1')->group(function () {
+                Route::post('/chat/clear', [AiCopilotController::class, 'clearChat']);
+                Route::post('/drafts/{draftId}/confirm', [AiCopilotController::class, 'confirmDraft']);
+                Route::delete('/tasks/{task}/undo', [AiCopilotController::class, 'undoCreatedTask']);
+                Route::put('/preferences', [AiCopilotController::class, 'updatePreferences']);
+            });
+        });
+
         Route::apiResource('tasks', TaskApiController::class)->names([
             'index' => 'mobile.tasks.index',
             'store' => 'mobile.tasks.store',

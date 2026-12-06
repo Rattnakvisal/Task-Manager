@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/workmind_theme.dart';
 import 'motion.dart';
 import 'sweet_alert.dart';
 
@@ -61,6 +62,40 @@ class TaskStatusStyle {
         'completed' => done,
         _ => pending,
       };
+
+  static TaskStatusStyle themed(String status, WorkMindColors wm) {
+    final base = of(status);
+    if (!wm.isDark) return base;
+    return switch (status) {
+      'in_progress' => const TaskStatusStyle(
+          id: 'in_progress',
+          label: 'In Progress',
+          icon: CupertinoIcons.play_circle_fill,
+          color: Color(0xFFC084FC),
+          bgColor: Color(0x288B5CF6),
+          borderColor: Color(0x528B5CF6),
+          glowColor: Color(0x408B5CF6),
+        ),
+      'completed' => const TaskStatusStyle(
+          id: 'completed',
+          label: 'Done',
+          icon: CupertinoIcons.checkmark_circle_fill,
+          color: Color(0xFF34D399),
+          bgColor: Color(0x2410B981),
+          borderColor: Color(0x5210B981),
+          glowColor: Color(0x4010B981),
+        ),
+      _ => const TaskStatusStyle(
+          id: 'pending',
+          label: 'To do',
+          icon: CupertinoIcons.circle,
+          color: Color(0xFF60A5FA),
+          bgColor: Color(0x243B82F6),
+          borderColor: Color(0x523B82F6),
+          glowColor: Color(0x403B82F6),
+        ),
+    };
+  }
 
   static const List<TaskStatusStyle> all = [pending, inProgress, done];
 }
@@ -216,20 +251,22 @@ class InteractiveTaskStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TaskStatusStyle.of(status);
+    final wm = context.wm;
+    final style = TaskStatusStyle.themed(status, wm);
+    final baseStyle = TaskStatusStyle.of(status);
     final isInProgress = status == 'in_progress';
     final isDone = status == 'completed';
 
     Widget iconWidget;
     if (isInProgress) {
       iconWidget = InProgressBreathingPulse(
-        glowColor: style.color,
+        glowColor: baseStyle.color,
         maxScale: 1.12,
         child: Container(
           width: dense ? 16 : 18,
           height: dense ? 16 : 18,
           decoration: BoxDecoration(
-            color: style.color,
+            color: baseStyle.color,
             shape: BoxShape.circle,
           ),
           child: const Center(
@@ -244,12 +281,12 @@ class InteractiveTaskStatusBadge extends StatelessWidget {
     } else if (isDone) {
       iconWidget = TaskSparkleBurst(
         trigger: true,
-        color: style.color,
+        color: baseStyle.color,
         child: Container(
           width: dense ? 16 : 18,
           height: dense ? 16 : 18,
           decoration: BoxDecoration(
-            color: style.color,
+            color: baseStyle.color,
             shape: BoxShape.circle,
           ),
           child: const Center(
@@ -266,7 +303,7 @@ class InteractiveTaskStatusBadge extends StatelessWidget {
         width: dense ? 16 : 18,
         height: dense ? 16 : 18,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: wm.bgElevated,
           shape: BoxShape.circle,
           border: Border.all(color: style.color, width: 2),
         ),
@@ -302,15 +339,21 @@ class InteractiveTaskStatusBadge extends StatelessWidget {
         children: [
           iconWidget,
           SizedBox(width: dense ? 5 : 6.5),
-          AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 200),
-            style: TextStyle(
-              fontSize: dense ? 11 : 12,
-              fontWeight: FontWeight.w700,
-              color: style.color,
-              letterSpacing: -0.1,
+          Flexible(
+            child: AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 200),
+              style: TextStyle(
+                fontSize: dense ? 11 : 12,
+                fontWeight: FontWeight.w700,
+                color: style.color,
+                letterSpacing: -0.1,
+              ),
+              child: Text(
+                style.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            child: Text(style.label),
           ),
           if (onTap != null) ...[
             const SizedBox(width: 3),
@@ -352,7 +395,10 @@ class AnimatedTaskStatusSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const statuses = TaskStatusStyle.all;
+    final wm = context.wm;
+    final statuses = [
+      for (final st in TaskStatusStyle.all) TaskStatusStyle.themed(st.id, wm),
+    ];
     final activeIndex = switch (selectedStatus) {
       'in_progress' => 1,
       'completed' => 2,
@@ -363,9 +409,9 @@ class AnimatedTaskStatusSelector extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
+        color: wm.bgMuted,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+        border: Border.all(color: wm.border, width: 1.2),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -383,7 +429,7 @@ class AnimatedTaskStatusSelector extends StatelessWidget {
                 width: itemWidth,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: wm.bgElevated,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: activeStyle.borderColor,
@@ -391,7 +437,9 @@ class AnimatedTaskStatusSelector extends StatelessWidget {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: activeStyle.color.withValues(alpha: 0.18),
+                        color: activeStyle.color.withValues(
+                          alpha: wm.isDark ? 0.24 : 0.18,
+                        ),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
@@ -422,7 +470,7 @@ class AnimatedTaskStatusSelector extends StatelessWidget {
                     iconChild = Icon(
                       st.icon,
                       size: 16,
-                      color: isActive ? st.color : const Color(0xFF94A3B8),
+                      color: isActive ? st.color : wm.textFaint,
                     );
                   }
 
@@ -454,7 +502,7 @@ class AnimatedTaskStatusSelector extends StatelessWidget {
                                       : FontWeight.w600,
                                   color: isActive
                                       ? st.color
-                                      : const Color(0xFF64748B),
+                                      : wm.textMuted,
                                   letterSpacing: -0.2,
                                 ),
                               ),
@@ -534,6 +582,7 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
       return const SizedBox.shrink();
     }
 
+    final wm = context.wm;
     final total = widget.subtasks.length;
     final done = widget.subtasks.where((s) => s['completed'] == true).length;
     final allDone = total > 0 && done == total;
@@ -544,10 +593,10 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: allDone ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+        color: allDone ? wm.successBg : wm.bgSubtle,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: allDone ? const Color(0xFFA7F3D0) : const Color(0xFFE2E8F0),
+          color: allDone ? wm.successBorder : wm.border,
           width: 1.2,
         ),
       ),
@@ -567,9 +616,7 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                   width: 26,
                   height: 26,
                   decoration: BoxDecoration(
-                    color: allDone
-                        ? const Color(0xFF10B981)
-                        : const Color(0xFF5B4DFF).withValues(alpha: 0.12),
+                    color: allDone ? const Color(0xFF10B981) : wm.brandSoftBg,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(
@@ -577,7 +624,7 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                         ? CupertinoIcons.checkmark_seal_fill
                         : CupertinoIcons.list_bullet,
                     size: 15,
-                    color: allDone ? Colors.white : const Color(0xFF5B4DFF),
+                    color: allDone ? Colors.white : wm.brandForeground,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -589,12 +636,12 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          const Text(
+                          Text(
                             'Checklist & Steps',
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF1E293B),
+                              color: wm.textPrimary,
                               letterSpacing: -0.2,
                             ),
                           ),
@@ -603,9 +650,7 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color: allDone
-                                  ? const Color(0xFF059669)
-                                  : const Color(0xFF64748B),
+                              color: allDone ? wm.successFg : wm.textMuted,
                             ),
                           ),
                         ],
@@ -619,8 +664,8 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                           height: 5,
                           color: allDone
                               ? const Color(0xFF10B981)
-                              : const Color(0xFF5B4DFF),
-                          backgroundColor: const Color(0xFFE2E8F0),
+                              : wm.brand,
+                          backgroundColor: wm.bgMuted,
                         ),
                       ),
                     ],
@@ -630,10 +675,10 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                 AnimatedRotation(
                   turns: _expanded ? 0.5 : 0.0,
                   duration: const Duration(milliseconds: 200),
-                  child: const Icon(
+                  child: Icon(
                     CupertinoIcons.chevron_down,
                     size: 16,
-                    color: Color(0xFF94A3B8),
+                    color: wm.textFaint,
                   ),
                 ),
               ],
@@ -647,7 +692,7 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 10),
-                const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                Divider(height: 1, color: wm.border),
                 const SizedBox(height: 8),
 
                 // Subtask Items
@@ -671,13 +716,11 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                       ),
                       decoration: BoxDecoration(
                         color: isStepDone
-                            ? Colors.white.withValues(alpha: 0.7)
-                            : Colors.white,
+                            ? wm.bgElevated.withValues(alpha: 0.72)
+                            : wm.bgElevated,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: isStepDone
-                              ? const Color(0xFFD1FAE5)
-                              : const Color(0xFFF1F5F9),
+                          color: isStepDone ? wm.successBorder : wm.border,
                         ),
                       ),
                       child: Column(
@@ -698,8 +741,8 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                                   height: 18,
                                   decoration: BoxDecoration(
                                     color: isStepDone
-                                        ? const Color(0xFFECFDF5)
-                                        : const Color(0xFFF1F5F9),
+                                        ? wm.successBg
+                                        : wm.bgMuted,
                                     shape: BoxShape.circle,
                                   ),
                                   child: Center(
@@ -709,8 +752,8 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
                                         color: isStepDone
-                                            ? const Color(0xFF10B981)
-                                            : const Color(0xFF64748B),
+                                            ? wm.successFg
+                                            : wm.textMuted,
                                       ),
                                     ),
                                   ),
@@ -728,12 +771,12 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                                     decoration: BoxDecoration(
                                       color: isStepDone
                                           ? const Color(0xFF10B981)
-                                          : Colors.white,
+                                          : wm.bgElevated,
                                       borderRadius: BorderRadius.circular(6),
                                       border: isStepDone
                                           ? null
                                           : Border.all(
-                                              color: const Color(0xFFCBD5E1),
+                                              color: wm.borderStrong,
                                               width: 1.6,
                                             ),
                                       boxShadow: isStepDone
@@ -766,12 +809,12 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                       color: isStepDone
-                                          ? const Color(0xFF94A3B8)
-                                          : const Color(0xFF1E293B),
+                                          ? wm.textFaint
+                                          : wm.textPrimary,
                                       decoration: isStepDone
                                           ? TextDecoration.lineThrough
                                           : null,
-                                      decorationColor: const Color(0xFF94A3B8),
+                                      decorationColor: wm.textFaint,
                                     ),
                                     child: Text(title),
                                   ),
@@ -785,10 +828,10 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                             Container(
                               margin: const EdgeInsets.only(left: 9, top: 5, bottom: 2),
                               padding: const EdgeInsets.only(left: 14),
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 border: Border(
                                   left: BorderSide(
-                                    color: Color(0xFFE2E8F0),
+                                    color: wm.borderStrong,
                                     width: 1.5,
                                   ),
                                 ),
@@ -823,11 +866,11 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                                                     shape: BoxShape.circle,
                                                     color: isPtDone
                                                         ? const Color(0xFF10B981)
-                                                        : Colors.white,
+                                                        : wm.bgElevated,
                                                     border: Border.all(
                                                       color: isPtDone
                                                           ? const Color(0xFF10B981)
-                                                          : const Color(0xFFCBD5E1),
+                                                          : wm.borderStrong,
                                                       width: 1.4,
                                                     ),
                                                   ),
@@ -844,9 +887,7 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                                                   '•',
                                                   style: TextStyle(
                                                     fontSize: 12,
-                                                    color: isPtDone
-                                                        ? const Color(0xFFCBD5E1)
-                                                        : const Color(0xFF94A3B8),
+                                                    color: wm.textFaint,
                                                   ),
                                                 ),
                                                 const SizedBox(width: 4),
@@ -859,10 +900,10 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                                                       decoration: isPtDone
                                                           ? TextDecoration.lineThrough
                                                           : null,
-                                                      decorationColor: const Color(0xFF94A3B8),
+                                                      decorationColor: wm.textFaint,
                                                       color: isPtDone
-                                                          ? const Color(0xFF94A3B8)
-                                                          : const Color(0xFF334155),
+                                                          ? wm.textFaint
+                                                          : wm.textSecondary,
                                                     ),
                                                   ),
                                                 ),
@@ -894,24 +935,27 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                             height: 38,
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: wm.inputFill,
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFF5B4DFF)),
+                              border: Border.all(color: wm.brand),
                             ),
                             child: TextField(
                               controller: _newStepController,
                               autofocus: true,
                               textCapitalization: TextCapitalization.sentences,
-                              style: const TextStyle(fontSize: 13),
-                              decoration: const InputDecoration(
+                              style: TextStyle(fontSize: 13, color: wm.textPrimary),
+                              decoration: InputDecoration(
                                 hintText: 'Enter step title...',
                                 hintStyle: TextStyle(
                                   fontSize: 13,
-                                  color: Color(0xFF94A3B8),
+                                  color: wm.textFaint,
                                 ),
+                                filled: false,
                                 border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
                                 isDense: true,
-                                contentPadding: EdgeInsets.symmetric(vertical: 8),
+                                contentPadding: const EdgeInsets.symmetric(vertical: 8),
                               ),
                               onSubmitted: (_) => _submitNewStep(),
                             ),
@@ -921,7 +965,7 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                         IconButton(
                           tooltip: 'Add Step',
                           style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xFF5B4DFF),
+                            backgroundColor: wm.brand,
                             foregroundColor: Colors.white,
                             minimumSize: const Size(36, 36),
                             padding: EdgeInsets.zero,
@@ -936,8 +980,8 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                         IconButton(
                           tooltip: 'Cancel',
                           style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xFFF1F5F9),
-                            foregroundColor: const Color(0xFF64748B),
+                            backgroundColor: wm.bgMuted,
+                            foregroundColor: wm.textMuted,
                             minimumSize: const Size(36, 36),
                             padding: EdgeInsets.zero,
                             shape: RoundedRectangleBorder(
@@ -967,19 +1011,19 @@ class _TaskChecklistSectionState extends State<TaskChecklistSection> {
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
-                          children: const [
+                          children: [
                             Icon(
                               Icons.add_circle_outline_rounded,
                               size: 16,
-                              color: Color(0xFF5B4DFF),
+                              color: wm.brandForeground,
                             ),
-                            SizedBox(width: 6),
+                            const SizedBox(width: 6),
                             Text(
                               'Add step',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF5B4DFF),
+                                color: wm.brandForeground,
                               ),
                             ),
                           ],
@@ -1016,78 +1060,80 @@ Future<String?> showTaskStatusPickerSheet(
       icon: CupertinoIcons.arrow_2_circlepath,
       palette: WorkMindModalPalette.brand,
       maxWidth: 380,
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ...TaskStatusStyle.all.map((st) {
-            final isSelected = st.id == currentStatus;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: BouncingInteractive(
-                scaleFactor: 0.98,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  Navigator.pop(ctx, st.id);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 13,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected ? st.bgColor : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isSelected
-                          ? st.borderColor
-                          : const Color(0xFFE2E8F0),
-                      width: isSelected ? 1.6 : 1.1,
+      body: Builder(
+        builder: (innerCtx) {
+          final wm = innerCtx.wm;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ...TaskStatusStyle.all.map((baseSt) {
+                final st = TaskStatusStyle.themed(baseSt.id, wm);
+                final isSelected = st.id == currentStatus;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: BouncingInteractive(
+                    scaleFactor: 0.98,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.pop(ctx, st.id);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 13,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected ? st.bgColor : wm.bgSubtle,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isSelected ? st.borderColor : wm.border,
+                          width: isSelected ? 1.6 : 1.1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: st.bgColor,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: st.borderColor,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Icon(st.icon, size: 18, color: st.color),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              st.label,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: isSelected
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: isSelected ? st.color : wm.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (isSelected)
+                            Icon(
+                              Icons.check_circle_rounded,
+                              size: 20,
+                              color: st.color,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: st.bgColor,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: st.borderColor,
-                            width: 1.5,
-                          ),
-                        ),
-                        child: Icon(st.icon, size: 18, color: st.color),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          st.label,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: isSelected
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: isSelected
-                                ? st.color
-                                : const Color(0xFF1E293B),
-                          ),
-                        ),
-                      ),
-                      if (isSelected)
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 20,
-                          color: st.color,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }),
-        ],
+                );
+              }),
+            ],
+          );
+        },
       ),
       footer: WorkMindSecondaryButton(
         label: 'Cancel',

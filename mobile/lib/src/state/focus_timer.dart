@@ -12,7 +12,7 @@ class FocusTimer extends ChangeNotifier {
   int _workMinutes = 25, _budgetMs = 1500000, _remainingMs = 1500000;
   int _flowMs = 0, _spentMs = 0;
   bool _recorded = false;
-  int completionCount = 0, revision = 0;
+  int completionCount = 0, revision = 0, lastCompletedSeconds = 0;
   String? lastCompletedMode;
   int dailyGoalSessions = 4;
   final Map<String, List<int>> _days = {};
@@ -28,9 +28,9 @@ class FocusTimer extends ChangeNotifier {
   int get completedSessions => _stats(_now())[1];
   int get totalFocusSeconds => _stats(_now())[0] ~/ 1000;
   int get completedMinutes => totalFocusSeconds ~/ 60;
-  double get dailyProgress => (completedSessions / dailyGoalSessions.clamp(1, 12)).clamp(0.0, 1.0);
+  double get dailyProgress => (completedSessions / dailyGoalSessions.clamp(1, 24)).clamp(0.0, 1.0);
   void _changed() { revision++; notifyListeners(); }
-  void setDailyGoal(int value) { dailyGoalSessions = value.clamp(1, 12); _changed(); }
+  void setDailyGoal(int value) { dailyGoalSessions = value.clamp(1, 24); _changed(); }
 
   void setWorkMinutes(int minutes) {
     sync();
@@ -74,6 +74,7 @@ class FocusTimer extends ChangeNotifier {
   void _complete(DateTime at) {
     if (_recorded) return;
     _recorded = true;
+    lastCompletedSeconds = math.max(1, _spentMs ~/ 1000);
     if (mode == 'work' || isFlowMode) _stats(at)[1]++;
     completionCount++; lastCompletedMode = mode; revision++;
   }
@@ -115,7 +116,7 @@ class FocusTimer extends ChangeNotifier {
     'goal': dailyGoalSessions, 'days': _days,
   };
   void restore(Map<String, dynamic> data) {
-    _reset(); _days.clear(); completionCount = 0; lastCompletedMode = null;
+    _reset(); _days.clear(); completionCount = 0; lastCompletedSeconds = 0; lastCompletedMode = null;
     _mode = durations.containsKey(data['mode']) ? data['mode'] as String : 'work';
     _workMinutes = (data['workMinutes'] as int? ?? 25).clamp(5, 120);
     _reset();
@@ -124,7 +125,7 @@ class FocusTimer extends ChangeNotifier {
     _flowMs = math.max(0, data['flowMs'] as int? ?? 0);
     _spentMs = math.max(0, data['spentMs'] as int? ?? 0);
     _recorded = data['recorded'] == true;
-    dailyGoalSessions = (data['goal'] as int? ?? 4).clamp(1, 12);
+    dailyGoalSessions = (data['goal'] as int? ?? 4).clamp(1, 24);
     final days = data['days'];
     if (days is Map) {
       for (final entry in days.entries) {

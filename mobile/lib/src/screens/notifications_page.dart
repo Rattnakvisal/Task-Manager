@@ -89,8 +89,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     return ListenableBuilder(
       listenable: state,
       builder: (context, _) {
-        final theme = Theme.of(context);
-        final colors = theme.colorScheme;
+        final wm = context.wm;
         final unread = state.unreadAlertCount + state.unreadReminderCount;
         final reminders = _dueReminders
             .where((item) => !_unreadOnly || !item.read)
@@ -105,9 +104,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
             2;
 
         return Scaffold(
-          backgroundColor: surfaceBg,
+          backgroundColor: wm.bgPrimary,
           appBar: AppBar(
-            backgroundColor: surfaceBg,
+            backgroundColor: wm.bgPrimary,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
@@ -122,9 +121,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
                         : () => _markRead(state.markAllAlertsRead),
                     child: Text(
                       _t('Mark all read', 'អានទាំងអស់'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: brandPurple,
+                        color: wm.brandForeground,
                       ),
                     ),
                   ),
@@ -215,25 +214,23 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             margin: const EdgeInsets.only(top: 6, bottom: 8),
                             padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: wm.dangerBg,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFFECACA),
-                              ),
+                              border: Border.all(color: wm.dangerBorder),
                             ),
                             child: Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   CupertinoIcons.exclamationmark_triangle_fill,
                                   size: 18,
-                                  color: Color(0xFFDC2626),
+                                  color: wm.dangerFg,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     readError ?? inboxError!,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: const Color(0xFF991B1B),
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: wm.dangerFg,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -274,13 +271,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                 horizontal: 24,
                                 vertical: 32,
                               ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: const Color(0xFFF0F2F8),
-                                ),
-                              ),
+                              decoration: wm.cardDecoration(radius: 20),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -288,15 +279,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                     width: 56,
                                     height: 56,
                                     decoration: BoxDecoration(
-                                      color: colors.primary.withValues(
-                                        alpha: 0.1,
-                                      ),
+                                      color: wm.brandSoftBg,
                                       shape: BoxShape.circle,
                                     ),
                                     child: Icon(
                                       CupertinoIcons.bell,
                                       size: 26,
-                                      color: colors.primary,
+                                      color: wm.brandForeground,
                                     ),
                                   ),
                                   const SizedBox(height: 14),
@@ -311,10 +300,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                             'មិនទាន់មានការជូនដំណឹងនៅឡើយទេ',
                                           ),
                                     textAlign: TextAlign.center,
-                                    style: theme.textTheme.titleMedium
+                                    style: Theme.of(context).textTheme.titleMedium
                                         ?.copyWith(
                                       fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF0F172A),
+                                      color: wm.textPrimary,
                                     ),
                                   ),
                                   if (!_unreadOnly) ...[
@@ -325,9 +314,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                         'បច្ចុប្បន្នភាពកិច្ចការ និងការរំលឹកនឹងបង្ហាញនៅទីនេះ។',
                                       ),
                                       textAlign: TextAlign.center,
-                                      style: theme.textTheme.bodySmall
+                                      style: Theme.of(context).textTheme.bodySmall
                                           ?.copyWith(
-                                        color: const Color(0xFF64748B),
+                                        color: wm.textMuted,
                                       ),
                                     ),
                                   ],
@@ -388,10 +377,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 padding: const EdgeInsets.only(left: 2, bottom: 8),
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF64748B),
+                    color: context.wm.textMuted,
                   ),
                 ),
               )
@@ -487,28 +476,20 @@ class _NotificationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final wm = context.wm;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: unread ? const Color(0xFFEEF2FF) : Colors.white,
+        color: unread ? wm.brandSoftBg : wm.bgElevated,
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: unread
-                  ? const Color(0xFFC7D2FE)
-                  : const Color(0xFFF0F2F8),
+              color: unread ? wm.brandSoftBorder : wm.border,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.025),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            boxShadow: wm.softShadow,
           ),
           child: ListTile(
             onTap: unread || opensTask ? onTap : null,
@@ -520,7 +501,7 @@ class _NotificationTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: tint.withValues(alpha: 0.12),
+                color: tint.withValues(alpha: wm.isDark ? 0.20 : 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, size: 20, color: tint),
@@ -532,7 +513,7 @@ class _NotificationTile extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14.5,
                 fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
-                color: const Color(0xFF0F172A),
+                color: wm.textPrimary,
               ),
             ),
             subtitle: Column(
@@ -543,9 +524,9 @@ class _NotificationTile extends StatelessWidget {
                   subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: Color(0xFF475569),
+                    color: wm.textSecondary,
                   ),
                 ),
                 if (date case final value?)
@@ -554,7 +535,7 @@ class _NotificationTile extends StatelessWidget {
                     child: Text(
                       value,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: const Color(0xFF64748B),
+                        color: wm.textMuted,
                       ),
                     ),
                   ),
@@ -567,15 +548,15 @@ class _NotificationTile extends StatelessWidget {
                   Icon(
                     Icons.circle,
                     size: 8,
-                    color: colors.primary,
+                    color: wm.brandForeground,
                     semanticLabel: 'Unread',
                   ),
                 if (opensTask) ...[
                   const SizedBox(width: 4),
-                  const Icon(
+                  Icon(
                     CupertinoIcons.arrow_right,
                     size: 15,
-                    color: Color(0xFF475569),
+                    color: wm.textMuted,
                   ),
                 ],
               ],

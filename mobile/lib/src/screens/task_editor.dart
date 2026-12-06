@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import '../models/task.dart';
 import '../services/api_exception.dart';
 import '../state/app_state.dart';
+import '../theme/workmind_theme.dart';
+import '../utils/app_strings.dart';
 import '../utils/task_helpers.dart';
 import '../widgets/motion.dart';
 import '../widgets/sweet_alert.dart';
@@ -39,10 +41,12 @@ class _TaskEditorState extends State<TaskEditor> {
   late List<String> _tagList;
 
   bool _busy = false;
+  bool _aiBusy = false;
   bool _dirty = false;
   bool _confirming = false;
   bool _exitingSession = false;
   String? _error;
+  String? _aiSummary;
 
   static const Color brandPurple = Color(0xFF5B4DFF);
 
@@ -300,6 +304,144 @@ class _TaskEditorState extends State<TaskEditor> {
     _tagInput.clear();
   }
 
+  Future<void> _runAiParse() async {
+    final text = _title.text.trim();
+    if (text.isEmpty || _aiBusy || _busy) {
+      setState(
+        () => _error = wmText(
+          widget.state.isKhmer,
+          'Enter a task title first so Nova can parse it.',
+          'សូមបញ្ចូលចំណងជើងកិច្ចការជាមុនសិន!',
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _aiBusy = true;
+      _error = null;
+    });
+    HapticFeedback.lightImpact();
+    try {
+      final parsed = await widget.state.aiParseNlp(text);
+      if (!mounted) return;
+      setState(() {
+        final nextTitle = (parsed['title'] as String? ?? '').trim();
+        if (nextTitle.isNotEmpty) _title.text = nextTitle;
+        final nextPriority = parsed['priority'] as String?;
+        if (nextPriority == 'high' ||
+            nextPriority == 'medium' ||
+            nextPriority == 'low') {
+          _priority = nextPriority!;
+        }
+        final nextCategory = (parsed['category'] as String? ?? '').trim();
+        if (nextCategory.isNotEmpty) _category.text = nextCategory;
+        final dueStr = parsed['due_date'] as String?;
+        if (dueStr != null && dueStr.isNotEmpty) {
+          final parsedDate = DateTime.tryParse(dueStr);
+          if (parsedDate != null) _dueDate = parsedDate;
+        }
+        for (final tag in (parsed['tags'] as List? ?? [])) {
+          final clean = '$tag'.replaceAll('#', '').trim().toLowerCase();
+          if (clean.isNotEmpty && !_tagList.contains(clean)) {
+            _tagList.add(clean);
+          }
+        }
+        _dirty = true;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = e is ApiException
+              ? e.message
+              : 'Nova could not parse this task right now.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _aiBusy = false);
+    }
+  }
+
+  Future<void> _runAiBreakdown() async {
+    final text = _title.text.trim();
+    if (text.isEmpty || _aiBusy || _busy) {
+      setState(
+        () => _error = wmText(
+          widget.state.isKhmer,
+          'Enter a task title first for AI Magic Breakdown.',
+          'សូមបញ្ចូលចំណងជើងកិច្ចការជាមុនសិន!',
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _aiBusy = true;
+      _error = null;
+    });
+    HapticFeedback.mediumImpact();
+    try {
+      final result = await widget.state.aiAnalyze(
+        title: text,
+        description: _description.text.trim(),
+        category: _category.text.trim(),
+      );
+      if (!mounted) return;
+      setState(() {
+        if (result.title.trim().isNotEmpty) {
+          _title.text = result.title.trim();
+        }
+        if (_description.text.trim().isEmpty &&
+            result.description.trim().isNotEmpty) {
+          _description.text = result.description.trim();
+        }
+        if (_category.text.trim().isEmpty &&
+            (result.suggestedCategory?.trim().isNotEmpty ?? false)) {
+          _category.text = result.suggestedCategory!.trim();
+        }
+        if (result.suggestedPriority == 'high' ||
+            result.suggestedPriority == 'medium' ||
+            result.suggestedPriority == 'low') {
+          _priority = result.suggestedPriority!;
+        }
+        final existingTitles = _subtasks
+            .map((s) => '${s['title'] ?? ''}'.trim().toLowerCase())
+            .toSet();
+        for (final step in result.subtasks) {
+          final stepTitle = '${step['title'] ?? ''}'.trim();
+          if (stepTitle.isEmpty ||
+              existingTitles.contains(stepTitle.toLowerCase())) {
+            continue;
+          }
+          existingTitles.add(stepTitle.toLowerCase());
+          _subtasks.add({
+            'id': step['id'] ?? 'ai-${DateTime.now().microsecondsSinceEpoch}',
+            'title': stepTitle,
+            'completed': false,
+            'points': <Map<String, dynamic>>[],
+          });
+        }
+        for (final tag in result.suggestedTags) {
+          final clean = tag.replaceAll('#', '').trim().toLowerCase();
+          if (clean.isNotEmpty && !_tagList.contains(clean)) {
+            _tagList.add(clean);
+          }
+        }
+        _aiSummary = result.summary;
+        _syncChecklistStatus();
+        _dirty = true;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = e is ApiException
+              ? e.message
+              : 'Nova Magic Breakdown is unavailable right now.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _aiBusy = false);
+    }
+  }
+
   Future<void> _save() async {
     if (_busy || _exitingSession) return;
     if (!_form.currentState!.validate()) return;
@@ -442,24 +584,36 @@ class _TaskEditorState extends State<TaskEditor> {
           palette: WorkMindModalPalette.brand,
           maxWidth: 380,
           bodyPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          body: Theme(
-            data: Theme.of(ctx).copyWith(
-              colorScheme: ColorScheme.light(
-                primary: brandPurple,
-                onPrimary: Colors.white,
-                surface: Colors.white,
-                onSurface: const Color(0xFF1E293B),
-              ),
-            ),
-            child: CalendarDatePicker(
-              initialDate: selected,
-              firstDate: DateTime(1900),
-              lastDate: DateTime(2200),
-              onDateChanged: (picked) {
-                HapticFeedback.selectionClick();
-                setDialogState(() => selected = picked);
-              },
-            ),
+          body: Builder(
+            builder: (innerCtx) {
+              final wm = innerCtx.wm;
+              return Theme(
+                data: Theme.of(innerCtx).copyWith(
+                  colorScheme: wm.isDark
+                      ? ColorScheme.dark(
+                          primary: wm.brandBright,
+                          onPrimary: Colors.white,
+                          surface: wm.bgElevated,
+                          onSurface: wm.textPrimary,
+                        )
+                      : ColorScheme.light(
+                          primary: wm.brand,
+                          onPrimary: Colors.white,
+                          surface: wm.bgElevated,
+                          onSurface: wm.textPrimary,
+                        ),
+                ),
+                child: CalendarDatePicker(
+                  initialDate: selected,
+                  firstDate: DateTime(1900),
+                  lastDate: DateTime(2200),
+                  onDateChanged: (picked) {
+                    HapticFeedback.selectionClick();
+                    setDialogState(() => selected = picked);
+                  },
+                ),
+              );
+            },
           ),
           footer: Row(
             children: [
@@ -523,50 +677,42 @@ class _TaskEditorState extends State<TaskEditor> {
         _dueDate!.day == target.day;
   }
 
-  Widget _sectionHeader(String title, {IconData? icon, Widget? trailing}) => Padding(
-    padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8, top: 22),
-    child: Row(
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 14, color: const Color(0xFF64748B)),
-          const SizedBox(width: 6),
-        ],
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF64748B),
-              letterSpacing: 0.8,
+  Widget _sectionHeader(String title, {IconData? icon, Widget? trailing}) {
+    final wm = context.wm;
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, right: 4, bottom: 8, top: 22),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: wm.textMuted),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: wm.textMuted,
+                letterSpacing: 0.8,
+              ),
             ),
           ),
-        ),
-        if (trailing != null) ...[
-          const SizedBox(width: 8),
-          trailing,
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            trailing,
+          ],
         ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
   Widget _customCard({required List<Widget> children, EdgeInsetsGeometry? padding}) => Container(
     width: double.infinity,
     padding: padding ?? const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFF0F2F8), width: 1.2),
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFF0F172A).withValues(alpha: 0.035),
-          blurRadius: 12,
-          offset: const Offset(0, 4),
-        ),
-      ],
-    ),
+    decoration: context.wm.cardDecoration(radius: 20, borderWidth: 1.2),
     child: Material(
       color: Colors.transparent,
       child: Column(
@@ -577,88 +723,90 @@ class _TaskEditorState extends State<TaskEditor> {
   );
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_busy && !_dirty,
-    onPopInvokedWithResult: (didPop, result) {
-      if (!didPop) _back();
-    },
-    child: Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      bottomNavigationBar: _buildStickyBottomBar(),
-      appBar: AppBar(
-        backgroundColor: Colors.white.withValues(alpha: 0.85),
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        flexibleSpace: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
-            child: Container(color: Colors.transparent),
-          ),
-        ),
-        shape: const Border(
-          bottom: BorderSide(color: Color(0xFFE5E5EA), width: 0.5),
-        ),
-        leading: TextButton(
-          onPressed: _busy ? null : _back,
-          style: TextButton.styleFrom(
-            foregroundColor: brandPurple,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            minimumSize: const Size(44, 44),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: const Text(
-            'Cancel',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
+  Widget build(BuildContext context) {
+    final wm = context.wm;
+    return PopScope(
+      canPop: !_busy && !_dirty,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: wm.bgPrimary,
+        bottomNavigationBar: _buildStickyBottomBar(),
+        appBar: AppBar(
+          backgroundColor: wm.bgElevated.withValues(alpha: 0.88),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          flexibleSpace: ClipRect(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 25, sigmaY: 25),
+              child: Container(color: Colors.transparent),
             ),
           ),
-        ),
-        leadingWidth: 84,
-        title: Text(
-          widget.task == null ? 'New Task' : 'Edit Task',
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            color: Color(0xFF0F172A),
-            letterSpacing: -0.3,
+          shape: Border(
+            bottom: BorderSide(color: wm.border, width: 0.7),
           ),
-        ),
-        centerTitle: true,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: TextButton(
-              onPressed: _busy ? null : _save,
-              style: TextButton.styleFrom(
-                foregroundColor: brandPurple,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                minimumSize: const Size(44, 44),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          leading: TextButton(
+            onPressed: _busy ? null : _back,
+            style: TextButton.styleFrom(
+              foregroundColor: wm.brandForeground,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              minimumSize: const Size(44, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.2,
               ),
-              child: _busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation(brandPurple),
-                      ),
-                    )
-                  : const Text(
-                      'Done',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
             ),
           ),
-        ],
-      ),
+          leadingWidth: 84,
+          title: Text(
+            widget.task == null ? 'New Task' : 'Edit Task',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: wm.textPrimary,
+              letterSpacing: -0.3,
+            ),
+          ),
+          centerTitle: true,
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: TextButton(
+                onPressed: _busy ? null : _save,
+                style: TextButton.styleFrom(
+                  foregroundColor: wm.brandForeground,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  minimumSize: const Size(44, 44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: _busy
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation(wm.brandForeground),
+                        ),
+                      )
+                    : const Text(
+                        'Done',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -705,10 +853,10 @@ class _TaskEditorState extends State<TaskEditor> {
                         trailing: _subtasks.isNotEmpty
                             ? Text(
                                 '${_subtasks.where((s) => s['completed'] == true).length}/${_subtasks.length} done',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF64748B),
+                                  color: wm.textMuted,
                                 ),
                               )
                             : null,
@@ -726,19 +874,19 @@ class _TaskEditorState extends State<TaskEditor> {
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFEF2F2),
+                            color: wm.dangerBg,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFFCA5A5), width: 1.2),
+                            border: Border.all(color: wm.dangerBorder, width: 1.2),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626), size: 20),
+                              Icon(Icons.error_outline_rounded, color: wm.dangerFg, size: 20),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
                                   _error!,
-                                  style: const TextStyle(
-                                    color: Color(0xFFB91C1C),
+                                  style: TextStyle(
+                                    color: wm.dangerFg,
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -758,29 +906,29 @@ class _TaskEditorState extends State<TaskEditor> {
           ),
         ),
       ),
-    ),
-  );
+      ),
+    );
+  }
 
   Widget _buildFormModeBanner() {
+    final wm = context.wm;
     final isNew = widget.task == null;
-    final statusStyle = TaskStatusStyle.of(_status);
-    final priorityColor = _priority == 'high'
-        ? const Color(0xFFEF4444)
-        : _priority == 'low'
-        ? const Color(0xFF10B981)
-        : const Color(0xFFF59E0B);
+    final statusStyle = TaskStatusStyle.themed(_status, wm);
+    final priorityColor = wm.priorityFg(_priority);
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF2FF), Color(0xFFF5F3FF)],
+          colors: wm.isDark
+              ? [wm.bgElevated, wm.brandSoftBg]
+              : const [Color(0xFFEEF2FF), Color(0xFFF5F3FF)],
         ),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFDDD6FE)),
+        border: Border.all(color: wm.brandSoftBorder),
       ),
       child: Wrap(
         spacing: 8,
@@ -795,7 +943,7 @@ class _TaskEditorState extends State<TaskEditor> {
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
-                  color: _dirty ? const Color(0xFFF59E0B) : brandPurple,
+                  color: _dirty ? wm.warningFg : wm.brandForeground,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -805,11 +953,11 @@ class _TaskEditorState extends State<TaskEditor> {
                   isNew ? 'PLANNING NEW TASK' : 'EDITING #${widget.task!.id}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.9,
-                    color: Color(0xFF3730A3),
+                    color: wm.brandForeground,
                   ),
                 ),
               ),
@@ -822,9 +970,9 @@ class _TaskEditorState extends State<TaskEditor> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: wm.bgElevated,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: priorityColor.withValues(alpha: 0.3)),
+                  border: Border.all(color: priorityColor.withValues(alpha: 0.35)),
                 ),
                 child: Text(
                   '${_priority[0].toUpperCase()}${_priority.substring(1)}',
@@ -859,174 +1007,256 @@ class _TaskEditorState extends State<TaskEditor> {
   }
 
   // 1. Hero Card: Title & Notes
-  Widget _buildHeroCard() => _customCard(
-    padding: const EdgeInsets.all(18),
-    children: [
-      Row(
-        children: [
-          const Icon(Icons.title_rounded, size: 14, color: brandPurple),
-          const SizedBox(width: 6),
-          const Expanded(
-            child: Text(
-              'TASK TITLE *',
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.9,
-                color: Color(0xFF64748B),
-              ),
-            ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _title,
-            builder: (_, value, _) => Text(
-              '${value.text.length}/255',
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF94A3B8),
-              ),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 10),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            margin: const EdgeInsets.only(top: 2),
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: _priority == 'high'
-                    ? [const Color(0xFFEF4444), const Color(0xFFDC2626)]
-                    : _priority == 'low'
-                        ? [const Color(0xFF10B981), const Color(0xFF059669)]
-                        : [brandPurple, const Color(0xFF4F46E5)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: (_priority == 'high' ? const Color(0xFFDC2626) : brandPurple)
-                      .withValues(alpha: 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.edit_note_rounded,
-              color: Colors.white,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _title,
-              builder: (_, value, _) => TextFormField(
-                controller: _title,
-                maxLength: 255,
-                textCapitalization: TextCapitalization.sentences,
-                style: const TextStyle(
-                  fontSize: 18,
+  Widget _buildHeroCard() {
+    final wm = context.wm;
+    return _customCard(
+      padding: const EdgeInsets.all(18),
+      children: [
+        Row(
+          children: [
+            Icon(Icons.title_rounded, size: 14, color: wm.brandForeground),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'TASK TITLE *',
+                style: TextStyle(
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF0F172A),
-                  letterSpacing: -0.35,
+                  letterSpacing: 0.9,
+                  color: wm.textMuted,
                 ),
-                decoration: InputDecoration(
-                  hintText: 'What needs to get done?',
-                  hintStyle: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w400,
-                    color: Color(0xFF94A3B8),
+              ),
+            ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _title,
+              builder: (_, value, _) => Text(
+                '${value.text.length}/255',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: wm.textFaint,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 2),
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: _priority == 'high'
+                      ? const [Color(0xFFEF4444), Color(0xFFDC2626)]
+                      : _priority == 'low'
+                          ? const [Color(0xFF10B981), Color(0xFF059669)]
+                          : const [brandPurple, Color(0xFF4F46E5)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: (_priority == 'high' ? const Color(0xFFDC2626) : wm.brand)
+                        .withValues(alpha: 0.25),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
                   ),
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  contentPadding: EdgeInsets.zero,
-                  counterText: '',
-                  suffixIcon: value.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.cancel_rounded, size: 18, color: Color(0xFF94A3B8)),
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            setState(() {
-                              _title.clear();
-                              _dirty = true;
-                            });
-                          },
-                        )
+                ],
+              ),
+              child: const Icon(
+                Icons.edit_note_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _title,
+                builder: (_, value, _) => TextFormField(
+                  controller: _title,
+                  maxLength: 255,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: wm.textPrimary,
+                    letterSpacing: -0.35,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'What needs to get done?',
+                    hintStyle: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w400,
+                      color: wm.textFaint,
+                    ),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    counterText: '',
+                    suffixIcon: value.text.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(Icons.cancel_rounded, size: 18, color: wm.textFaint),
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _title.clear();
+                                _dirty = true;
+                              });
+                            },
+                          )
+                        : null,
+                  ),
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Please give your task a title.'
                       : null,
                 ),
-                validator: (v) => v == null || v.trim().isEmpty
-                    ? 'Please give your task a title.'
-                    : null,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ActionChip(
+              onPressed: (_aiBusy || _busy) ? null : _runAiParse,
+              avatar: Icon(
+                CupertinoIcons.wand_stars,
+                size: 15,
+                color: wm.violetFg,
+              ),
+              backgroundColor: wm.violetBg,
+              side: BorderSide(color: wm.violetBorder),
+              label: Text(
+                wmText(widget.state.isKhmer, 'AI Parse', 'វិភាគ AI'),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: wm.violetFg,
+                ),
+              ),
+            ),
+            ActionChip(
+              onPressed: (_aiBusy || _busy) ? null : _runAiBreakdown,
+              avatar: _aiBusy
+                  ? SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation(wm.brandForeground),
+                      ),
+                    )
+                  : Icon(
+                      CupertinoIcons.sparkles,
+                      size: 15,
+                      color: wm.brandForeground,
+                    ),
+              backgroundColor: wm.brandSoftBg,
+              side: BorderSide(color: wm.brandSoftBorder),
+              label: Text(
+                wmText(
+                  widget.state.isKhmer,
+                  'AI Breakdown',
+                  'បំបែកជំហាន AI',
+                ),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: wm.brandForeground,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (_aiSummary != null && _aiSummary!.trim().isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: wm.brandSoftBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: wm.brandSoftBorder),
+            ),
+            child: Text(
+              _aiSummary!,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: wm.brandForeground,
               ),
             ),
           ),
         ],
-      ),
-      const SizedBox(height: 14),
-      const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
-      const SizedBox(height: 12),
-      const Text(
-        'DESCRIPTION & NOTES',
-        style: TextStyle(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.9,
-          color: Color(0xFF64748B),
-        ),
-      ),
-      const SizedBox(height: 8),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: TextFormField(
-          controller: _description,
-          minLines: 2,
-          maxLines: 6,
-          style: const TextStyle(
-            fontSize: 14,
-            color: Color(0xFF334155),
-            height: 1.45,
+        const SizedBox(height: 14),
+        Divider(height: 1, thickness: 1, color: wm.divider),
+        const SizedBox(height: 12),
+        Text(
+          'DESCRIPTION & NOTES',
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.9,
+            color: wm.textMuted,
           ),
-          decoration: const InputDecoration(
-            hintText: 'Add notes, goals, links, or execution context...',
-            hintStyle: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w400,
-              color: Color(0xFF94A3B8),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: wm.inputFill,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: wm.inputBorder),
+          ),
+          child: TextFormField(
+            controller: _description,
+            minLines: 2,
+            maxLines: 6,
+            style: TextStyle(
+              fontSize: 14,
+              color: wm.textPrimary,
+              height: 1.45,
             ),
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            contentPadding: EdgeInsets.symmetric(vertical: 8),
+            decoration: InputDecoration(
+              hintText: 'Add notes, goals, links, or execution context...',
+              hintStyle: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w400,
+                color: wm.textFaint,
+              ),
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   // 2. Priority Selector (1-Tap Segmented Chips with Tactile Bounce)
   Widget _buildPrioritySelector() {
+    final wm = context.wm;
     final options = [
       (
         id: 'high',
         label: 'High',
         subtitle: 'Urgent',
         icon: Icons.local_fire_department_rounded,
-        color: const Color(0xFFEF4444),
-        activeBg: const Color(0xFFFEF2F2),
+        color: wm.priorityFg('high'),
+        activeBg: wm.priorityBg('high'),
         gradient: const [Color(0xFFFF453A), Color(0xFFFF6961)],
       ),
       (
@@ -1034,8 +1264,8 @@ class _TaskEditorState extends State<TaskEditor> {
         label: 'Medium',
         subtitle: 'Standard',
         icon: Icons.flag_rounded,
-        color: const Color(0xFFF59E0B),
-        activeBg: const Color(0xFFFFFBEB),
+        color: wm.priorityFg('medium'),
+        activeBg: wm.priorityBg('medium'),
         gradient: const [Color(0xFFFF9F0A), Color(0xFFFFB340)],
       ),
       (
@@ -1043,8 +1273,8 @@ class _TaskEditorState extends State<TaskEditor> {
         label: 'Low',
         subtitle: 'Casual',
         icon: Icons.low_priority_rounded,
-        color: const Color(0xFF10B981),
-        activeBg: const Color(0xFFF0FDF4),
+        color: wm.priorityFg('low'),
+        activeBg: wm.priorityBg('low'),
         gradient: const [Color(0xFF30D158), Color(0xFF34C759)],
       ),
     ];
@@ -1071,17 +1301,17 @@ class _TaskEditorState extends State<TaskEditor> {
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
                 decoration: BoxDecoration(
-                  color: active ? opt.activeBg : Colors.white,
+                  color: active ? opt.activeBg : wm.bgElevated,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: active ? opt.color : const Color(0xFFE2E8F0),
+                    color: active ? opt.color : wm.border,
                     width: active ? 1.8 : 1.2,
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: active
                           ? opt.color.withValues(alpha: 0.22)
-                          : Colors.black.withValues(alpha: 0.02),
+                          : wm.cardShadowColor.withValues(alpha: wm.shadowOpacity),
                       blurRadius: active ? 10 : 4,
                       offset: const Offset(0, 3),
                     ),
@@ -1095,7 +1325,7 @@ class _TaskEditorState extends State<TaskEditor> {
                       height: 36,
                       decoration: BoxDecoration(
                         gradient: active ? LinearGradient(colors: opt.gradient) : null,
-                        color: active ? null : const Color(0xFFF1F5F9),
+                        color: active ? null : wm.bgSubtle,
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: active
                             ? [
@@ -1109,7 +1339,7 @@ class _TaskEditorState extends State<TaskEditor> {
                       ),
                       child: Icon(
                         opt.icon,
-                        color: active ? Colors.white : const Color(0xFF94A3B8),
+                        color: active ? Colors.white : wm.textFaint,
                         size: 20,
                       ),
                     ),
@@ -1119,7 +1349,7 @@ class _TaskEditorState extends State<TaskEditor> {
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                        color: active ? opt.color : const Color(0xFF334155),
+                        color: active ? opt.color : wm.textSecondary,
                         letterSpacing: -0.2,
                       ),
                     ),
@@ -1131,7 +1361,7 @@ class _TaskEditorState extends State<TaskEditor> {
                         fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                         color: active
                             ? opt.color.withValues(alpha: 0.85)
-                            : const Color(0xFF94A3B8),
+                            : wm.textFaint,
                       ),
                     ),
                   ],
@@ -1158,151 +1388,157 @@ class _TaskEditorState extends State<TaskEditor> {
   }
 
   // 4. Schedule & Dates Card
-  Widget _buildScheduleCard() => _customCard(
-    padding: const EdgeInsets.all(16),
-    children: [
-      // Quick Due Date Shortcuts
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          const Text(
-            'Quick set:',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF94A3B8),
+  Widget _buildScheduleCard() {
+    final wm = context.wm;
+    return _customCard(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // Quick Due Date Shortcuts
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Quick set:',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: wm.textMuted,
+              ),
             ),
-          ),
-          const SizedBox(width: 2),
-          _quickDateChip(
-            'Today',
-            () => _setQuickDueDate(0),
-            isSelected: _isQuickDateActive(0),
-          ),
-          _quickDateChip(
-            'Tomorrow',
-            () => _setQuickDueDate(1),
-            isSelected: _isQuickDateActive(1),
-          ),
-          _quickDateChip(
-            '+3 Days',
-            () => _setQuickDueDate(3),
-            isSelected: _isQuickDateActive(3),
-          ),
-          _quickDateChip(
-            '+7 Days',
-            () => _setQuickDueDate(7),
-            isSelected: _isQuickDateActive(7),
-          ),
-          if (_dueDate != null) ...[
-            BouncingInteractive(
-              scaleFactor: 0.94,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() {
-                  _dueDate = null;
-                  _dirty = true;
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  'Clear',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFEF4444),
+            const SizedBox(width: 2),
+            _quickDateChip(
+              'Today',
+              () => _setQuickDueDate(0),
+              isSelected: _isQuickDateActive(0),
+            ),
+            _quickDateChip(
+              'Tomorrow',
+              () => _setQuickDueDate(1),
+              isSelected: _isQuickDateActive(1),
+            ),
+            _quickDateChip(
+              '+3 Days',
+              () => _setQuickDueDate(3),
+              isSelected: _isQuickDateActive(3),
+            ),
+            _quickDateChip(
+              '+7 Days',
+              () => _setQuickDueDate(7),
+              isSelected: _isQuickDateActive(7),
+            ),
+            if (_dueDate != null) ...[
+              BouncingInteractive(
+                scaleFactor: 0.94,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _dueDate = null;
+                    _dirty = true;
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: wm.dangerBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: wm.dangerBorder.withValues(alpha: 0.5)),
+                  ),
+                  child: Text(
+                    'Clear',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: wm.dangerFg,
+                    ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
-        ],
-      ),
-      const SizedBox(height: 14),
-      const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
-      const SizedBox(height: 12),
+        ),
+        const SizedBox(height: 14),
+        Divider(height: 1, thickness: 1, color: wm.divider),
+        const SizedBox(height: 12),
 
-      // Due Date Tile
-      _dateActionRow(
-        title: 'Due Date',
-        subtitle: _getRelativeDateText(_dueDate),
-        date: _dueDate,
-        icon: Icons.calendar_today_rounded,
-        iconColor: const Color(0xFF0284C7),
-        iconBg: const Color(0xFFE0F2FE),
-        onTap: () => _pickDate(false),
-        onClear: () => setState(() {
-          _dueDate = null;
-          _dirty = true;
-        }),
-      ),
+        // Due Date Tile
+        _dateActionRow(
+          title: 'Due Date',
+          subtitle: _getRelativeDateText(_dueDate),
+          date: _dueDate,
+          icon: Icons.calendar_today_rounded,
+          iconColor: wm.infoFg,
+          iconBg: wm.infoBg,
+          onTap: () => _pickDate(false),
+          onClear: () => setState(() {
+            _dueDate = null;
+            _dirty = true;
+          }),
+        ),
 
-      const SizedBox(height: 12),
-      const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
-      const SizedBox(height: 12),
+        const SizedBox(height: 12),
+        Divider(height: 1, thickness: 1, color: wm.divider),
+        const SizedBox(height: 12),
 
-      // End Date Tile
-      _dateActionRow(
-        title: 'End Date (Optional)',
-        subtitle: _getRelativeDateText(_endDate),
-        date: _endDate,
-        icon: Icons.event_available_rounded,
-        iconColor: const Color(0xFF059669),
-        iconBg: const Color(0xFFD1FAE5),
-        onTap: () => _pickDate(true),
-        onClear: () => setState(() {
-          _endDate = null;
-          _dirty = true;
-        }),
-      ),
-    ],
-  );
+        // End Date Tile
+        _dateActionRow(
+          title: 'End Date (Optional)',
+          subtitle: _getRelativeDateText(_endDate),
+          date: _endDate,
+          icon: Icons.event_available_rounded,
+          iconColor: wm.successFg,
+          iconBg: wm.successBg,
+          onTap: () => _pickDate(true),
+          onClear: () => setState(() {
+            _endDate = null;
+            _dirty = true;
+          }),
+        ),
+      ],
+    );
+  }
 
-  Widget _quickDateChip(String label, VoidCallback onTap, {bool isSelected = false}) =>
-      BouncingInteractive(
-        scaleFactor: 0.94,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-          decoration: BoxDecoration(
-            gradient: isSelected
-                ? const LinearGradient(
-                    colors: [Color(0xFF5345FF), Color(0xFF6B5CFF)],
-                  )
-                : null,
-            color: isSelected ? null : const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected ? brandPurple : const Color(0xFFE2E8F0),
-            ),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: brandPurple.withValues(alpha: 0.28),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+  Widget _quickDateChip(String label, VoidCallback onTap, {bool isSelected = false}) {
+    final wm = context.wm;
+    return BouncingInteractive(
+      scaleFactor: 0.94,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(
+          gradient: isSelected
+              ? const LinearGradient(
+                  colors: [Color(0xFF5345FF), Color(0xFF6B5CFF)],
+                )
+              : null,
+          color: isSelected ? null : wm.bgSubtle,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? wm.brand : wm.border,
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-              color: isSelected ? Colors.white : const Color(0xFF475569),
-            ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: wm.brand.withValues(alpha: 0.28),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            color: isSelected ? Colors.white : wm.textSecondary,
           ),
         ),
-      );
+      ),
+    );
+  }
 
   Widget _dateActionRow({
     required String title,
@@ -1313,99 +1549,97 @@ class _TaskEditorState extends State<TaskEditor> {
     required Color iconBg,
     required VoidCallback onTap,
     required VoidCallback onClear,
-  }) => BouncingInteractive(
-    scaleFactor: 0.98,
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(12),
+  }) {
+    final wm = context.wm;
+    return BouncingInteractive(
+      scaleFactor: 0.98,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: iconColor, size: 20),
             ),
-            child: Icon(icon, color: iconColor, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF1E293B),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: wm.textPrimary,
+                    ),
                   ),
-                ),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: date == null ? const Color(0xFF94A3B8) : brandPurple,
-                    fontWeight: date == null ? FontWeight.w400 : FontWeight.w600,
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: date == null ? wm.textMuted : wm.brandForeground,
+                      fontWeight: date == null ? FontWeight.w400 : FontWeight.w600,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              gradient: date != null
-                  ? const LinearGradient(
-                      colors: [Color(0xFFECE9FF), Color(0xFFE0DBFF)],
-                    )
-                  : null,
-              color: date == null ? const Color(0xFFF8FAFC) : null,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: date == null ? const Color(0xFFE2E8F0) : brandPurple.withValues(alpha: 0.35),
-                width: 1,
+                ],
               ),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.calendar_month_rounded,
-                  size: 14,
-                  color: date == null ? const Color(0xFF64748B) : brandPurple,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: date == null ? wm.bgSubtle : wm.brandSoftBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: date == null ? wm.border : wm.brandSoftBorder,
+                  width: 1,
                 ),
-                const SizedBox(width: 5),
-                Text(
-                  date == null ? 'Set Date' : DateFormat('MMM d, yyyy').format(date),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: date == null ? const Color(0xFF64748B) : brandPurple,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.calendar_month_rounded,
+                    size: 14,
+                    color: date == null ? wm.textMuted : wm.brandForeground,
                   ),
-                ),
-              ],
-            ),
-          ),
-          if (date != null) ...[
-            const SizedBox(width: 6),
-            GestureDetector(
-              onTap: onClear,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF1F5F9),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.close_rounded, size: 16, color: Color(0xFF64748B)),
+                  const SizedBox(width: 5),
+                  Text(
+                    date == null ? 'Set Date' : DateFormat('MMM d, yyyy').format(date),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: date == null ? wm.textMuted : wm.brandForeground,
+                    ),
+                  ),
+                ],
               ),
             ),
+            if (date != null) ...[
+              const SizedBox(width: 6),
+              GestureDetector(
+                onTap: onClear,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: wm.bgMuted,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.close_rounded, size: 16, color: wm.textMuted),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   String _getRelativeDateText(DateTime? date) {
     if (date == null) return 'Not scheduled';
@@ -1422,241 +1656,254 @@ class _TaskEditorState extends State<TaskEditor> {
   }
 
   // 5. Category Organization Card
-  Widget _buildCategoryCard() => _customCard(
-    padding: const EdgeInsets.all(16),
-    children: [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: _presetCategories.map((cat) {
-          final isSelected = _category.text.trim().toLowerCase() == cat.name.toLowerCase();
-          return BouncingInteractive(
-            scaleFactor: 0.94,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              setState(() {
-                if (isSelected) {
-                  _category.clear();
-                } else {
-                  _category.text = cat.name;
-                }
-                _dirty = true;
-              });
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected ? cat.color : cat.color.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: isSelected ? cat.color : cat.color.withValues(alpha: 0.22),
-                  width: 1.2,
+  Widget _buildCategoryCard() {
+    final wm = context.wm;
+    return _customCard(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _presetCategories.map((cat) {
+            final isSelected = _category.text.trim().toLowerCase() == cat.name.toLowerCase();
+            final chipFg = wm.categoryFg(cat.name);
+            return BouncingInteractive(
+              scaleFactor: 0.94,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  if (isSelected) {
+                    _category.clear();
+                  } else {
+                    _category.text = cat.name;
+                  }
+                  _dirty = true;
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? cat.color
+                      : cat.color.withValues(alpha: wm.isDark ? 0.16 : 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isSelected
+                        ? cat.color
+                        : cat.color.withValues(alpha: wm.isDark ? 0.35 : 0.22),
+                    width: 1.2,
+                  ),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: cat.color.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ]
+                      : null,
                 ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: cat.color.withValues(alpha: 0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      cat.icon,
+                      size: 15,
+                      color: isSelected ? Colors.white : chipFg,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      cat.name,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                        color: isSelected ? Colors.white : wm.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 14),
+        TextFormField(
+          controller: _category,
+          maxLength: 50,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: wm.textPrimary,
+          ),
+          decoration: InputDecoration(
+            hintText: 'Or type custom category...',
+            hintStyle: TextStyle(fontSize: 13, color: wm.textFaint),
+            prefixIcon: Icon(
+              Icons.drive_file_rename_outline_rounded,
+              size: 18,
+              color: wm.textMuted,
+            ),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            filled: true,
+            fillColor: wm.inputFill,
+            counterText: '',
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: wm.inputBorder),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: wm.inputBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: wm.brand, width: 1.5),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // 6. Interactive Tags Card
+  Widget _buildTagsCard() {
+    final wm = context.wm;
+    return _customCard(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // Display current active tags
+        if (_tagList.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _tagList.map((tag) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: wm.brandSoftBg,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: wm.brandSoftBorder),
+                boxShadow: [
+                  BoxShadow(
+                    color: wm.brand.withValues(alpha: 0.08),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    cat.icon,
-                    size: 15,
-                    color: isSelected ? Colors.white : cat.color,
-                  ),
-                  const SizedBox(width: 6),
                   Text(
-                    cat.name,
+                    '#$tag',
                     style: TextStyle(
                       fontSize: 12.5,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                      color: isSelected ? Colors.white : const Color(0xFF334155),
+                      fontWeight: FontWeight.w700,
+                      color: wm.brandForeground,
                     ),
                   ),
-                ],
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-      const SizedBox(height: 14),
-      TextFormField(
-        controller: _category,
-        maxLength: 50,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: Color(0xFF1E293B),
-        ),
-        decoration: InputDecoration(
-          hintText: 'Or type custom category...',
-          hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-          prefixIcon: const Icon(Icons.drive_file_rename_outline_rounded, size: 18, color: Color(0xFF64748B)),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          filled: true,
-          fillColor: const Color(0xFFF8FAFC),
-          counterText: '',
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: brandPurple, width: 1.5),
-          ),
-        ),
-      ),
-    ],
-  );
-
-  // 6. Interactive Tags Card
-  Widget _buildTagsCard() => _customCard(
-    padding: const EdgeInsets.all(16),
-    children: [
-      // Display current active tags
-      if (_tagList.isNotEmpty) ...[
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _tagList.map((tag) => Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFECE9FF), Color(0xFFE0DBFF)],
-              ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: brandPurple.withValues(alpha: 0.25)),
-              boxShadow: [
-                BoxShadow(
-                  color: brandPurple.withValues(alpha: 0.08),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '#$tag',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: brandPurple,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                GestureDetector(
-                  onTap: () => _removeTag(tag),
-                  child: const Icon(Icons.close_rounded, size: 14, color: brandPurple),
-                ),
-              ],
-            ),
-          )).toList(),
-        ),
-        const SizedBox(height: 12),
-      ],
-
-      // Add tag input row
-      Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _tagInput,
-              onSubmitted: (_) => _addTagFromInput(),
-              style: const TextStyle(fontSize: 13.5),
-              decoration: InputDecoration(
-                hintText: 'Add a tag (e.g. mobile, design)...',
-                hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                prefixIcon: const Icon(Icons.tag_rounded, size: 18, color: Color(0xFF94A3B8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                filled: true,
-                fillColor: const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: brandPurple, width: 1.5),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          BouncingInteractive(
-            scaleFactor: 0.94,
-            onTap: _addTagFromInput,
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF5345FF), Color(0xFF6B5CFF)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: brandPurple.withValues(alpha: 0.28),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+                  const SizedBox(width: 6),
+                  GestureDetector(
+                    onTap: () => _removeTag(tag),
+                    child: Icon(Icons.close_rounded, size: 14, color: wm.brandForeground),
                   ),
                 ],
               ),
-              child: const Icon(Icons.add_rounded, color: Colors.white, size: 22),
-            ),
+            )).toList(),
           ),
+          const SizedBox(height: 12),
         ],
-      ),
 
-      const SizedBox(height: 10),
-      // Suggested Tags Quick Add
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: _suggestedTags
-            .where((t) => !_tagList.contains(t))
-            .map((sTag) => BouncingInteractive(
-                  scaleFactor: 0.94,
-                  onTap: () => _addTag(sTag),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+        // Add tag input row
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _tagInput,
+                onSubmitted: (_) => _addTagFromInput(),
+                style: TextStyle(fontSize: 13.5, color: wm.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'Add a tag (e.g. mobile, design)...',
+                  hintStyle: TextStyle(fontSize: 13, color: wm.textFaint),
+                  prefixIcon: Icon(Icons.tag_rounded, size: 18, color: wm.textFaint),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  filled: true,
+                  fillColor: wm.inputFill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: wm.inputBorder),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: wm.inputBorder),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: wm.brand, width: 1.5),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            BouncingInteractive(
+              scaleFactor: 0.94,
+              onTap: _addTagFromInput,
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF5345FF), Color(0xFF6B5CFF)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: wm.brand.withValues(alpha: 0.28),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
                     ),
-                    child: Text(
-                      '+ #$sTag',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF64748B),
+                  ],
+                ),
+                child: const Icon(Icons.add_rounded, color: Colors.white, size: 22),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 10),
+        // Suggested Tags Quick Add
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: _suggestedTags
+              .where((t) => !_tagList.contains(t))
+              .map((sTag) => BouncingInteractive(
+                    scaleFactor: 0.94,
+                    onTap: () => _addTag(sTag),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: wm.bgSubtle,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: wm.border),
+                      ),
+                      child: Text(
+                        '+ #$sTag',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: wm.textMuted,
+                        ),
                       ),
                     ),
-                  ),
-                ))
-            .toList(),
-      ),
-    ],
-  );
+                  ))
+              .toList(),
+        ),
+      ],
+    );
+  }
 
   // 7. Checklist / Subtasks Card with iPhone (iOS Reminders) Aesthetic & Micro-Steps (Sub-points)
   Widget _buildChecklistCard() {
@@ -1682,6 +1929,7 @@ class _TaskEditorState extends State<TaskEditor> {
       donePoints += pts.where((p) => p is Map && p['completed'] == true).length;
     }
 
+    final wm = context.wm;
     return _customCard(
       padding: const EdgeInsets.all(16),
       children: [
@@ -1694,14 +1942,14 @@ class _TaskEditorState extends State<TaskEditor> {
                 height: 28,
                 decoration: BoxDecoration(
                   color: allDone
-                      ? const Color(0xFF34C759)
-                      : const Color(0xFF5B4DFF).withValues(alpha: 0.12),
+                      ? wm.successFg
+                      : wm.brandSoftBg,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   allDone ? Icons.check_circle_rounded : Icons.checklist_rounded,
                   size: 16,
-                  color: allDone ? Colors.white : const Color(0xFF5B4DFF),
+                  color: allDone ? Colors.white : wm.brandForeground,
                 ),
               ),
               const SizedBox(width: 10),
@@ -1719,18 +1967,18 @@ class _TaskEditorState extends State<TaskEditor> {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: allDone
-                                ? const Color(0xFF34C759)
-                                : const Color(0xFF1C1C1E),
+                                ? wm.successFg
+                                : wm.textPrimary,
                             letterSpacing: -0.2,
                           ),
                         ),
                         if (totalPoints > 0) ...[
                           Text(
                             '• $donePoints/$totalPoints sub-points',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
-                              color: Color(0xFF8E8E93),
+                              color: wm.textMuted,
                             ),
                           ),
                         ],
@@ -1738,15 +1986,15 @@ class _TaskEditorState extends State<TaskEditor> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE8F9EE),
+                              color: wm.successBg,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Done',
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF34C759),
+                                color: wm.successFg,
                               ),
                             ),
                           ),
@@ -1758,9 +2006,9 @@ class _TaskEditorState extends State<TaskEditor> {
                       child: LinearProgressIndicator(
                         value: progress,
                         minHeight: 4,
-                        backgroundColor: const Color(0xFFE5E5EA),
+                        backgroundColor: wm.bgMuted,
                         valueColor: AlwaysStoppedAnimation(
-                          allDone ? const Color(0xFF34C759) : const Color(0xFF5B4DFF),
+                          allDone ? wm.successFg : wm.brand,
                         ),
                       ),
                     ),
@@ -1770,38 +2018,38 @@ class _TaskEditorState extends State<TaskEditor> {
             ],
           ),
           const SizedBox(height: 14),
-          const Divider(height: 1, thickness: 0.5, color: Color(0xFFE5E5EA)),
+          Divider(height: 1, thickness: 0.7, color: wm.divider),
           const SizedBox(height: 10),
         ],
 
         // Steps & Micro-points List
         if (_subtasks.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
             child: Center(
               child: Column(
                 children: [
                   Icon(
                     Icons.format_list_bulleted_rounded,
                     size: 32,
-                    color: Color(0xFFC7C7CC),
+                    color: wm.textFaint,
                   ),
-                  SizedBox(height: 8),
+                  const SizedBox(height: 8),
                   Text(
                     'No steps added yet',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF8E8E93),
+                      color: wm.textMuted,
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text(
                     'Break this task down into checklist steps and sub-points.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12,
-                      color: Color(0xFFA2A2A8),
+                      color: wm.textFaint,
                     ),
                   ),
                 ],
@@ -1812,6 +2060,7 @@ class _TaskEditorState extends State<TaskEditor> {
           for (var i = 0; i < _subtasks.length; i++) ...[
             Builder(
               builder: (context) {
+                final stepWm = context.wm;
                 final isStepDone = _subtasks[i]['completed'] == true;
                 final points = (_subtasks[i]['points'] as List? ?? [])
                     .map((p) => p is Map
@@ -1824,10 +2073,16 @@ class _TaskEditorState extends State<TaskEditor> {
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isStepDone ? const Color(0xFFF9FBF9) : const Color(0xFFFAFAFC),
+                    color: isStepDone
+                        ? (stepWm.isDark
+                            ? stepWm.successBg.withValues(alpha: 0.45)
+                            : const Color(0xFFF9FBF9))
+                        : stepWm.bgSubtle,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: isStepDone ? const Color(0xFFD4F2DC) : const Color(0xFFEFEFF4),
+                      color: isStepDone
+                          ? stepWm.successBorder
+                          : stepWm.border,
                       width: 1,
                     ),
                   ),
@@ -1841,7 +2096,7 @@ class _TaskEditorState extends State<TaskEditor> {
                           // Apple Circular Checkbox
                           TaskSparkleBurst(
                             trigger: isStepDone,
-                            color: const Color(0xFF34C759),
+                            color: stepWm.successFg,
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () => _toggleStep(i),
@@ -1852,12 +2107,12 @@ class _TaskEditorState extends State<TaskEditor> {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: isStepDone
-                                      ? const Color(0xFF34C759)
+                                      ? stepWm.successFg
                                       : Colors.transparent,
                                   border: Border.all(
                                     color: isStepDone
-                                        ? const Color(0xFF34C759)
-                                        : const Color(0xFFC7C7CC),
+                                        ? stepWm.successFg
+                                        : stepWm.borderStrong,
                                     width: 1.8,
                                   ),
                                 ),
@@ -1885,10 +2140,10 @@ class _TaskEditorState extends State<TaskEditor> {
                                   decoration: isStepDone
                                       ? TextDecoration.lineThrough
                                       : null,
-                                  decorationColor: const Color(0xFF8E8E93),
+                                  decorationColor: stepWm.textMuted,
                                   color: isStepDone
-                                      ? const Color(0xFF8E8E93)
-                                      : const Color(0xFF1C1C1E),
+                                      ? stepWm.textMuted
+                                      : stepWm.textPrimary,
                                   letterSpacing: -0.2,
                                 ),
                               ),
@@ -1918,15 +2173,15 @@ class _TaskEditorState extends State<TaskEditor> {
                                         ? Icons.remove_circle_outline_rounded
                                         : Icons.add_circle_outline_rounded,
                                     size: 14,
-                                    color: const Color(0xFF5B4DFF),
+                                    color: stepWm.brandForeground,
                                   ),
                                   const SizedBox(width: 3),
                                   Text(
                                     isAddingPoint ? 'Close' : '+ Detail',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF5B4DFF),
+                                      color: stepWm.brandForeground,
                                     ),
                                   ),
                                 ],
@@ -1939,10 +2194,10 @@ class _TaskEditorState extends State<TaskEditor> {
                             tooltip: 'Remove step',
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                            icon: const Icon(
+                            icon: Icon(
                               Icons.close_rounded,
                               size: 17,
-                              color: Color(0xFFC7C7CC),
+                              color: stepWm.textFaint,
                             ),
                             onPressed: () {
                               HapticFeedback.selectionClick();
@@ -1986,10 +2241,10 @@ class _TaskEditorState extends State<TaskEditor> {
                         Container(
                           margin: const EdgeInsets.only(left: 11, top: 6, bottom: 2),
                           padding: const EdgeInsets.only(left: 16),
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             border: Border(
                               left: BorderSide(
-                                color: Color(0xFFE5E5EA),
+                                color: stepWm.borderStrong,
                                 width: 1.5,
                               ),
                             ),
@@ -2001,6 +2256,7 @@ class _TaskEditorState extends State<TaskEditor> {
                               for (var pIdx = 0; pIdx < points.length; pIdx++) ...[
                                 Builder(
                                   builder: (context) {
+                                    final ptWm = context.wm;
                                     final isPtDone = points[pIdx]['completed'] == true;
                                     return Padding(
                                       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -2017,12 +2273,12 @@ class _TaskEditorState extends State<TaskEditor> {
                                               decoration: BoxDecoration(
                                                 shape: BoxShape.circle,
                                                 color: isPtDone
-                                                    ? const Color(0xFF34C759)
+                                                    ? ptWm.successFg
                                                     : Colors.transparent,
                                                 border: Border.all(
                                                   color: isPtDone
-                                                      ? const Color(0xFF34C759)
-                                                      : const Color(0xFFD1D1D6),
+                                                      ? ptWm.successFg
+                                                      : ptWm.borderStrong,
                                                   width: 1.5,
                                                 ),
                                               ),
@@ -2043,8 +2299,8 @@ class _TaskEditorState extends State<TaskEditor> {
                                             style: TextStyle(
                                               fontSize: 13,
                                               color: isPtDone
-                                                  ? const Color(0xFFC7C7CC)
-                                                  : const Color(0xFF8E8E93),
+                                                  ? ptWm.textFaint
+                                                  : ptWm.textMuted,
                                             ),
                                           ),
                                           const SizedBox(width: 6),
@@ -2061,10 +2317,10 @@ class _TaskEditorState extends State<TaskEditor> {
                                                   decoration: isPtDone
                                                       ? TextDecoration.lineThrough
                                                       : null,
-                                                  decorationColor: const Color(0xFF8E8E93),
+                                                  decorationColor: ptWm.textMuted,
                                                   color: isPtDone
-                                                      ? const Color(0xFF8E8E93)
-                                                      : const Color(0xFF2C2C2E),
+                                                      ? ptWm.textMuted
+                                                      : ptWm.textSecondary,
                                                 ),
                                               ),
                                             ),
@@ -2074,12 +2330,12 @@ class _TaskEditorState extends State<TaskEditor> {
                                           InkWell(
                                             borderRadius: BorderRadius.circular(6),
                                             onTap: () => _removeSubPoint(i, pIdx),
-                                            child: const Padding(
-                                              padding: EdgeInsets.all(4),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(4),
                                               child: Icon(
                                                 Icons.close_rounded,
                                                 size: 14,
-                                                color: Color(0xFFC7C7CC),
+                                                color: ptWm.textFaint,
                                               ),
                                             ),
                                           ),
@@ -2095,31 +2351,33 @@ class _TaskEditorState extends State<TaskEditor> {
                                 const SizedBox(height: 4),
                                 Row(
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.subdirectory_arrow_right_rounded,
                                       size: 16,
-                                      color: Color(0xFF5B4DFF),
+                                      color: stepWm.brandForeground,
                                     ),
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: Colors.white,
+                                          color: stepWm.bgElevated,
                                           borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: const Color(0xFFE5E5EA)),
+                                          border: Border.all(color: stepWm.inputBorder),
                                         ),
                                         child: TextField(
                                           controller: _getPointController(i),
                                           onSubmitted: (_) => _addSubPoint(i),
                                           textCapitalization: TextCapitalization.sentences,
-                                          style: const TextStyle(fontSize: 13, color: Color(0xFF1C1C1E)),
-                                          decoration: const InputDecoration(
+                                          style: TextStyle(fontSize: 13, color: stepWm.textPrimary),
+                                          decoration: InputDecoration(
                                             hintText: 'Add detail or sub-point...',
-                                            hintStyle: TextStyle(fontSize: 12.5, color: Color(0xFF8E8E93)),
+                                            hintStyle: TextStyle(fontSize: 12.5, color: stepWm.textFaint),
                                             border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
                                             isDense: true,
-                                            contentPadding: EdgeInsets.symmetric(vertical: 6),
+                                            contentPadding: const EdgeInsets.symmetric(vertical: 6),
                                           ),
                                         ),
                                       ),
@@ -2131,11 +2389,11 @@ class _TaskEditorState extends State<TaskEditor> {
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF5B4DFF),
+                                          color: stepWm.brand,
                                           borderRadius: BorderRadius.circular(8),
                                           boxShadow: [
                                             BoxShadow(
-                                              color: const Color(0xFF5B4DFF).withValues(alpha: 0.28),
+                                              color: stepWm.brand.withValues(alpha: 0.28),
                                               blurRadius: 6,
                                               offset: const Offset(0, 2),
                                             ),
@@ -2190,24 +2448,24 @@ class _TaskEditorState extends State<TaskEditor> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF2F2F7),
+                  color: wm.bgSubtle,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFE5E5EA)),
+                  border: Border.all(color: wm.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.add_rounded, size: 13, color: Color(0xFF5B4DFF)),
+                    Icon(Icons.add_rounded, size: 13, color: wm.brandForeground),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
                         sug,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF1C1C1E),
+                          color: wm.textPrimary,
                         ),
                       ),
                     ),
@@ -2224,16 +2482,16 @@ class _TaskEditorState extends State<TaskEditor> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
           decoration: BoxDecoration(
-            color: const Color(0xFFF2F2F7),
+            color: wm.inputFill,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE5E5EA)),
+            border: Border.all(color: wm.inputBorder),
           ),
           child: Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.add_circle_rounded,
                 size: 22,
-                color: Color(0xFF5B4DFF),
+                color: wm.brandForeground,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -2241,13 +2499,15 @@ class _TaskEditorState extends State<TaskEditor> {
                   controller: _subtask,
                   onSubmitted: (_) => _addSubtask(),
                   textCapitalization: TextCapitalization.sentences,
-                  style: const TextStyle(fontSize: 14, color: Color(0xFF1C1C1E)),
-                  decoration: const InputDecoration(
+                  style: TextStyle(fontSize: 14, color: wm.textPrimary),
+                  decoration: InputDecoration(
                     hintText: 'Add a new step...',
-                    hintStyle: TextStyle(fontSize: 13.5, color: Color(0xFF8E8E93)),
+                    hintStyle: TextStyle(fontSize: 13.5, color: wm.textFaint),
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 10),
                   ),
                 ),
               ),
@@ -2257,11 +2517,11 @@ class _TaskEditorState extends State<TaskEditor> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF5B4DFF),
+                    color: wm.brand,
                     borderRadius: BorderRadius.circular(10),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF5B4DFF).withValues(alpha: 0.28),
+                        color: wm.brand.withValues(alpha: 0.28),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       ),
@@ -2285,59 +2545,64 @@ class _TaskEditorState extends State<TaskEditor> {
   }
 
   // 8. Preferences Card (Pin to Top)
-  Widget _buildPreferencesCard() => _customCard(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    children: [
-      SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        secondary: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: const Color(0xFFFEF3C7),
-            borderRadius: BorderRadius.circular(10),
+  Widget _buildPreferencesCard() {
+    final wm = context.wm;
+    return _customCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      children: [
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          secondary: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: wm.warningBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: wm.warningBorder.withValues(alpha: 0.5)),
+            ),
+            child: Icon(Icons.push_pin_rounded, color: wm.warningFg, size: 18),
           ),
-          child: const Icon(Icons.push_pin_rounded, color: Color(0xFFD97706), size: 18),
-        ),
-        title: const Text(
-          'Pin this task',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: Color(0xFF1E293B),
+          title: Text(
+            'Pin this task',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: wm.textPrimary,
+            ),
           ),
-        ),
-        subtitle: const Text(
-          'Keeps this task at the top of your lists',
-          style: TextStyle(
-            fontSize: 12,
-            color: Color(0xFF64748B),
+          subtitle: Text(
+            'Keeps this task at the top of your lists',
+            style: TextStyle(
+              fontSize: 12,
+              color: wm.textMuted,
+            ),
           ),
+          activeTrackColor: wm.brand,
+          value: _pinned,
+          onChanged: (v) {
+            HapticFeedback.selectionClick();
+            setState(() {
+              _pinned = v;
+              _dirty = true;
+            });
+          },
         ),
-        activeTrackColor: brandPurple,
-        value: _pinned,
-        onChanged: (v) {
-          HapticFeedback.selectionClick();
-          setState(() {
-            _pinned = v;
-            _dirty = true;
-          });
-        },
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   // 9. Sticky Bottom Bar with Simple, Clean iOS Buttons
   Widget _buildStickyBottomBar() {
+    final wm = context.wm;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
-        border: const Border(
-          top: BorderSide(color: Color(0xFFE5E5EA), width: 0.5),
+        color: wm.bgElevated.withValues(alpha: 0.94),
+        border: Border(
+          top: BorderSide(color: wm.border, width: 0.8),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: wm.cardShadowColor.withValues(alpha: wm.shadowOpacity),
             blurRadius: 10,
             offset: const Offset(0, -2),
           ),
@@ -2452,43 +2717,46 @@ class _TaskEditorState extends State<TaskEditor> {
   }
 
   // Delete Button (Matched 50px Height & Border Radius)
-  Widget _buildDeleteButton() => BouncingInteractive(
-    scaleFactor: 0.97,
-    onTap: _busy ? null : _delete,
-    child: Container(
-      height: 50,
-      decoration: BoxDecoration(
-        color: const Color(0xFFFEF2F2),
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFFECACA)),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+  Widget _buildDeleteButton() {
+    final wm = context.wm;
+    return BouncingInteractive(
+      scaleFactor: 0.97,
+      onTap: _busy ? null : _delete,
+      child: Container(
+        height: 50,
+        decoration: BoxDecoration(
+          color: wm.dangerBg,
           borderRadius: BorderRadius.circular(15),
-          onTap: _busy ? null : _delete,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: const [
-              Icon(Icons.delete_outline_rounded, color: Color(0xFFE11D48), size: 18),
-              SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  'Delete Task',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Color(0xFFE11D48),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
+          border: Border.all(color: wm.dangerBorder),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(15),
+            onTap: _busy ? null : _delete,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.delete_outline_rounded, color: wm.dangerFg, size: 18),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Delete Task',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: wm.dangerFg,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

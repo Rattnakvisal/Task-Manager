@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
+import '../theme/workmind_theme.dart';
+
 bool get isRunningInTest =>
     WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
@@ -383,24 +385,14 @@ class _TaskLoadingPlaceholderState extends State<TaskLoadingPlaceholder>
           animation: _controller,
           builder: (context, child) {
             final double animVal = disableAnimations ? 0.0 : _controller.value;
+            final wm = context.wm;
             return Column(
               children: [
                 for (var i = 0; i < widget.itemCount; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFF0F2F8)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.02),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
+                      decoration: wm.cardDecoration(radius: 20, borderWidth: 1.0),
                       padding: const EdgeInsets.all(18),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,6 +496,7 @@ class _HomeBodySkeletonState extends State<HomeBodySkeleton>
           animation: _controller,
           builder: (context, _) {
             final animVal = disableAnimations ? 0.0 : _controller.value;
+            final wm = context.wm;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -511,10 +504,10 @@ class _HomeBodySkeletonState extends State<HomeBodySkeleton>
                 Container(
                   height: 196,
                   padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(color: const Color(0xFFF0F2F8)),
+                  decoration: wm.cardDecoration(
+                    radius: 28,
+                    borderWidth: 1.0,
+                    withShadow: false,
                   ),
                   child: Row(
                     children: [
@@ -579,10 +572,10 @@ class _HomeBodySkeletonState extends State<HomeBodySkeleton>
                 // 2. Today's Plan Card Skeleton
                 Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFF1F5F9)),
+                  decoration: wm.cardDecoration(
+                    radius: 24,
+                    borderWidth: 1.0,
+                    withShadow: false,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -680,10 +673,10 @@ class _HomeBodySkeletonState extends State<HomeBodySkeleton>
                       child: Container(
                         height: 158,
                         padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: const Color(0xFFF1F5F9)),
+                        decoration: wm.cardDecoration(
+                          radius: 22,
+                          borderWidth: 1.0,
+                          withShadow: false,
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -755,10 +748,10 @@ class _HomeBodySkeletonState extends State<HomeBodySkeleton>
                       child: Container(
                         height: 158,
                         padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: const Color(0xFFF1F5F9)),
+                        decoration: wm.cardDecoration(
+                          radius: 22,
+                          borderWidth: 1.0,
+                          withShadow: false,
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -805,10 +798,10 @@ class _HomeBodySkeletonState extends State<HomeBodySkeleton>
                 // 4. Upcoming Tasks Card Skeleton
                 Container(
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFF1F5F9)),
+                  decoration: wm.cardDecoration(
+                    radius: 24,
+                    borderWidth: 1.0,
+                    withShadow: false,
                   ),
                   child: Row(
                     children: [
@@ -965,6 +958,7 @@ class _SkeletonShimmerBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.isDark;
     return Container(
       width: width,
       height: height,
@@ -973,11 +967,17 @@ class _SkeletonShimmerBox extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment(-1.5 + (animVal * 3.0), -0.3),
           end: Alignment(0.5 + (animVal * 3.0), 0.3),
-          colors: const [
-            Color(0xFFEAEFF7),
-            Color(0xFFF8FAFC),
-            Color(0xFFEAEFF7),
-          ],
+          colors: isDark
+              ? const [
+                  Color(0xFF172033),
+                  Color(0xFF23304A),
+                  Color(0xFF172033),
+                ]
+              : const [
+                  Color(0xFFEAEFF7),
+                  Color(0xFFF8FAFC),
+                  Color(0xFFEAEFF7),
+                ],
           stops: const [0.1, 0.5, 0.9],
         ),
       ),

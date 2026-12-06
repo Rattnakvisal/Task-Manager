@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:task_manager_mobile/src/app.dart';
+import 'package:task_manager_mobile/src/models/app_user.dart';
+import 'package:task_manager_mobile/src/models/task.dart';
+import 'package:task_manager_mobile/src/screens/home_shell.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
 import 'package:task_manager_mobile/src/state/app_state.dart';
 import 'package:task_manager_mobile/src/widgets/motion.dart';
@@ -129,6 +132,97 @@ void main() {
       expect(oldTaps, 0);
       await tester.pumpWidget(const SizedBox());
       selected.dispose();
+    },
+  );
+
+  testWidgets(
+    'Home dashboard quick dock filters high priority and survives narrow dark layout',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final seededTasks = [
+        {
+          'id': 1,
+          'title': 'Critical Release Fix',
+          'priority': 'high',
+          'status': 'in_progress',
+          'category': 'Work',
+        },
+        {
+          'id': 2,
+          'title': 'Backlog Cleanup',
+          'priority': 'low',
+          'status': 'pending',
+          'category': 'Personal',
+        },
+      ];
+
+      final state = AppState(
+        ApiClient(
+          client: MockClient((r) async {
+            if (r.url.path.endsWith('/alerts')) {
+              return http.Response(
+                jsonEncode({'notifications': [], 'unread_count': 0}),
+                200,
+              );
+            }
+            if (r.url.path.endsWith('/me')) {
+              return http.Response(jsonEncode({'user': user}), 200);
+            }
+            return http.Response(jsonEncode({'tasks': seededTasks}), 200);
+          }),
+        ),
+        MemoryStore(),
+      )
+        ..user = AppUser.fromJson(user)
+        ..starting = false
+        ..readingSession = false
+        ..hasLoadedTasks = true
+        ..tasks = seededTasks.map(Task.fromJson).toList();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox());
+        state.dispose();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: WorkMindTheme.dark(),
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 568),
+              textScaler: TextScaler.linear(1.4),
+            ),
+            child: HomeShell(state: state),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('High Priority'), findsOneWidget);
+      expect(find.text('Focus 25m'), findsOneWidget);
+      await tester.ensureVisible(find.text('High Priority'));
+      await tester.tap(find.text('High Priority'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('WORKSPACE · ALL TASKS'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Critical Release Fix'),
+        180,
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Critical Release Fix'), findsOneWidget);
+      expect(find.text('Backlog Cleanup'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 }

@@ -14,7 +14,7 @@ async function check(path, expectedStatus, options = {}) {
     const body = await response.text();
     const allowedStatuses = Array.isArray(expectedStatus) ? expectedStatus : [expectedStatus];
     if (!allowedStatuses.includes(response.status)) {
-        throw new Error(`${path}: expected ${allowedStatuses.join(' or ')}, received ${response.status}`);
+        throw new Error(`${options.method ?? 'GET'} ${path}: expected ${allowedStatuses.join(' or ')}, received ${response.status}`);
     }
     results.push({ path, status: response.status });
     return { response, body };
@@ -24,6 +24,11 @@ try {
     const ping = await check('/api/mobile/ping', 200);
     if (JSON.parse(ping.body).status !== 'ok') throw new Error('Mobile health check failed.');
     await check('/api/mobile/me', 401);
+    await check('/api/mobile/ai/chat', 401, { method: 'POST' });
+    await check('/api/mobile/ai/chat/history', 401);
+    await check('/api/mobile/ai/status', 401);
+    await check('/api/mobile/profile/avatar', 401, { method: 'POST' });
+    await check('/api/mobile/profile/avatar', 401, { method: 'DELETE' });
     await check('/api/task-alerts', 401);
     await check('/api/mobile/alerts', 401);
     await check('/api/mobile/device-tokens', 401, { method: 'POST' });

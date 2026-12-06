@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 
+import '../models/ai_models.dart';
 import '../models/app_user.dart';
 import '../models/task.dart';
 import '../models/task_alert.dart';
@@ -75,6 +77,26 @@ class AppState extends ChangeNotifier {
   String _language = 'en';
   String get language => _language;
   bool get isKhmer => _language == 'km';
+  String _themePreference = 'system';
+  String get themePreference => _themePreference;
+  ThemeMode get flutterThemeMode => switch (_themePreference) {
+    'dark' => ThemeMode.dark,
+    'light' => ThemeMode.light,
+    _ => ThemeMode.system,
+  };
+
+  int syncedFocusSessionsToday = 0;
+  int syncedFocusMinutesToday = 0;
+  int syncedTotalFocusMinutes = 0;
+  int syncedTotalFocusSessions = 0;
+
+  List<AiChatEntry> _aiMessages = const [];
+  List<AiChatEntry> get aiMessages => _aiMessages;
+  bool loadingAiChat = false;
+  bool sendingAiChat = false;
+  AiStandupData? standupBrief;
+  bool loadingStandup = false;
+
   bool _justCompletedOnboarding = false;
   bool _updatingProfile = false;
   bool _hasLoadedAlertsOnce = false;
@@ -114,9 +136,22 @@ class AppState extends ChangeNotifier {
         !focus.loading &&
         completed &&
         user != null &&
-        focus.userId == user!.id &&
-        const {'work', 'flow'}.contains(focus.timer.lastCompletedMode)) {
-      streak.recordActivity(type: 'focus_completed');
+        focus.userId == user!.id) {
+      final completedMode = focus.timer.lastCompletedMode ?? 'work';
+      final duration = focus.timer.lastCompletedSeconds > 0
+          ? focus.timer.lastCompletedSeconds
+          : 1500;
+      if (const {'work', 'flow'}.contains(completedMode)) {
+        streak.recordActivity(type: 'focus_completed');
+      }
+      unawaited(
+        syncCompletedFocusSession(
+          mode: completedMode,
+          durationSeconds: duration,
+          taskId: focus.selectedTaskId,
+          notes: List<String>.from(focus.notes.take(10)),
+        ),
+      );
     }
   }
 
@@ -149,23 +184,34 @@ class AppState extends ChangeNotifier {
         // Retire manually saved LAN/USB URLs from older app versions.
         await store.delete('server_url');
         final savedLang = await store.read('app_language');
+        final savedTheme = await store.read('app_theme');
         final savedToken = await store.read('access_token');
-        return (savedLang, savedToken);
+        return (savedLang, savedTheme, savedToken);
       });
       if (!_active(version)) return;
       if (savedConfig.$1 == 'km' || savedConfig.$1 == 'en') {
         _language = savedConfig.$1!;
       }
-      api.token = savedConfig.$2;
+      if (savedConfig.$2 == 'light' ||
+          savedConfig.$2 == 'dark' ||
+          savedConfig.$2 == 'system') {
+        _themePreference = savedConfig.$2!;
+      }
+      api.token = savedConfig.$3;
       readingSession = false;
       if (api.token != null) {
         _emit();
         final data = await api.request('GET', '/me');
         if (_active(version)) {
-          user = AppUser.fromJson(data['user']);
+          final rawUser = data['user'] is Map
+              ? Map<String, dynamic>.from(data['user'] as Map)
+              : <String, dynamic>{};
+          user = AppUser.fromJson(rawUser);
           await streak.checkIn(userId: user!.id);
           if (!_active(version)) return;
           await focus.attachUser(user!.id);
+          if (!_active(version)) return;
+          await _applySyncedUserMetadata(rawUser, user!, version);
           if (!_active(version)) return;
           unawaited(_initPushAndAlerts(version));
         }
@@ -216,7 +262,10 @@ class AppState extends ChangeNotifier {
         },
       );
       if (!_active(version)) return;
-      final account = AppUser.fromJson(data['user']);
+      final rawUser = data['user'] is Map
+          ? Map<String, dynamic>.from(data['user'] as Map)
+          : <String, dynamic>{};
+      final account = AppUser.fromJson(rawUser);
       final token = data['token'] as String;
       await _withStore(() async {
         if (_active(version)) await store.write('access_token', token);
@@ -227,6 +276,8 @@ class AppState extends ChangeNotifier {
       await streak.checkIn(userId: account.id);
       if (!_active(version)) return;
       await focus.attachUser(account.id);
+      if (!_active(version)) return;
+      await _applySyncedUserMetadata(rawUser, account, version);
       if (!_active(version)) return;
       _tasks = const [];
       hasLoadedTasks = false;
@@ -651,6 +702,7 @@ class AppState extends ChangeNotifier {
       );
       hasLoadedTasks = true;
       lastSyncedAt = DateTime.now();
+      unawaited(syncStreakWithServer());
     }
   });
 
@@ -696,6 +748,9 @@ class AppState extends ChangeNotifier {
         await streak.recordActivity(
           type: updated.completed ? 'task_completed' : 'task_saved',
         );
+        if (updated.completed) {
+          unawaited(syncStreakWithServer(recordToday: true));
+        }
       });
 
   Future<void> deleteTask(int id) => _mutate('$id', (version) async {
@@ -879,6 +934,23 @@ class AppState extends ChangeNotifier {
     await _saveAccountPayload('PATCH', '/profile', payload);
   }
 
+  Future<void> uploadProfilePhotoBytes(
+    Uint8List bytes, {
+    String mimeType = 'image/jpeg',
+  }) async {
+    if (bytes.isEmpty) {
+      throw const ApiException('Please select a valid image.');
+    }
+    final dataUri = 'data:$mimeType;base64,${base64Encode(bytes)}';
+    await _saveAccountPayload('POST', '/profile/avatar', {
+      'avatar_data': dataUri,
+    });
+  }
+
+  Future<void> removeProfilePhoto() async {
+    await _saveAccountPayload('DELETE', '/profile/avatar');
+  }
+
   Future<void> setLanguage(String lang) async {
     final normalized = lang == 'km' ? 'km' : 'en';
     if (_language == normalized || _disposed) return;
@@ -889,9 +961,340 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // Keep the active in-memory language even if storage is unavailable.
     }
+    unawaited(_syncPreferencesToServer({'language': normalized}));
   }
 
   Future<void> toggleLanguage() => setLanguage(isKhmer ? 'en' : 'km');
+
+  Future<void> setThemePreference(String theme) async {
+    final normalized = theme == 'dark' || theme == 'light' ? theme : 'system';
+    if (_themePreference == normalized || _disposed) return;
+    _themePreference = normalized;
+    _emit();
+    try {
+      await _withStore(() => store.write('app_theme', normalized));
+    } catch (_) {}
+    unawaited(_syncPreferencesToServer({'theme': normalized}));
+  }
+
+  Future<void> updateDailyFocusTarget(int target) async {
+    final clamped = target.clamp(1, 24);
+    focus.timer.setDailyGoal(clamped);
+    _emit();
+    await _syncPreferencesToServer({'daily_focus_target': clamped});
+  }
+
+  Future<void> _syncPreferencesToServer(Map<String, dynamic> payload) async {
+    if (_disposed || user == null || api.token == null) return;
+    final version = _sessionVersion;
+    try {
+      final data = await _authorized(
+        () => api.request('PATCH', '/preferences', payload),
+      );
+      if (!_active(version)) return;
+      final summary = data['summary'];
+      if (summary is Map<String, dynamic>) {
+        await _applySummaryPayload(summary, version);
+      }
+    } catch (_) {
+      // Preference sync is best-effort when offline or running mocked tests.
+    }
+  }
+
+  Future<void> _applySyncedUserMetadata(
+    Map<String, dynamic> rawUser,
+    AppUser account,
+    int version,
+  ) async {
+    if (rawUser.containsKey('preferences')) {
+      final prefs = account.preferences;
+      if (prefs.language != _language) {
+        _language = prefs.language;
+        unawaited(_withStore(() => store.write('app_language', _language)));
+      }
+      if (prefs.theme != _themePreference) {
+        _themePreference = prefs.theme;
+        unawaited(_withStore(() => store.write('app_theme', _themePreference)));
+      }
+      focus.timer.setDailyGoal(prefs.dailyFocusTarget);
+    }
+    if (rawUser.containsKey('sync_summary')) {
+      final s = account.syncSummary;
+      syncedFocusSessionsToday = s.todaySessions;
+      syncedFocusMinutesToday = s.todayMinutes;
+      syncedTotalFocusSessions = s.totalSessions;
+      syncedTotalFocusMinutes = s.totalMinutes;
+      if (s.activeDates.isNotEmpty) {
+        await streak.mergeServerDates(s.activeDates);
+      }
+    }
+    if (_active(version)) _emit();
+  }
+
+  Future<void> _applySummaryPayload(
+    Map<String, dynamic> summary,
+    int version,
+  ) async {
+    final parsed = SyncedSummaryData.fromJson(summary);
+    syncedFocusSessionsToday = parsed.todaySessions;
+    syncedFocusMinutesToday = parsed.todayMinutes;
+    syncedTotalFocusSessions = parsed.totalSessions;
+    syncedTotalFocusMinutes = parsed.totalMinutes;
+    focus.timer.setDailyGoal(parsed.dailyTarget);
+    if (parsed.activeDates.isNotEmpty) {
+      await streak.mergeServerDates(parsed.activeDates);
+    }
+    if (_active(version)) _emit();
+  }
+
+  Future<void> syncStreakWithServer({bool recordToday = false}) async {
+    if (_disposed || user == null || api.token == null) return;
+    final version = _sessionVersion;
+    try {
+      final data = await _authorized(
+        () => api.request('POST', '/streak/sync', {
+          'active_dates': streak.exportDates(),
+          'record_today': recordToday,
+          'source': 'mobile',
+        }),
+      );
+      if (!_active(version)) return;
+      await _applySummaryPayload(data, version);
+    } catch (_) {}
+  }
+
+  Future<void> syncCompletedFocusSession({
+    required String mode,
+    required int durationSeconds,
+    int? taskId,
+    List<String> notes = const [],
+  }) async {
+    if (_disposed || user == null || api.token == null) return;
+    final version = _sessionVersion;
+    final clientId =
+        'mob-${user!.id}-${DateTime.now().microsecondsSinceEpoch}';
+    try {
+      final data = await _authorized(
+        () => api.request('POST', '/focus/sessions', {
+          'task_id': ?taskId,
+          'mode': mode,
+          'duration_seconds': durationSeconds < 1 ? 1 : durationSeconds,
+          'completed_at': DateTime.now().toUtc().toIso8601String(),
+          if (notes.isNotEmpty) 'notes': notes,
+          'source': 'mobile',
+          'client_session_id': clientId,
+        }),
+      );
+      if (!_active(version)) return;
+      final summary = data['summary'];
+      if (summary is Map<String, dynamic>) {
+        await _applySummaryPayload(summary, version);
+      }
+    } catch (_) {}
+  }
+
+  // --------------------------------------------------------------------------
+  // Nova AI Copilot (Synced with Web DB history & drafts)
+  // --------------------------------------------------------------------------
+
+  Future<void> loadAiHistory() async {
+    if (_disposed || user == null || api.token == null || loadingAiChat) return;
+    final version = _sessionVersion;
+    loadingAiChat = true;
+    _emit();
+    try {
+      final data = await _authorized(() => api.request('GET', '/ai/chat/history'));
+      if (!_active(version)) return;
+      final list = (data['history'] as List? ?? [])
+          .whereType<Map>()
+          .map((item) => AiChatEntry.fromJson(Map<String, dynamic>.from(item)))
+          .toList(growable: false);
+      _aiMessages = List.unmodifiable(list);
+    } finally {
+      if (_active(version)) {
+        loadingAiChat = false;
+        _emit();
+      }
+    }
+  }
+
+  Future<void> sendAiChat(String message) async {
+    final trimmed = message.trim();
+    if (trimmed.isEmpty || _disposed || user == null || sendingAiChat) return;
+    final version = _sessionVersion;
+    sendingAiChat = true;
+    final optimistic = AiChatEntry(role: 'user', message: trimmed);
+    _aiMessages = List.unmodifiable([..._aiMessages, optimistic]);
+    _emit();
+    try {
+      final data = await _authorized(
+        () => api.request('POST', '/ai/chat', {
+          'message': trimmed,
+          'lang': _language,
+        }),
+      );
+      if (!_active(version)) return;
+      final reply = AiChatEntry(
+        id: (data['message_id'] as num?)?.toInt(),
+        role: 'assistant',
+        message: data['message'] as String? ?? data['reply'] as String? ?? '',
+        actionType: data['action_type'] as String?,
+        actionData: data['action_data'] is Map
+            ? Map<String, dynamic>.from(data['action_data'] as Map)
+            : null,
+      );
+      _aiMessages = List.unmodifiable([..._aiMessages, reply]);
+      if (data['action_type'] == 'task_created') {
+        unawaited(refresh());
+      }
+    } catch (error) {
+      if (!_active(version)) return;
+      _aiMessages = List.unmodifiable(
+        _aiMessages.where((entry) => !identical(entry, optimistic)),
+      );
+      rethrow;
+    } finally {
+      if (_active(version)) {
+        sendingAiChat = false;
+        _emit();
+      }
+    }
+  }
+
+  Future<void> clearAiChat() async {
+    if (_disposed || user == null) return;
+    final version = _sessionVersion;
+    await _authorized(() => api.request('POST', '/ai/chat/clear'));
+    if (!_active(version)) return;
+    _aiMessages = const [];
+    _emit();
+  }
+
+  Future<Map<String, dynamic>?> confirmAiDraft(String draftId) async {
+    if (_disposed || user == null || draftId.isEmpty) return null;
+    final version = _sessionVersion;
+    final data = await _authorized(
+      () => api.request('POST', '/ai/drafts/$draftId/confirm'),
+    );
+    if (!_active(version)) return null;
+    final actionData = data['action_data'] is Map
+        ? Map<String, dynamic>.from(data['action_data'] as Map)
+        : null;
+    _aiMessages = List.unmodifiable(
+      _aiMessages.map((entry) {
+        if (entry.actionData?['draft_id'] == draftId) {
+          return entry.copyWith(
+            actionType: 'task_created',
+            actionData: actionData ?? entry.actionData,
+          );
+        }
+        return entry;
+      }),
+    );
+    _emit();
+    unawaited(refresh());
+    unawaited(syncStreakWithServer());
+    return actionData;
+  }
+
+  Future<void> undoAiTask(int taskId) async {
+    if (_disposed || user == null) return;
+    final version = _sessionVersion;
+    await _authorized(() => api.request('DELETE', '/ai/tasks/$taskId/undo'));
+    if (!_active(version)) return;
+    _tasks = List.unmodifiable(_tasks.where((t) => t.id != taskId));
+    _aiMessages = List.unmodifiable(
+      _aiMessages.map((entry) {
+        if ((entry.actionData?['task_id'] as num?)?.toInt() == taskId) {
+          return entry.copyWith(actionType: 'general', actionData: null);
+        }
+        return entry;
+      }),
+    );
+    _emit();
+  }
+
+  Future<AiStandupData?> loadStandupBrief() async {
+    if (_disposed || user == null || api.token == null) return null;
+    final version = _sessionVersion;
+    loadingStandup = true;
+    _emit();
+    try {
+      final data = await _authorized(
+        () => api.request('GET', '/ai/standup-brief?lang=$_language'),
+      );
+      if (!_active(version)) return null;
+      final brief = data['brief'];
+      if (brief is Map) {
+        standupBrief = AiStandupData.fromJson(
+          Map<String, dynamic>.from(brief),
+        );
+      }
+      return standupBrief;
+    } catch (_) {
+      return standupBrief;
+    } finally {
+      if (_active(version)) {
+        loadingStandup = false;
+        _emit();
+      }
+    }
+  }
+
+  Future<AiAnalysisData> aiAnalyze({
+    required String title,
+    String? description,
+    String? category,
+    String planType = 'auto',
+  }) async {
+    final data = await _authorized(
+      () => api.request('POST', '/ai/analyze', {
+        'title': title,
+        if (description != null && description.trim().isNotEmpty)
+          'description': description.trim(),
+        if (category != null && category.trim().isNotEmpty)
+          'category': category.trim(),
+        'plan_type': planType,
+        'lang': _language,
+      }),
+    );
+    return AiAnalysisData.fromJson(data);
+  }
+
+  Future<Map<String, dynamic>> aiParseNlp(String text) async {
+    final data = await _authorized(
+      () => api.request('POST', '/ai/parse-nlp', {'text': text}),
+    );
+    final parsed = data['parsed'];
+    return parsed is Map
+        ? Map<String, dynamic>.from(parsed)
+        : <String, dynamic>{};
+  }
+
+  Future<Task> aiBreakdownExistingTask(
+    int taskId, {
+    String planType = 'auto',
+  }) async {
+    final version = _sessionVersion;
+    final data = await _authorized(
+      () => api.request('POST', '/ai/tasks/$taskId/breakdown', {
+        'lang': _language,
+        'plan_type': planType,
+      }),
+    );
+    final updated = Task.fromJson(
+      Map<String, dynamic>.from(data['task'] as Map),
+    );
+    if (_active(version)) {
+      _taskVersion++;
+      _tasks = List.unmodifiable([
+        updated,
+        ..._tasks.where((item) => item.id != updated.id),
+      ]);
+      _emit();
+    }
+    return updated;
+  }
 
   bool consumeOnboardingWelcome() {
     if (!_justCompletedOnboarding) return false;
@@ -919,9 +1322,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> _saveAccountPayload(
     String method,
-    String path,
-    Map<String, dynamic> payload,
-  ) async {
+    String path, [
+    Map<String, dynamic>? payload,
+  ]) async {
     if (_disposed || user == null) {
       throw const ApiException('Please sign in to update your profile.');
     }
@@ -966,6 +1369,15 @@ class AppState extends ChangeNotifier {
     lastSyncedAt = null;
     focus.attachUser(null);
     _tasks = const [];
+    _aiMessages = const [];
+    standupBrief = null;
+    loadingAiChat = false;
+    sendingAiChat = false;
+    loadingStandup = false;
+    syncedFocusSessionsToday = 0;
+    syncedFocusMinutesToday = 0;
+    syncedTotalFocusSessions = 0;
+    syncedTotalFocusMinutes = 0;
     _alerts = const [];
     _reminders = const [];
     _alertsRequest = null;

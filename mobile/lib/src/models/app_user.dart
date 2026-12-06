@@ -258,6 +258,7 @@ class UserProfileData {
     this.skills = const [],
     this.interests = const [],
     this.website,
+    this.avatarUrl,
     this.completionPercentage,
   });
 
@@ -280,6 +281,7 @@ class UserProfileData {
       skills: _stringList(json['skills']),
       interests: _stringList(json['interests']),
       website: _cleanText(json['website']),
+      avatarUrl: _cleanText(json['avatar_url']),
       completionPercentage: json['completion_percentage'] is num
           ? (json['completion_percentage'] as num).toInt()
           : null,
@@ -302,6 +304,7 @@ class UserProfileData {
   final List<String> skills;
   final List<String> interests;
   final String? website;
+  final String? avatarUrl;
   final int? completionPercentage;
 
   String? get locationLabel {
@@ -364,6 +367,75 @@ class AiPreferenceData {
   final String? otherNeeds;
 }
 
+class UserPreferencesData {
+  const UserPreferencesData({
+    this.language = 'en',
+    this.theme = 'system',
+    this.dailyFocusTarget = 4,
+  });
+
+  factory UserPreferencesData.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const UserPreferencesData();
+    final lang = _cleanText(json['language']);
+    final theme = _cleanText(json['theme']);
+    return UserPreferencesData(
+      language: lang == 'km' ? 'km' : 'en',
+      theme: theme == 'light' || theme == 'dark' ? theme! : 'system',
+      dailyFocusTarget: ((json['daily_focus_target'] as num?)?.toInt() ?? 4)
+          .clamp(1, 24),
+    );
+  }
+
+  final String language;
+  final String theme;
+  final int dailyFocusTarget;
+}
+
+class SyncedSummaryData {
+  const SyncedSummaryData({
+    this.currentStreak = 0,
+    this.longestStreak = 0,
+    this.totalActiveDays = 0,
+    this.activeDates = const [],
+    this.dailyTarget = 4,
+    this.todaySessions = 0,
+    this.todayMinutes = 0,
+    this.totalSessions = 0,
+    this.totalMinutes = 0,
+  });
+
+  factory SyncedSummaryData.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const SyncedSummaryData();
+    final streak = json['streak'] is Map
+        ? Map<String, dynamic>.from(json['streak'] as Map)
+        : const <String, dynamic>{};
+    final focus = json['focus'] is Map
+        ? Map<String, dynamic>.from(json['focus'] as Map)
+        : const <String, dynamic>{};
+    return SyncedSummaryData(
+      currentStreak: (streak['current_streak'] as num?)?.toInt() ?? 0,
+      longestStreak: (streak['longest_streak'] as num?)?.toInt() ?? 0,
+      totalActiveDays: (streak['total_active_days'] as num?)?.toInt() ?? 0,
+      activeDates: _stringList(streak['active_dates']),
+      dailyTarget: ((focus['daily_target'] as num?)?.toInt() ?? 4).clamp(1, 24),
+      todaySessions: (focus['today_sessions'] as num?)?.toInt() ?? 0,
+      todayMinutes: (focus['today_minutes'] as num?)?.toInt() ?? 0,
+      totalSessions: (focus['total_sessions'] as num?)?.toInt() ?? 0,
+      totalMinutes: (focus['total_minutes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final int currentStreak;
+  final int longestStreak;
+  final int totalActiveDays;
+  final List<String> activeDates;
+  final int dailyTarget;
+  final int todaySessions;
+  final int todayMinutes;
+  final int totalSessions;
+  final int totalMinutes;
+}
+
 class AppUser {
   const AppUser({
     required this.id,
@@ -373,6 +445,8 @@ class AppUser {
     this.onboardingCompletedAt,
     this.profile = const UserProfileData(),
     this.aiPreference,
+    this.preferences = const UserPreferencesData(),
+    this.syncSummary = const SyncedSummaryData(),
   });
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
@@ -395,6 +469,16 @@ class AppUser {
             Map<String, dynamic>.from(json['ai_preference'] as Map),
           )
         : null,
+    preferences: UserPreferencesData.fromJson(
+      json['preferences'] is Map
+          ? Map<String, dynamic>.from(json['preferences'] as Map)
+          : null,
+    ),
+    syncSummary: SyncedSummaryData.fromJson(
+      json['sync_summary'] is Map
+          ? Map<String, dynamic>.from(json['sync_summary'] as Map)
+          : null,
+    ),
   );
 
   final int id;
@@ -404,6 +488,8 @@ class AppUser {
   final String? onboardingCompletedAt;
   final UserProfileData profile;
   final AiPreferenceData? aiPreference;
+  final UserPreferencesData preferences;
+  final SyncedSummaryData syncSummary;
 }
 
 String? _cleanText(Object? value) {

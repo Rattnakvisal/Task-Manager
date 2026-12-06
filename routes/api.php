@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\TaskAlertController;
 use App\Http\Controllers\Api\TaskApiController;
+use App\Http\Controllers\Api\WorkspaceSyncController;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/mobile.php';
@@ -24,6 +25,12 @@ Route::middleware(['web', 'auth', 'auth.session'])->group(function () {
     Route::patch('/task-alerts/read-all', [TaskAlertController::class, 'markAllRead'])->name('api.task-alerts.read-all');
     Route::patch('/task-reminders/{task}/read', [TaskAlertController::class, 'markReminderRead'])->name('api.task-reminders.read');
     Route::patch('/task-alerts/{notification}/read', [TaskAlertController::class, 'markRead'])->name('api.task-alerts.read');
+
+    Route::get('/focus', [WorkspaceSyncController::class, 'focusSummary'])->name('api.focus.summary');
+    Route::post('/focus/sessions', [WorkspaceSyncController::class, 'storeFocusSession'])->middleware('throttle:30,1')->name('api.focus.sessions.store');
+    Route::post('/streak/sync', [WorkspaceSyncController::class, 'syncStreak'])->middleware('throttle:30,1')->name('api.streak.sync');
+    Route::get('/preferences', [WorkspaceSyncController::class, 'preferences'])->name('api.preferences.show');
+    Route::patch('/preferences', [WorkspaceSyncController::class, 'updatePreferences'])->middleware('throttle:30,1')->name('api.preferences.update');
 
     Route::apiResource('tasks', TaskApiController::class)->names([
         'index' => 'api.tasks.index',

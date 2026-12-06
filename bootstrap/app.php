@@ -2,12 +2,13 @@
 
 use App\Http\Middleware\EnsureOnboardingCompleted;
 use App\Http\Middleware\SecurityHeaders;
+use Dotenv\Dotenv;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -32,9 +33,12 @@ return Application::configure(basePath: dirname(__DIR__))
 // Safeguard: If external tools (e.g. Vercel CLI) create a minimal .env.local without APP_KEY,
 // ensure base variables from .env are safely loaded for local development.
 $app->afterLoadingEnvironment(function ($app): void {
-    if (empty(env('APP_KEY')) && file_exists($app->environmentPath().'/.env')) {
-        \Dotenv\Dotenv::create(
-            \Illuminate\Support\Env::getRepository(),
+    if (! $app->configurationIsCached()
+        && $app->environmentFile() === '.env.local'
+        && empty(env('APP_KEY'))
+        && file_exists($app->environmentPath().'/.env')) {
+        // A fresh immutable repository preserves values from .env.local.
+        Dotenv::createUnsafeImmutable(
             $app->environmentPath(),
             '.env'
         )->safeLoad();

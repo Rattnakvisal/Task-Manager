@@ -31,6 +31,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/projects', [TaskController::class, 'projects'])->name('projects');
         Route::get('/calendar', [TaskController::class, 'calendar'])->name('calendar');
         Route::get('/priority', [TaskController::class, 'priority'])->name('priority');
+        Route::get('/focus', [TaskController::class, 'focus'])->name('focus');
         Route::get('/analytics', [TaskController::class, 'analytics'])->name('analytics');
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
@@ -46,6 +47,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/tasks/completed', [TaskController::class, 'completed'])->name('tasks.completed');
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar.update');
+        Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->name('profile.avatar.destroy');
         Route::post('/tasks/quick', [TaskController::class, 'quickStore'])->name('tasks.quick-store');
         Route::patch('/tasks/{task}/toggle-status', [TaskController::class, 'toggleStatus'])->name('tasks.toggle-status');
         Route::patch('/tasks/{task}/toggle-pin', [TaskController::class, 'togglePin'])->name('tasks.toggle-pin');

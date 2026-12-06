@@ -57,4 +57,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(DeviceToken::class);
     }
+
+    public function focusSessions(): HasMany
+    {
+        return $this->hasMany(FocusSession::class);
+    }
+
+    public function activityDays(): HasMany
+    {
+        return $this->hasMany(UserActivityDay::class);
+    }
 }

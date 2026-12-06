@@ -65,7 +65,8 @@ if ($requestPath !== '' && $requestPath !== '/' && $requestPath !== '/index.php'
 
         header('Content-Type: '.$contentType);
         header('Content-Length: '.(string) filesize($assetPath));
-        header('Cache-Control: public, max-age=31536000, immutable');
+        $assetCacheControl = require __DIR__.'/../bootstrap/public-asset-cache.php';
+        header('Cache-Control: '.$assetCacheControl($requestPath));
         readfile($assetPath);
         exit;
     }

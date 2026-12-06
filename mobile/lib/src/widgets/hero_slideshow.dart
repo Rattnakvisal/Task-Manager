@@ -75,12 +75,14 @@ class _HomeHeroSlideshowState extends State<HomeHeroSlideshow> {
         ? ((widget.completed / widget.total) * 100).round()
         : 0;
     final streakCount = widget.streak.streakCount;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final slideHeight = textScale > 1.15 ? 246.0 : 204.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
-          height: 196,
+          height: slideHeight,
           child: GestureDetector(
             onPanDown: (_) => _pauseTimer(),
             onPanCancel: () => _resumeTimer(),
@@ -211,7 +213,7 @@ class _HomeHeroSlideshowState extends State<HomeHeroSlideshow> {
 
             // Content
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+              padding: const EdgeInsets.fromLTRB(18, 16, 14, 15),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -264,7 +266,7 @@ class _HomeHeroSlideshowState extends State<HomeHeroSlideshow> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Text(
                               title,
                               maxLines: 2,
@@ -277,7 +279,7 @@ class _HomeHeroSlideshowState extends State<HomeHeroSlideshow> {
                                 height: 1.15,
                               ),
                             ),
-                            const SizedBox(height: 5),
+                            const SizedBox(height: 4),
                             Text(
                               subtitle,
                               maxLines: 2,
@@ -295,72 +297,96 @@ class _HomeHeroSlideshowState extends State<HomeHeroSlideshow> {
                         // Bottom Row: Action CTA Pill + Interactive Pagination Dots
                         Row(
                           children: [
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 11,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.14),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        ctaLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: gradient[1],
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.1,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Icon(
+                                      CupertinoIcons.chevron_right,
+                                      size: 11,
+                                      color: gradient[1],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
+                                horizontal: 7,
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.12),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
+                                color: Colors.black.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  width: 0.7,
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    ctaLabel,
-                                    style: TextStyle(
-                                      color: gradient[1],
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.1,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Icon(
-                                    CupertinoIcons.chevron_right,
-                                    size: 11,
-                                    color: gradient[1],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Spacer(),
-                            Row(
-                              children: List.generate(_slideCount, (index) {
-                                final isActive = _currentPage == index;
-                                return GestureDetector(
-                                  onTap: () {
-                                    _pageController.animateToPage(
-                                      index,
+                                children: List.generate(_slideCount, (index) {
+                                  final isActive = _currentPage == index;
+                                  return GestureDetector(
+                                    onTap: () {
+                                      _pageController.animateToPage(
+                                        index,
+                                        duration:
+                                            const Duration(milliseconds: 400),
+                                        curve: Curves.easeOutCubic,
+                                      );
+                                    },
+                                    child: AnimatedContainer(
                                       duration:
-                                          const Duration(milliseconds: 400),
+                                          const Duration(milliseconds: 300),
                                       curve: Curves.easeOutCubic,
-                                    );
-                                  },
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 300),
-                                    curve: Curves.easeOutCubic,
-                                    margin: const EdgeInsets.only(left: 5),
-                                    width: isActive ? 20 : 6,
-                                    height: 5.5,
-                                    decoration: BoxDecoration(
-                                      color: isActive
-                                          ? Colors.white
-                                          : Colors.white
-                                              .withValues(alpha: 0.36),
-                                      borderRadius: BorderRadius.circular(3),
+                                      margin: EdgeInsets.only(
+                                        left: index == 0 ? 0 : 4,
+                                      ),
+                                      width: isActive ? 18 : 5.5,
+                                      height: 5.5,
+                                      decoration: BoxDecoration(
+                                        color: isActive
+                                            ? Colors.white
+                                            : Colors.white
+                                                .withValues(alpha: 0.42),
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
                                     ),
-                                  ),
-                                );
-                              }),
+                                  );
+                                }),
+                              ),
                             ),
                           ],
                         ),
