@@ -1,0 +1,108 @@
+@keyframes form-rise {
+    from { opacity: 0; transform: translateY(14px) scale(.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes field-rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes modal-in {
+    from { opacity: 0; transform: translateY(18px) scale(.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes soft-shake {
+    0%, 100% { transform: translateX(0); }
+    30% { transform: translateX(-4px); }
+    60% { transform: translateX(4px); }
+}
+
+@keyframes button-spin {
+    to { transform: rotate(360deg); }
+}
+
+.auth-card {
+    animation: form-rise .5s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+form[data-animated-form] > .form-motion-item {
+    opacity: 0;
+    animation: field-rise .42s cubic-bezier(.22, 1, .36, 1) forwards;
+    animation-delay: calc(var(--form-index, 0) * 55ms + 100ms);
+}
+
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .2s ease, transform .2s ease;
+}
+
+input:not([type='checkbox']):not([type='radio']):focus,
+select:focus,
+textarea:focus {
+    transform: translateY(-1px);
+}
+
+input[type='checkbox'], input[type='radio'] {
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+
+input[type='checkbox']:active, input[type='radio']:active {
+    transform: scale(.88);
+}
+
+form button[type='submit'] {
+    transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease, opacity .18s ease;
+}
+
+form button[type='submit']:active {
+    transform: scale(.975);
+}
+
+form button[type='submit'].is-submitting {
+    cursor: wait;
+    opacity: .82;
+}
+
+form button[type='submit'].is-submitting::before {
+    content: '';
+    width: 14px;
+    height: 14px;
+    margin-right: 8px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 999px;
+    animation: button-spin .7s linear infinite;
+}
+
+.border-rose-400, .border-rose-300 {
+    animation: soft-shake .32s ease both;
+}
+
+#task-modal.flex, #edit-task-modal.flex {
+    animation: form-rise .2s ease-out both;
+}
+
+#task-modal.flex > div, #edit-task-modal.flex > div {
+    animation: modal-in .35s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-card,
+    form[data-animated-form] > .form-motion-item,
+    .border-rose-400,
+    .border-rose-300,
+    #task-modal.flex,
+    #edit-task-modal.flex,
+    #task-modal.flex > div,
+    #edit-task-modal.flex > div {
+        animation: none !important;
+        opacity: 1;
+    }
+
+    input, select, textarea, button {
+        transition-duration: .01ms !important;
+    }
+}

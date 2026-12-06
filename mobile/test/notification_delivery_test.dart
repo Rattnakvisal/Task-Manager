@@ -4,7 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:task_manager_mobile/src/models/app_user.dart';
-import 'package:task_manager_mobile/src/screens/home_shell.dart';
+import 'package:task_manager_mobile/src/features/home/home_shell.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
 import 'package:task_manager_mobile/src/services/push_notification_service.dart';
 import 'package:task_manager_mobile/src/state/app_state.dart';

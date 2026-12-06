@@ -1,0 +1,114 @@
+/* ============================================================================
+   SWEETALERT2 CUSTOM PREMIUM STYLING & DARK MODE
+   ============================================================================ */
+.swal2-container {
+    z-index: 100000 !important;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+.swal2-popup {
+    font-family: var(--font-sans) !important;
+    border-radius: 1.25rem !important;
+    padding: 1.5rem 1.75rem !important;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05) !important;
+    border: 1px solid #e2e8f0 !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+}
+
+.dark .swal2-popup {
+    border: 1px solid #334155 !important;
+    background-color: #0f172a !important;
+    color: #f8fafc !important;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
+}
+
+.swal2-title {
+    font-size: 1.25rem !important;
+    font-weight: 700 !important;
+    color: #0f172a !important;
+    margin-bottom: 0.5rem !important;
+}
+
+.dark .swal2-title {
+    color: #f8fafc !important;
+}
+
+.swal2-html-container {
+    font-size: 0.875rem !important;
+    line-height: 1.5 !important;
+    color: #475569 !important;
+    margin: 0.5rem 0 1.25rem !important;
+}
+
+.dark .swal2-html-container {
+    color: #94a3b8 !important;
+}
+
+.swal2-actions {
+    gap: 0.75rem !important;
+    margin-top: 1.25rem !important;
+}
+
+.swal2-confirm {
+    border-radius: 0.75rem !important;
+    font-weight: 600 !important;
+    font-size: 0.875rem !important;
+    padding: 0.65rem 1.25rem !important;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1) !important;
+    transition: all 0.18s ease !important;
+}
+
+.swal2-confirm:hover {
+    transform: translateY(-1px) !important;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.15) !important;
+}
+
+.swal2-cancel {
+    border-radius: 0.75rem !important;
+    font-weight: 600 !important;
+    font-size: 0.875rem !important;
+    padding: 0.65rem 1.25rem !important;
+    background-color: #f1f5f9 !important;
+    color: #475569 !important;
+    transition: all 0.18s ease !important;
+}
+
+.swal2-cancel:hover {
+    background-color: #e2e8f0 !important;
+    color: #1e293b !important;
+}
+
+.dark .swal2-cancel {
+    background-color: #1e293b !important;
+    color: #cbd5e1 !important;
+}
+
+.dark .swal2-cancel:hover {
+    background-color: #334155 !important;
+    color: #ffffff !important;
+}
+
+/* SweetAlert2 Toast styling */
+.swal2-toast {
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08) !important;
+    border-radius: 1rem !important;
+    padding: 0.75rem 1rem !important;
+    border: 1px solid #e2e8f0 !important;
+    background: #ffffff !important;
+}
+
+.dark .swal2-toast {
+    border: 1px solid #334155 !important;
+    background: #0f172a !important;
+    color: #f8fafc !important;
+}
+
+.swal2-timer-progress-bar {
+    background: rgba(59, 130, 246, 0.7) !important;
+}
+
+.dark .swal2-timer-progress-bar {
+    background: rgba(96, 165, 250, 0.8) !important;
+}

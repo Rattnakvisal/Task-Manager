@@ -147,6 +147,9 @@ For the shared website and Android deployment, see [Vercel deployment](docs/verc
 - `routes/` — web and API route definitions
 - `tests/` — automated application tests
 - `public/` — public web entry point and compiled assets
+- `mobile/lib/src/features/` — Flutter screens and private UI helpers grouped by feature
+
+For the task controllers, Nova service concerns, Blade partials, and frontend modules, see the [Khmer project structure guide](docs/project-structure.md).
 
 ## License
 

@@ -6,7 +6,11 @@ use App\Http\Controllers\Web\AiCopilotController;
 use App\Http\Controllers\Web\NotificationController;
 use App\Http\Controllers\Web\OnboardingController;
 use App\Http\Controllers\Web\ProfileController;
-use App\Http\Controllers\Web\TaskController;
+use App\Http\Controllers\Web\Tasks\TaskChecklistController;
+use App\Http\Controllers\Web\Tasks\TaskController;
+use App\Http\Controllers\Web\Tasks\TaskExportController;
+use App\Http\Controllers\Web\Tasks\TaskListController;
+use App\Http\Controllers\Web\Tasks\WorkspacePageController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/login', '/sign-in');
@@ -20,7 +24,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::redirect('/', '/dashboard')->name('home');
-Route::get('/dashboard', [TaskController::class, 'dashboard'])->middleware('onboarded')->name('dashboard');
+Route::get('/dashboard', [WorkspacePageController::class, 'dashboard'])->middleware('onboarded')->name('dashboard');
 
 Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/onboarding', [OnboardingController::class, 'show'])->name('onboarding.show');
@@ -28,11 +32,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/sign-out', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::middleware('onboarded')->group(function () {
-        Route::get('/projects', [TaskController::class, 'projects'])->name('projects');
-        Route::get('/calendar', [TaskController::class, 'calendar'])->name('calendar');
-        Route::get('/priority', [TaskController::class, 'priority'])->name('priority');
-        Route::get('/focus', [TaskController::class, 'focus'])->name('focus');
-        Route::get('/analytics', [TaskController::class, 'analytics'])->name('analytics');
+        Route::get('/projects', [WorkspacePageController::class, 'projects'])->name('projects');
+        Route::get('/calendar', [WorkspacePageController::class, 'calendar'])->name('calendar');
+        Route::get('/priority', [WorkspacePageController::class, 'priority'])->name('priority');
+        Route::get('/focus', [WorkspacePageController::class, 'focus'])->name('focus');
+        Route::get('/analytics', [WorkspacePageController::class, 'analytics'])->name('analytics');
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::patch('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
         Route::delete('/notifications/clear-read', [NotificationController::class, 'clearRead'])->name('notifications.clear-read');
@@ -41,10 +45,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::patch('/notifications/reminders/{task}/read', [NotificationController::class, 'markReminderRead'])->name('notifications.reminders.read');
         Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
         Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
-        Route::get('/all-tasks', [TaskController::class, 'allTasks'])->name('all-tasks');
-        Route::get('/tasks/today', [TaskController::class, 'today'])->name('tasks.today');
-        Route::get('/tasks/overdue', [TaskController::class, 'overdue'])->name('tasks.overdue');
-        Route::get('/tasks/completed', [TaskController::class, 'completed'])->name('tasks.completed');
+        Route::get('/all-tasks', [TaskListController::class, 'allTasks'])->name('all-tasks');
+        Route::get('/tasks/today', [TaskListController::class, 'today'])->name('tasks.today');
+        Route::get('/tasks/overdue', [TaskListController::class, 'overdue'])->name('tasks.overdue');
+        Route::get('/tasks/completed', [TaskListController::class, 'completed'])->name('tasks.completed');
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar.update');
@@ -52,11 +56,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/tasks/quick', [TaskController::class, 'quickStore'])->name('tasks.quick-store');
         Route::patch('/tasks/{task}/toggle-status', [TaskController::class, 'toggleStatus'])->name('tasks.toggle-status');
         Route::patch('/tasks/{task}/toggle-pin', [TaskController::class, 'togglePin'])->name('tasks.toggle-pin');
-        Route::patch('/tasks/{task}/subtasks/{subtaskId}/toggle', [TaskController::class, 'toggleSubtask'])->name('tasks.toggle-subtask');
-        Route::post('/tasks/{task}/subtasks', [TaskController::class, 'storeSubtask'])->name('tasks.subtasks.store');
-        Route::delete('/tasks/{task}/subtasks/{subtaskId}', [TaskController::class, 'destroySubtask'])->name('tasks.subtasks.destroy');
+        Route::patch('/tasks/{task}/subtasks/{subtaskId}/toggle', [TaskChecklistController::class, 'toggleSubtask'])->name('tasks.toggle-subtask');
+        Route::post('/tasks/{task}/subtasks', [TaskChecklistController::class, 'storeSubtask'])->name('tasks.subtasks.store');
+        Route::delete('/tasks/{task}/subtasks/{subtaskId}', [TaskChecklistController::class, 'destroySubtask'])->name('tasks.subtasks.destroy');
         Route::patch('/tasks/{task}/quick-update', [TaskController::class, 'quickUpdate'])->name('tasks.quick-update');
-        Route::get('/tasks-export/{format}', [TaskController::class, 'export'])->name('tasks.export');
+        Route::get('/tasks-export/{format}', [TaskExportController::class, 'export'])->name('tasks.export');
 
         // Cost-bearing AI generations use a tighter budget than lightweight history/status reads.
         Route::middleware('throttle:20,1')->group(function () {
@@ -82,6 +86,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             Route::put('/tasks/ai/preferences', [AiCopilotController::class, 'updatePreferences'])->name('tasks.ai.preferences.update');
         });
 
-        Route::resource('tasks', TaskController::class);
+        Route::get('/tasks', [TaskListController::class, 'index'])->name('tasks.index');
+        Route::resource('tasks', TaskController::class)->except('index');
     });
 });

@@ -16,6 +16,8 @@ Phone-size previews with sample tasks: [Home](previews/home.png), [Tasks](previe
 
 Code folders and naming: [Project structure](../docs/project-structure.md).
 
+Screens and their UI helpers live together in `lib/src/features/` (`home`, `tasks`, `focus`, `profile`, `auth`, `onboarding`, `nova`, `notifications`, `analytics`). Import the main screen file; files marked `part of` belong to that screen's library. Shared state, services, models, theme and widgets remain in their named folders under `lib/src/`.
+
 ## Profile and account
 
 The Profile page shows the signed-in account, completed/active tasks and today's focus minutes. Edit profile saves the display name through authenticated `PATCH /api/mobile/profile`; the sign-in email stays read-only. Validation and network errors keep the entered name available for retry.

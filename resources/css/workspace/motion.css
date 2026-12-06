@@ -1,0 +1,481 @@
+/* ==========================================================================
+   Animated niu.json Lottie Logo Scaling & Rendering
+   ========================================================================== */
+[data-lottie="niu"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+[data-lottie="niu"] svg {
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+    transform: translate3d(0, 0, 0);
+}
+
+/* ==========================================================================
+   STATE-OF-THE-ART ANIMATIONS SUITE (ALL PAGES)
+   ========================================================================== */
+
+/* 1. Universal Fluid Page Entrance & Stagger */
+@keyframes page-enter-fluid {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.995);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+[data-page-content] > * {
+    animation: page-enter-fluid 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+[data-page-content] > *:nth-child(1) { animation-delay: 0ms; }
+[data-page-content] > *:nth-child(2) { animation-delay: 60ms; }
+[data-page-content] > *:nth-child(3) { animation-delay: 120ms; }
+[data-page-content] > *:nth-child(4) { animation-delay: 180ms; }
+[data-page-content] > *:nth-child(5) { animation-delay: 240ms; }
+[data-page-content] > *:nth-child(6) { animation-delay: 300ms; }
+
+/* 2. Living Ambient Background Glow Orbs in Hero Headers */
+@keyframes ambient-orb-drift-1 {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    33% {
+        transform: translate3d(24px, -18px, 0) scale(1.08);
+    }
+    66% {
+        transform: translate3d(-18px, 16px, 0) scale(0.94);
+    }
+}
+
+@keyframes ambient-orb-drift-2 {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    33% {
+        transform: translate3d(-24px, 20px, 0) scale(0.92);
+    }
+    66% {
+        transform: translate3d(20px, -22px, 0) scale(1.06);
+    }
+}
+
+section.relative.overflow-hidden.rounded-3xl > [class*='blur-3xl']:first-of-type,
+.welcome-banner::before {
+    animation: ambient-orb-drift-1 9s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+section.relative.overflow-hidden.rounded-3xl > [class*='blur-3xl']:nth-of-type(2),
+.welcome-banner::after {
+    animation: ambient-orb-drift-2 11s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+/* 3. Waving Hand & Floating Art Micro-animations */
+@keyframes wave-friendly {
+    0%, 100% { transform: rotate(0deg); }
+    15% { transform: rotate(15deg); }
+    30% { transform: rotate(-9deg); }
+    45% { transform: rotate(14deg); }
+    60% { transform: rotate(-5deg); }
+    75% { transform: rotate(10deg); }
+}
+
+.welcome-wave {
+    display: inline-block;
+    transform-origin: 70% 70%;
+    animation: wave-friendly 2.4s ease-in-out infinite;
+}
+
+@keyframes float-gentle {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-7px); }
+}
+
+.welcome-art {
+    animation: float-gentle 5s ease-in-out infinite;
+    will-change: transform;
+}
+
+.dashboard-empty > div:first-child,
+.dashboard-empty .empty-icon {
+    animation: float-gentle 3.5s ease-in-out infinite;
+}
+
+/* 4. Universal Card & Surface 3D Hover Elevation Physics */
+.task-card,
+.dashboard-surface,
+.metric-card,
+.group.relative.flex.flex-col.justify-between.overflow-hidden.rounded-3xl {
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease, border-color 0.25s ease;
+}
+
+.task-card:hover {
+    transform: translateY(-3px) scale(1.008);
+    box-shadow: 0 16px 32px -8px rgba(15, 23, 42, 0.08), 0 4px 6px -2px rgba(15, 23, 42, 0.03);
+    border-color: rgba(148, 163, 184, 0.6);
+}
+
+html.dark .task-card:hover {
+    box-shadow: 0 16px 32px -8px rgba(0, 0, 0, 0.45);
+    border-color: rgba(99, 102, 241, 0.4);
+}
+
+.metric-card:hover {
+    transform: translateY(-3px) scale(1.01);
+    box-shadow: 0 14px 28px -6px rgba(18, 80, 255, 0.12), 0 4px 10px -2px rgba(18, 80, 255, 0.06);
+}
+
+.metric-card .metric-icon {
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.metric-card:hover .metric-icon {
+    transform: scale(1.1) rotate(5deg);
+}
+
+.group.relative.flex.flex-col.justify-between.overflow-hidden.rounded-3xl:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.1), 0 8px 12px -4px rgba(15, 23, 42, 0.05);
+}
+
+/* 5. Progress Bars Dynamic Shimmering Sheen & Fluid Fill */
+@keyframes shimmer-sweep {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(200%); }
+}
+
+.h-full.rounded-full {
+    position: relative;
+    overflow: hidden;
+    transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.h-full.rounded-full::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 60%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+    transform: translateX(-100%);
+    animation: shimmer-sweep 3s ease-in-out infinite;
+    pointer-events: none;
+}
+
+/* 6. Sparkline SVG Chart Stroke Drawing */
+@keyframes draw-path-stroke {
+    from {
+        stroke-dashoffset: 240;
+        opacity: 0.2;
+    }
+    to {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+
+.metric-chart path[stroke] {
+    stroke-dasharray: 240;
+    stroke-dashoffset: 0;
+    animation: draw-path-stroke 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 7. Interactive Task Checkbox Pop & Completed Strike */
+@keyframes check-bounce {
+    0% { transform: scale(0.6); }
+    50% { transform: scale(1.3); }
+    100% { transform: scale(1); }
+}
+
+.task-check:active,
+[data-toggle-complete-id]:active {
+    transform: scale(0.85);
+}
+
+.task-check[aria-pressed='true'] svg,
+[data-toggle-complete-id] svg {
+    animation: check-bounce 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.task-completed-text {
+    transition: opacity 0.25s ease, color 0.25s ease;
+}
+
+/* 8. Interactive Calendar Cells */
+.calendar-date,
+a[href*="#date-"] {
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.calendar-date:hover,
+a[href*="#date-"]:hover {
+    transform: translateY(-2px) scale(1.02);
+    z-index: 5;
+}
+
+@keyframes today-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4);
+    }
+    50% {
+        box-shadow: 0 0 0 6px rgba(37, 99, 235, 0);
+    }
+}
+
+.calendar-date.is-today,
+.border-blue-500.bg-blue-50\/50 {
+    animation: today-pulse 3s infinite ease-in-out;
+}
+
+/* 9. Priority Matrix Pulsing Aura & Flag Wiggle */
+@keyframes urgent-glow-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45);
+    }
+    50% {
+        box-shadow: 0 0 0 7px rgba(244, 63, 94, 0);
+    }
+}
+
+.bg-rose-500.text-white.shadow-sm,
+.priority-badge.high {
+    animation: urgent-glow-pulse 3s infinite ease-in-out;
+}
+
+@keyframes flag-wiggle {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-14deg) scale(1.15); }
+    75% { transform: rotate(10deg) scale(1.15); }
+}
+
+.priority-task-row:hover .priority-flag,
+.task-card:hover .priority-flag {
+    animation: flag-wiggle 0.45s ease-in-out;
+}
+
+/* 10. Header Interactions & Dropdowns */
+[data-global-search] {
+    transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+[data-global-search]:focus {
+    width: clamp(260px, 26vw, 420px) !important;
+    box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.18), 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+}
+
+@keyframes bell-ring {
+    0%, 100% { transform: rotate(0); }
+    15% { transform: rotate(14deg); }
+    30% { transform: rotate(-12deg); }
+    45% { transform: rotate(8deg); }
+    60% { transform: rotate(-6deg); }
+    75% { transform: rotate(2deg); }
+}
+
+[data-toggle-notifications]:hover svg {
+    animation: bell-ring 0.75s ease-in-out;
+}
+
+[data-theme-toggle] svg {
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+[data-theme-toggle]:hover svg {
+    transform: rotate(35deg) scale(1.1);
+}
+
+[data-theme-toggle]:active svg {
+    transform: rotate(180deg) scale(0.9);
+}
+
+@keyframes menu-pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+[data-notifications-panel]:not(.hidden),
+[data-language-menu]:not(.hidden),
+[data-dropdown-menu]:not(.hidden) {
+    animation: menu-pop-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: top right;
+}
+
+/* 11. Tactile Button & Quick Add Physics */
+button:active:not(:disabled),
+a.dashboard-button:active,
+.subtle-button:active,
+[data-open-task-modal]:active {
+    transform: scale(0.97);
+}
+
+.quick-add-bar {
+    transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.quick-add-bar:focus-within {
+    border-color: #3b82f6 !important;
+    box-shadow: 0 12px 28px -6px rgba(59, 130, 246, 0.15), 0 0 0 3px rgba(59, 130, 246, 0.18) !important;
+    transform: translateY(-2px);
+}
+
+/* 12. Modals Spring Physics */
+@keyframes modal-backdrop-in {
+    from { opacity: 0; backdrop-filter: blur(0px); }
+    to { opacity: 1; backdrop-filter: blur(6px); }
+}
+
+@keyframes modal-spring-in {
+    0% {
+        opacity: 0;
+        transform: scale(0.93) translateY(14px);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+#task-modal.flex,
+#edit-task-modal.flex,
+#command-palette-modal.flex,
+#shortcuts-modal.flex {
+    animation: modal-backdrop-in 0.24s ease-out both !important;
+}
+
+#task-modal.flex > div,
+#edit-task-modal.flex > div,
+#command-palette-modal.flex > div,
+#shortcuts-modal.flex > div {
+    animation: modal-spring-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+}
+
+/* 13. Chatbot Message Bubbles & Suggestion Chips */
+@keyframes message-bubble-pop {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.ai-chat-bubble-user,
+.ai-chat-bubble-bot {
+    animation: message-bubble-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ai-suggestion-chip,
+.ai-quick-btn {
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+.ai-suggestion-chip:hover,
+.ai-quick-btn:hover {
+    transform: translateY(-1.5px) scale(1.03) !important;
+    box-shadow: 0 4px 10px -2px rgba(99, 102, 241, 0.2);
+}
+
+.ai-suggestion-chip:active,
+.ai-quick-btn:active {
+    transform: scale(0.96) !important;
+}
+
+/* 14. Profile fields and section tabs */
+.profile-label {
+    display: block;
+    margin-bottom: 0.45rem;
+    color: #475569;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.profile-label b {
+    color: #e11d48;
+}
+
+.profile-input {
+    width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    background-color: #fff;
+    padding: 0.7rem 0.85rem;
+    color: #1e293b;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.profile-input:hover {
+    border-color: #cbd5e1;
+}
+
+.profile-input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+}
+
+.profile-input:disabled {
+    cursor: not-allowed;
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.profile-tab[aria-selected="true"] {
+    border-color: #2563eb;
+    color: #2563eb;
+}
+
+.dark .profile-label {
+    color: #94a3b8;
+}
+
+.dark .profile-input {
+    border-color: #25324a;
+    background-color: #0f172a;
+    color: #e2e8f0;
+}
+
+.dark .profile-input:hover {
+    border-color: #334155;
+}
+
+.dark .profile-input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+}
+
+.dark .profile-input:disabled {
+    background-color: #111827;
+    color: #64748b;
+}
+
+.dark .profile-tab[aria-selected="true"] {
+    border-color: #60a5fa;
+    color: #60a5fa;
+}
+
+.profile-select {
+    background-repeat: no-repeat !important;
+    background-position: right 0.8rem center !important;
+    background-size: 14px 14px !important;
+}

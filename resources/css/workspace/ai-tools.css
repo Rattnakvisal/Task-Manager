@@ -1,0 +1,92 @@
+/* ============================================================================
+   AI COPILOT & MAGIC BREAKDOWN STYLES
+   ============================================================================ */
+@keyframes ai-shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+@keyframes ai-pulse-glow {
+    0%, 100% {
+        box-shadow: 0 0 15px rgba(168, 85, 247, 0.25), 0 0 30px rgba(99, 102, 241, 0.15);
+    }
+    50% {
+        box-shadow: 0 0 25px rgba(168, 85, 247, 0.45), 0 0 45px rgba(99, 102, 241, 0.3);
+    }
+}
+
+.ai-btn-magic {
+    background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 50%, #2563eb 100%);
+    background-size: 200% 200%;
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ai-btn-magic:hover {
+    background-position: right center;
+    box-shadow: 0 8px 20px -4px rgba(124, 58, 237, 0.35);
+    transform: translateY(-1px);
+}
+
+.ai-btn-magic:active {
+    transform: scale(0.98);
+}
+
+.ai-shimmer-text {
+    background: linear-gradient(90deg, #9333ea, #3b82f6, #06b6d4, #9333ea);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: ai-shimmer 4s ease-in-out infinite;
+}
+
+.ai-briefing-card {
+    position: relative;
+    border: 1px solid rgba(147, 51, 234, 0.2);
+    box-shadow: 0 10px 30px -10px rgba(99, 102, 241, 0.1);
+    transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.ai-briefing-card:hover {
+    border-color: rgba(147, 51, 234, 0.4);
+    box-shadow: 0 12px 35px -8px rgba(99, 102, 241, 0.18);
+}
+
+.skeleton-block,
+.ai-loading-skeleton {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+    background-size: 200% 100%;
+    animation: ai-shimmer 1.45s ease-in-out infinite;
+}
+
+.dark .skeleton-block,
+.dark .ai-loading-skeleton {
+    background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+    background-size: 200% 100%;
+    animation: ai-shimmer 1.45s ease-in-out infinite;
+}
+
+.page-loading-skeleton {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.22s ease, visibility 0.22s ease;
+}
+
+.page-loading-skeleton.is-loaded {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.ai-pill-badge {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.12), rgba(59, 130, 246, 0.12));
+    border: 1px solid rgba(168, 85, 247, 0.25);
+    color: #7c3aed;
+}
+
+.dark .ai-pill-badge {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(59, 130, 246, 0.25));
+    border: 1px solid rgba(168, 85, 247, 0.4);
+    color: #c084fc;
+}

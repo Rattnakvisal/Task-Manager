@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:task_manager_mobile/src/app.dart';
 import 'package:task_manager_mobile/src/models/app_user.dart';
-import 'package:task_manager_mobile/src/screens/auth_screen.dart';
+import 'package:task_manager_mobile/src/features/auth/auth_screen.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
 import 'package:task_manager_mobile/src/services/api_exception.dart';
 import 'package:task_manager_mobile/src/services/session_store.dart';

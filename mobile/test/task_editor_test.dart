@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_manager_mobile/src/models/app_user.dart';
-import 'package:task_manager_mobile/src/screens/task_editor.dart';
+import 'package:task_manager_mobile/src/features/tasks/task_editor.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
 import 'package:task_manager_mobile/src/services/session_store.dart';
 import 'package:task_manager_mobile/src/state/app_state.dart';

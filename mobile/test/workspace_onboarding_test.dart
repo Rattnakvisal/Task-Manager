@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:task_manager_mobile/src/app.dart';
 import 'package:task_manager_mobile/src/models/app_user.dart';
-import 'package:task_manager_mobile/src/screens/edit_profile_page.dart';
-import 'package:task_manager_mobile/src/screens/home_shell.dart';
-import 'package:task_manager_mobile/src/screens/profile_view.dart';
-import 'package:task_manager_mobile/src/screens/workspace_onboarding_screen.dart';
+import 'package:task_manager_mobile/src/features/profile/edit_profile_page.dart';
+import 'package:task_manager_mobile/src/features/home/home_shell.dart';
+import 'package:task_manager_mobile/src/features/profile/profile_view.dart';
+import 'package:task_manager_mobile/src/features/onboarding/workspace_onboarding_screen.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
 import 'package:task_manager_mobile/src/state/app_state.dart';
 

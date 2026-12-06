@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:task_manager_mobile/src/app.dart';
 import 'package:task_manager_mobile/src/models/app_user.dart';
-import 'package:task_manager_mobile/src/screens/nova_ai_sheet.dart';
-import 'package:task_manager_mobile/src/screens/task_editor.dart';
+import 'package:task_manager_mobile/src/features/nova/nova_ai_sheet.dart';
+import 'package:task_manager_mobile/src/features/tasks/task_editor.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
 import 'package:task_manager_mobile/src/state/app_state.dart';
 import 'package:task_manager_mobile/src/state/focus_timer.dart';
@@ -319,8 +319,4 @@ void main() {
     expect(find.text('Verify API tests'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-}
-
-extension _FinderFirstOrNull on Finder {
-  Finder? get firstOrNull => evaluate().isEmpty ? null : first;
 }

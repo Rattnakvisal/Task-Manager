@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'screens/auth_screen.dart';
-import 'screens/home_shell.dart';
-import 'screens/onboarding_screen.dart';
-import 'screens/workspace_onboarding_screen.dart';
+import 'features/auth/auth_screen.dart';
+import 'features/home/home_shell.dart';
+import 'features/onboarding/onboarding_screen.dart';
+import 'features/onboarding/workspace_onboarding_screen.dart';
 import 'state/app_state.dart';
 import 'theme/workmind_theme.dart';
 
@@ -38,16 +38,17 @@ class _TaskManagerAppState extends State<TaskManagerApp> {
       builder: (context, child) {
         final wm = context.wm;
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: (wm.isDark
-                  ? SystemUiOverlayStyle.light
-                  : SystemUiOverlayStyle.dark)
-              .copyWith(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: wm.bgElevated,
-            systemNavigationBarIconBrightness: wm.isDark
-                ? Brightness.light
-                : Brightness.dark,
-          ),
+          value:
+              (wm.isDark
+                      ? SystemUiOverlayStyle.light
+                      : SystemUiOverlayStyle.dark)
+                  .copyWith(
+                    statusBarColor: Colors.transparent,
+                    systemNavigationBarColor: wm.bgElevated,
+                    systemNavigationBarIconBrightness: wm.isDark
+                        ? Brightness.light
+                        : Brightness.dark,
+                  ),
           child: child ?? const SizedBox.shrink(),
         );
       },
