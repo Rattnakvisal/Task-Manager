@@ -4,6 +4,9 @@
     "framework": null,
     "buildCommand": "npm run build",
     "outputDirectory": "public",
+    "git": {
+        "deploymentEnabled": false
+    },
     "functions": {
         "api/index.php": {
             "runtime": "vercel-php@0.8.0",
