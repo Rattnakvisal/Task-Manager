@@ -4,19 +4,17 @@ The website and Android app share one Laravel backend and database at
 `https://taskflow-ai-kh.vercel.app`. Android uses `/api/mobile`; website JavaScript
 uses the session-authenticated `/api/*` endpoints. The app has no server-address form.
 
-GitHub Actions owns production deployments. Automatic Vercel Git deployments
-are disabled in `vercel.json` to avoid publishing twice. After the website and
-Android jobs pass, a push to `master` or a manual run on `master` deploys to
-`rattnakvisals-projects/taskflow-ai-kh` and checks the production domain.
-Pull requests and manual runs on other branches only run tests. Create previews
-separately if needed, with their own database and environment variables.
+Vercel's GitHub integration deploys pushes to `master` in
+`rattnakvisals-projects/taskflow-ai-kh`. Other branches are excluded in
+`vercel.json`. GitHub Actions runs tests in parallel with deployment. A failed
+test does not prevent publication or roll back a release. Run the pull request
+checks before merging. No Vercel token or project IDs are required in Actions.
 
-Set the GitHub Actions secret `VERCEL_TOKEN` to a Vercel token with deployment
-access to that team and project. The workflow passes the team and project
-names to the CLI explicitly. It does not read `VERCEL_ORG_ID` or
-`VERCEL_PROJECT_ID`. If project lookup fails, check the token's expiration,
-team access and the names in the workflow. A failed post-deployment check
-marks the run as failed but does not roll back an already published release.
+On `master`, Actions waits up to five minutes for `/api/mobile/ping` to report
+the pushed commit before checking the live website and API. Keep Vercel's
+system environment variables enabled so Laravel can read `VERCEL_GIT_COMMIT_SHA`.
+A manual workflow run repeats verification only. If it times out, check the
+linked repository, production branch and Vercel build logs for that commit.
 
 ```powershell
 node tools/check-deployment.mjs https://your-preview.vercel.app
@@ -24,7 +22,7 @@ node tools/check-deployment.mjs
 ```
 
 These checks read the website and assets, confirm unauthenticated API responses,
-and submit an empty login request to verify validation. They do not create users
+and submit empty login and password reset requests to verify validation. They do not create users
 or tasks. A protected preview needs Vercel access before the checks can pass.
 
 Profile photos require the avatar migration on the target database before

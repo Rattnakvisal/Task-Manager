@@ -1,155 +1,205 @@
+<div align="center">
+
 # WorkMind
 
-A responsive task management application built with Laravel, Blade, Tailwind CSS, and SQLite. Each user has a private workspace for creating, organizing, filtering, and completing tasks.
+**AI-Assisted Task Management Workspace for Web & Android**
 
-The Flutter Android app lives in [`mobile/`](mobile/README.md), with a new Material 3 interface and Sanctum token authentication through `/api/mobile`.
+Built with Laravel 13, Blade, Tailwind CSS v4, Vite 8, and a companion Flutter Material 3 Android app — with bilingual English/Khmer support, Nova AI Copilot, OTP account security, and automated CI/CD to Vercel.
 
-On Windows, run `.\run_mobile.bat` to start or reuse the configured Android emulator and launch the app. See the [Android run guide](mobile/README.md#run-android) for setup and troubleshooting.
+[![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white)](https://laravel.com)
+[![PHP](https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Flutter](https://img.shields.io/badge/Flutter-Material_3-02569B?style=flat-square&logo=flutter&logoColor=white)](mobile/README.md)
+[![Deploy](https://img.shields.io/badge/Hosted_on-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)](https://taskflow-ai-kh.vercel.app)
 
-Architecture and code directory guide: [`docs/project-structure.md`](docs/project-structure.md).
+[Live App](https://taskflow-ai-kh.vercel.app) · [Android Guide](mobile/README.md) · [Project Structure](docs/project-structure.md) · [Vercel Deployment](docs/vercel-deployment.md)
+
+</div>
+
+---
+
+## Overview
+
+**WorkMind** gives every user a private, responsive workspace for organizing daily work across Web and Android. Tasks, checklists, schedules, preferences, and AI conversations sync through a shared Laravel backend using session auth on Web and Laravel Sanctum tokens on Android (`/api/mobile`).
+
+---
 
 ## Features
 
-- User registration, sign-in, and sign-out
-- Private tasks scoped to the signed-in user
-- Dashboard statistics and recent work
-- Calendar and priority views
-- Today, overdue, and completed task pages with search, priority filters, and pagination
-- Task detail pages with checklist, completion, and pin actions
-- Search and filtering by status or priority
-- Due dates, end dates, and task statuses
-- Responsive interface
-- Nova AI chat with task creation, automatic Magic Breakdown checklists, safe completion, daily standups, and persisted history
-- AI task enhancement and idempotent checklist breakdowns in English or Khmer
-- Personalized AI assistance with a local heuristic fallback when Gemini is unavailable
+### Task Workspace
+- **Private user workspaces** with onboarding flow, profile management, and per-user preferences.
+- **Multiple task views**: Dashboard overview, My Tasks (Kanban, list, and grid), All Tasks, Today, Overdue, Completed (with reopen), Calendar, and Priority views.
+- **Rich task management**: Checklists, due/end dates, priorities, statuses, pinning, search, custom filters, and pagination.
+- **Bilingual & adaptive UI**: English and Khmer (`en` / `km`) localization with responsive layouts and light/dark themes.
 
-## Task pages
+### Nova AI Copilot
+- **Conversational assistant** with persisted chat history on Web and Android.
+- **Smart task workflows**: Natural-language task creation, automatic idempotent **Magic Breakdown** checklists, safe completion, and daily standups in English or Khmer.
+- **Resilient AI fallback**: Powered by Google Gemini (`GEMINI_API_KEY`) with automatic fallback models and a local domain-aware heuristic engine when Gemini is unavailable.
+
+### Security & Notifications
+- **OTP verification & password reset** delivered via Resend API (`ResendApiTransport`) with cooldown protection and dedicated account security screens on Web and Android.
+- **Push notifications & reminders**: Firebase Cloud Messaging (FCM HTTP v1) for Android push alerts and scheduled task reminders (`/api/cron/task-reminders`).
+
+### Companion Android App
+- Lives in [`mobile/`](mobile/README.md), built with Flutter (Material 3) and Sanctum token auth.
+- On Windows, run `.\run_mobile.bat` to start or reuse the configured Android emulator and launch the app. See the [Android run guide](mobile/README.md#run-android) for setup and troubleshooting.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| **Backend** | Laravel 13, PHP 8.3+ (8.4 recommended), Laravel Sanctum |
+| **Frontend (Web)** | Blade, Tailwind CSS v4, Vite 8, Vanilla JS (feature-modular) |
+| **Mobile** | Flutter (Material 3, Android) |
+| **Database** | SQLite (local default), PostgreSQL / Supabase (production) |
+| **AI & Messaging** | Google Gemini API, Resend API (OTP email), Firebase FCM HTTP v1 |
+| **Testing & Style** | Pest 5, PHPUnit 13, Laravel Pint, Flutter Test & Analyzer |
+| **Hosting & CI/CD** | Vercel (`vercel-php@0.8.0`), GitHub Actions (`.github/workflows/verify.yml`) |
+
+---
+
+## Web Routes
+
+All task pages require sign-in and are scoped strictly to the authenticated user.
 
 | URL | Purpose |
 | --- | --- |
-| `/dashboard` | Task overview (`/` redirects here) |
-| `/tasks` | My Tasks board with Kanban, list, and grid views |
-| `/all-tasks` | Search and filter all your tasks |
+| `/dashboard` | Task overview, statistics, and recent work (`/` redirects here) |
+| `/tasks` | My Tasks workspace with Kanban, list, and grid views |
+| `/all-tasks` | Search and filter all tasks across statuses and priorities |
 | `/tasks/today` | Tasks due today, including completed tasks |
 | `/tasks/overdue` | Unfinished tasks due before today |
-| `/tasks/completed` | Completed tasks, with an option to reopen them |
-| `/tasks/create` | Create a task using a standalone form |
-| `/tasks/{task}` | Task details and checklist |
-| `/tasks/{task}/edit` | Edit a task |
-| `/calendar` | Scheduled tasks |
+| `/tasks/completed` | Completed tasks with an option to reopen |
+| `/tasks/create` | Standalone task creation form |
+| `/tasks/{task}` | Task details, checklist, completion, and pin actions |
+| `/tasks/{task}/edit` | Edit task details |
+| `/calendar` | Scheduled tasks calendar view |
 | `/priority` | Tasks grouped by priority |
+| `/profile` | Profile settings and OTP-protected account security |
 
-All task pages require sign-in and show only the signed-in user's tasks. The old `/completed` web route has been replaced by `/tasks/completed`. Sidebar placeholders for Projects, Team, Analytics, and Settings have been removed.
+---
 
 ## Requirements
 
-- PHP 8.4 or newer for development and the test suite
-- Composer
-- Node.js 20.19+ on the 20.x line, or Node.js 22.12+ with npm
-- The PHP SQLite extensions (`pdo_sqlite` and `sqlite3`)
+- **PHP 8.4+** (minimum `^8.3`) with `pdo_sqlite` and `sqlite3` extensions (or `pdo_pgsql` for PostgreSQL)
+- **Composer**
+- **Node.js 20.19+** or **Node.js 22.12+** with npm
+- *(Optional, for Android)* **Flutter SDK** and Android Emulator / ADB
 
-## Installation
+---
 
-Run these commands from the project directory:
+## Quick Start
+
+### Automated Setup (Recommended)
 
 ```bash
 composer run setup
 composer run dev
 ```
 
-The setup command installs dependencies, creates `.env`, generates the application key, prepares the SQLite database, runs migrations, and builds the frontend assets.
+`composer run setup` installs PHP/JS dependencies, creates `.env`, generates `APP_KEY`, prepares `database/database.sqlite`, runs migrations, and builds frontend assets.
 
-Open `http://127.0.0.1:8001`, create an account, and start adding tasks.
+`composer run dev` starts Laravel (`http://127.0.0.1:8001`), the queue listener, and Vite together. Open `http://127.0.0.1:8001`, register an account, and start managing tasks.
 
-## Manual installation
-
-If the automatic setup command is unavailable, run:
+### Manual Setup
 
 ```bash
 composer install
-cp .env.example .env
+cp .env.example .env          # On Windows CMD: copy .env.example .env
 php artisan key:generate
 php artisan migrate
 npm install
 npm run build
-php artisan serve --port=8001
+php artisan serve --host=127.0.0.1 --port=8001
 ```
 
-On Windows Command Prompt, replace `cp .env.example .env` with `copy .env.example .env`.
+---
 
-## Development
+## Configuration & Integrations
+
+### Database
+SQLite (`database/database.sqlite`) is enabled by default for local development. To use PostgreSQL or MySQL, update the `DB_*` variables in `.env` and run `php artisan migrate`.
+
+### Nova AI (Google Gemini)
+Set `GEMINI_API_KEY` in `.env` to enable Gemini-backed responses on Web and Android.
+- `GEMINI_MODEL` defaults to `gemini-4-carbon`, with fallback support when the primary model is unavailable.
+- Without a Gemini key, core task commands and planning still work via the built-in local heuristic fallback.
+- `APP_TIMEZONE` defaults to `Asia/Phnom_Penh` so relative dates like "today" and "tomorrow" resolve consistently.
+
+### OTP Email (Resend) & Push Alerts (Firebase FCM)
+- **Resend**: Set `MAIL_MAILER=resend` and `RESEND_API_KEY` in `.env` for OTP verification and password-reset emails.
+- **Firebase FCM**: Provide `FIREBASE_CREDENTIALS` (file path), `FIREBASE_CREDENTIALS_JSON`, or `FIREBASE_PROJECT_ID` / `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` for Android push notifications.
+
+---
+
+## Testing & Code Quality
 
 ```bash
-composer run dev
-```
-
-This starts Laravel, the queue worker, and Vite together. To run the automated checks:
-
-```bash
+# Run Laravel automated tests (Pest)
 composer test
-vendor/bin/pint --test
+
+# Check PHP formatting (Laravel Pint)
+./vendor/bin/pint --test
+
+# Verify production frontend build
 npm run build
+
+# Run Flutter checks (from mobile/)
+cd mobile && flutter analyze --no-fatal-infos && flutter test
 ```
 
-## Database
+---
 
-SQLite is configured by default. Laravel creates `database/database.sqlite` during setup. To use MySQL or PostgreSQL, update the `DB_*` values in `.env`, create the database, and run `php artisan migrate`.
+## Deployment & CI/CD
 
-## Cache maintenance
+This repository includes an automated GitHub Actions pipeline in [`.github/workflows/verify.yml`](.github/workflows/verify.yml):
 
-Local development uses `CACHE_STORE=file`. After changing `.env`, routes, or
-templates, clear Laravel's compiled files while keeping application cache,
-rate limits, and locks intact:
+1. **`website` job**: Installs PHP/Node dependencies, builds Vite assets, and runs the Pest test suite.
+2. **`android` job**: Runs `flutter analyze` and `flutter test` for `mobile/`.
+3. **`deploy` job**: Automatically deploys to Vercel Production on `push` to `master` (or manual `workflow_dispatch`) only after the `website` job passes.
 
-```bash
-php artisan optimize:clear --except=cache
-```
+Required GitHub Actions Secrets:
+- `VERCEL_TOKEN`
+- `VERCEL_ORG_ID`
+- `VERCEL_PROJECT_ID`
 
-On a persistent production server, run migrations and build the website, then
-run `php artisan optimize` to cache configuration, routes, events, and views.
-Rebuild those caches after each release or environment change. Keep local
-configuration and routes uncached while using `composer run dev`.
+### Cache Maintenance
+- **Local dev** uses `CACHE_STORE=file`. Keep config/routes uncached while running `composer run dev`. To clear compiled files without wiping cache/rate limits:
+  ```bash
+  php artisan optimize:clear --except=cache
+  ```
+- **Persistent servers** should run `php artisan migrate --force` and `php artisan optimize` on each release.
+- **Vercel serverless** uses `CACHE_STORE=database` and `/tmp` compiled paths configured in `vercel.json`. See [`docs/vercel-deployment.md`](docs/vercel-deployment.md) for full release steps.
 
-Vercel uses `CACHE_STORE=database` so rate limits and FCM OAuth tokens survive
-between requests and function instances. Its runtime bootstrap files and Blade
-views use writable `/tmp` paths; do not upload local compiled caches. See the
-[deployment guide](docs/vercel-deployment.md) for the release steps.
-
-Dynamic pages and API responses use `no-store, private` to keep task and account
-state fresh. Vite assets with content hashes can be cached for one year;
-images and manifests with stable filenames must revalidate after deployment.
-
-## AI configuration
-
-Set `GEMINI_API_KEY` in `.env` to enable Gemini-backed answers on Web and Android. `GEMINI_MODEL` defaults to `gemini-4-carbon`, which requires a paid Gemini API project. Nova tries Gemini 3.8 Flash and 3.5 Flash-Lite when the primary model is unavailable. Without a working Gemini model, task commands and planning continue through the local fallback.
-
-Nova receives a guide to WorkMind's features and a limited snapshot of the signed-in user's tasks and preferences. It can use categories, dates, statuses, and checklist progress to answer workspace questions.
-
-The application timezone defaults to `Asia/Phnom_Penh` so phrases such as “today” and “tomorrow” resolve consistently. Override `APP_TIMEZONE` when deploying for another locale.
-
-## Production checklist
-
-For the shared website and Android deployment, see [Vercel deployment](docs/vercel-deployment.md).
-
-- Set `APP_ENV=production` and `APP_DEBUG=false`.
-- Set `APP_URL` to the public application URL.
-- Use a production database and secure credentials.
-- Configure `APP_KEY`, database credentials, and `GEMINI_API_KEY` in the hosting provider's encrypted environment-variable settings. Never commit them to `vercel.json` or another tracked file.
+### Production Checklist
+- Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, and `SESSION_SECURE_COOKIE=true`.
+- Store `APP_KEY`, database passwords, `GEMINI_API_KEY`, `RESEND_API_KEY`, `CRON_SECRET`, and Firebase credentials only in encrypted hosting environment variables — never commit `.env` or secrets.
 - Run `php artisan migrate --force` and `npm run build`.
-- Point the web server document root to the `public` directory.
-- Never upload or share the local `.env` file.
+- Point the web server document root to `public/`.
 
-## Project structure
+---
 
-- `app/` — application models, controllers, middleware, and providers
-- `database/` — migrations, factories, and seeders
-- `resources/` — Blade templates, CSS, and JavaScript
-- `routes/` — web and API route definitions
-- `tests/` — automated application tests
-- `public/` — public web entry point and compiled assets
-- `mobile/lib/src/features/` — Flutter screens and private UI helpers grouped by feature
+## Project Structure
 
-For the task controllers, Nova service concerns, Blade partials, and frontend modules, see the [Khmer project structure guide](docs/project-structure.md).
+```text
+├── api/                    # Vercel PHP serverless entry point
+├── app/                    # Models, feature-grouped Controllers, Services (Nova, OTP, Security), Mail
+├── database/               # Migrations, factories, and seeders
+├── docs/                   # Khmer project structure guide & Vercel deployment docs
+├── mobile/                 # Flutter Material 3 Android app & widget tests
+├── public/                 # Public web entry point and compiled Vite assets
+├── resources/              # Blade views, Tailwind CSS modules, JS features & en/km localization
+├── routes/                 # Web, mobile API (/api/mobile), and cron routes
+├── tests/                  # Pest feature & unit tests
+└── .github/workflows/      # CI/CD verification and Vercel auto-deployment
+```
+
+For a deeper walkthrough of controllers, Nova services, Blade partials, and frontend modules, see the [Khmer project structure guide](docs/project-structure.md).
+
+---
 
 ## License
 

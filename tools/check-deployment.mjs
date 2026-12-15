@@ -1,8 +1,31 @@
 import { readFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
 const base = new URL(process.argv[2] || config.env.APP_URL);
 const results = [];
+
+// Vercel builds independently of Actions. A healthy previous release must
+// never satisfy the checks for a new push.
+async function waitForRevision(expected) {
+    const deadline = Date.now() + 5 * 60_000;
+    let last = 'unknown';
+    while (Date.now() < deadline) {
+        try {
+            const response = await fetch(new URL('/api/mobile/ping', base), {
+                redirect: 'error',
+                signal: AbortSignal.timeout(10_000),
+            });
+            last = response.ok ? (await response.json()).revision ?? 'unknown' : `HTTP ${response.status}`;
+            if (last === expected) return;
+        } catch (error) {
+            last = error.message;
+        }
+        console.log(`Waiting for Vercel to serve ${expected} (currently ${last}).`);
+        await sleep(10_000);
+    }
+    throw new Error(`Production did not reach ${expected}. Last response: ${last}. Check Vercel deployment logs.`);
+}
 
 async function check(path, expectedStatus, options = {}) {
     const response = await fetch(new URL(path, base), {
@@ -24,9 +47,18 @@ async function check(path, expectedStatus, options = {}) {
 }
 
 try {
+    if (process.env.EXPECTED_GIT_SHA) await waitForRevision(process.env.EXPECTED_GIT_SHA);
     const ping = await check('/api/mobile/ping', 200);
     if (JSON.parse(ping.body).status !== 'ok') throw new Error('Mobile health check failed.');
     await check('/api/mobile/me', 401);
+    for (const action of ['send-otp', 'verify-otp', 'reset']) {
+        const result = await check(`/api/mobile/forgot-password/${action}`, 422, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: '{}',
+        });
+        if (!JSON.parse(result.body).errors?.email) throw new Error(`Missing email validation for ${action}.`);
+    }
     // Reject an older backend before an OTP-enabled Android release reaches users.
     // Authentication runs first, so these probes send no mail or account changes.
     for (const [path, method] of [

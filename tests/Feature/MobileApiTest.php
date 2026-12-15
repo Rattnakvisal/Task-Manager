@@ -36,6 +36,15 @@ function mobileProfileOtpToken(mixed $testCase, string $bearerToken): string
     ])->assertOk()->json('verification_token');
 }
 
+it('reports the deployed revision on the public health check', function () {
+    $revision = str_repeat('a', 40);
+    config(['app.revision' => $revision]);
+
+    $this->getJson('/api/mobile/ping')->assertOk()
+        ->assertJsonPath('status', 'ok')
+        ->assertJsonPath('revision', $revision);
+});
+
 it('requires authentication to update a mobile profile', function () {
     $this->patchJson('/api/mobile/profile', ['name' => 'New Name'])->assertUnauthorized();
 });

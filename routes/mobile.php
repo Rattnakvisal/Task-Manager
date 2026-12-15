@@ -23,6 +23,7 @@ Route::prefix('mobile')->group(function () {
     ]));
     Route::get('/ping', fn (Request $request) => response()->json([
         'status' => 'ok',
+        'revision' => config('app.revision'),
         'app' => config('app.name'),
         'client_ip' => $request->ip(),
         'timestamp' => now()->toIso8601String(),

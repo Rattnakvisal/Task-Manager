@@ -28,6 +28,8 @@ return [
 
     'env' => env('APP_ENV', 'production'),
 
+    'revision' => env('VERCEL_GIT_COMMIT_SHA'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
