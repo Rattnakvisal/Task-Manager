@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\PasswordResetOtpController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Web\AiCopilotController;
 use App\Http\Controllers\Web\NotificationController;
@@ -21,6 +22,16 @@ Route::middleware('guest')->group(function () {
     Route::post('/sign-in', [AuthenticatedSessionController::class, 'store'])->name('login.store');
     Route::get('/sign-up', [RegisteredUserController::class, 'create'])->name('register');
     Route::post('/sign-up', [RegisteredUserController::class, 'store'])->name('register.store');
+    Route::get('/forgot-password', [PasswordResetOtpController::class, 'create'])->name('password.request');
+    Route::post('/forgot-password/send-otp', [PasswordResetOtpController::class, 'sendOtp'])
+        ->middleware('throttle:10,1,pw-reset-send')
+        ->name('password.otp.send');
+    Route::post('/forgot-password/verify-otp', [PasswordResetOtpController::class, 'verifyOtp'])
+        ->middleware('throttle:15,1,pw-reset-verify')
+        ->name('password.otp.verify');
+    Route::post('/forgot-password/reset', [PasswordResetOtpController::class, 'resetPassword'])
+        ->middleware('throttle:10,1,pw-reset-submit')
+        ->name('password.otp.reset');
 });
 
 Route::redirect('/', '/dashboard')->name('home');
@@ -51,6 +62,18 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/tasks/completed', [TaskListController::class, 'completed'])->name('tasks.completed');
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+        Route::post('/profile/otp/send', [ProfileController::class, 'sendOtp'])
+            ->middleware('throttle:10,1,profile-otp-send')
+            ->name('profile.otp.send');
+        Route::post('/profile/otp/verify', [ProfileController::class, 'verifyOtp'])
+            ->middleware('throttle:15,1,profile-otp-verify')
+            ->name('profile.otp.verify');
+        Route::put('/profile/email', [ProfileController::class, 'updateEmail'])
+            ->middleware('throttle:10,1,profile-email-update')
+            ->name('profile.email.update');
+        Route::put('/profile/password', [ProfileController::class, 'updatePassword'])
+            ->middleware('throttle:10,1,profile-password-update')
+            ->name('profile.password.update');
         Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar.update');
         Route::delete('/profile/avatar', [ProfileController::class, 'destroyAvatar'])->name('profile.avatar.destroy');
         Route::post('/tasks/quick', [TaskController::class, 'quickStore'])->name('tasks.quick-store');

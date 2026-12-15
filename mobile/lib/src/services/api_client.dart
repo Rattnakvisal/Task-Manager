@@ -104,9 +104,16 @@ class ApiClient {
           const {
             '/login',
             '/register',
+            '/forgot-password/send-otp',
+            '/forgot-password/verify-otp',
+            '/forgot-password/reset',
             '/me',
             '/onboarding',
             '/profile',
+            '/profile/otp/send',
+            '/profile/otp/verify',
+            '/profile/email',
+            '/profile/password',
             '/profile/avatar',
             '/tasks',
             '/dashboard',
@@ -226,7 +233,11 @@ class ApiClient {
             : data['message'] is String
             ? data['message'] as String
             : 'Something went wrong. Please try again.';
-        throw ApiException(message, response.statusCode);
+        throw ApiException(
+          message,
+          response.statusCode,
+          (data['retry_after'] as num?)?.toInt(),
+        );
       }
       return data;
     } on TimeoutException {

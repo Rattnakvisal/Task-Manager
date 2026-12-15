@@ -135,6 +135,7 @@ class _SessionGateState extends State<_SessionGate> {
     if (state.user == null && state.api.token == null) {
       if (!_showAuthentication) {
         return OnboardingScreen(
+          state: state,
           onGetStarted: () => _openAuthentication(register: true),
           onSignIn: () => _openAuthentication(register: false),
         );
@@ -146,7 +147,12 @@ class _SessionGateState extends State<_SessionGate> {
             setState(() => _showAuthentication = false);
           }
         },
-        child: AuthScreen(state: state, initialRegister: _initialRegister),
+        child: AuthScreen(
+          state: state,
+          initialRegister: _initialRegister,
+          onBackToOnboarding: () =>
+              setState(() => _showAuthentication = false),
+        ),
       );
     }
     if (state.user != null && !state.user!.onboardingCompleted) {

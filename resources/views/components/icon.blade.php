@@ -362,5 +362,10 @@
         @case('flame')
             <path d="M12 2.75c1.6 2.3 4.8 4.6 4.8 9.25a4.8 4.8 0 1 1-9.6 0c0-2.1.8-4 2.1-5.6.3 1.4 1.1 2.2 2.1 2.6-.4-2.1-.1-4.3.6-6.25Z" data-icon-fill />
             @break
+
+        @case('shield')
+            <path d="M12 3 5 6v5.5c0 4.6 3 8.4 7 9.5 4-1.1 7-4.9 7-9.5V6l-7-3Z" data-icon-fill />
+            <path d="m9.5 12.2 1.8 1.8 3.5-3.8" />
+            @break
     @endswitch
 </svg>

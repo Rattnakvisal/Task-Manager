@@ -1,7 +1,10 @@
+import { openOtpVerificationModal, postJson } from '../auth/otp';
+
 export function initProfile({ getLanguage }) {
     const profileTabButtons = document.querySelectorAll('[data-profile-tab]');
     const profileTabPanels = document.querySelectorAll('[data-profile-panel]');
     const profileForm = document.querySelector('[data-profile-form]');
+    const securityPanel = document.getElementById('profile-panel-security');
     const profileSectionInput = profileForm?.querySelector('[data-profile-section]');
     const profileSaveText = profileForm?.querySelector('[data-profile-save-text]');
     const profileSectionChoices = profileForm?.querySelectorAll('[data-profile-section-choice]') ?? [];
@@ -36,6 +39,11 @@ export function initProfile({ getLanguage }) {
             button.classList.toggle('text-slate-400', !isActive);
         });
 
+        const isSecurityTab = tabName === 'security';
+        profileForm?.classList.toggle('hidden', isSecurityTab);
+        securityPanel?.classList.toggle('hidden', !isSecurityTab);
+        securityPanel?.setAttribute('aria-hidden', isSecurityTab ? 'false' : 'true');
+
         profileTabPanels.forEach((panel) => {
             const isActive = panel.dataset.profilePanel === tabName;
             panel.classList.toggle('hidden', !isActive);
@@ -50,17 +58,19 @@ export function initProfile({ getLanguage }) {
             });
         });
 
-        if (profileSectionInput) profileSectionInput.value = tabName;
-        if (profileSaveText) {
-            const kmSectionNames = {
-                personal: 'ព័ត៌មានផ្ទាល់ខ្លួន',
-                work: 'ព័ត៌មានការងារ',
-                study: 'ព័ត៌មានការសិក្សា',
-                other: 'ព័ត៌មានជំនាញ និងផ្សេងៗ',
-            };
-            profileSaveText.textContent = getLanguage() === 'km'
-                ? `រក្សាទុក${kmSectionNames[tabName] || ''}`
-                : `Save ${tabName} information`;
+        if (!isSecurityTab) {
+            if (profileSectionInput) profileSectionInput.value = tabName;
+            if (profileSaveText) {
+                const kmSectionNames = {
+                    personal: 'ព័ត៌មានផ្ទាល់ខ្លួន',
+                    work: 'ព័ត៌មានការងារ',
+                    study: 'ព័ត៌មានការសិក្សា',
+                    other: 'ព័ត៌មានជំនាញ និងផ្សេងៗ',
+                };
+                profileSaveText.textContent = getLanguage() === 'km'
+                    ? `រក្សាទុក${kmSectionNames[tabName] || ''}`
+                    : `Save ${tabName} information`;
+            }
         }
 
         window.history.replaceState(null, '', tabName === 'personal' ? window.location.pathname : `#${tabName}`);
@@ -99,13 +109,17 @@ export function initProfile({ getLanguage }) {
 
     profileForm?.addEventListener('input', syncProfileChips);
     window.addEventListener('workmind:lang-changed', () => {
-        if (profileSectionInput && profileSaveText) {
-            activateProfileTab(profileSectionInput.value || 'personal');
-        }
+        const activeTab = [...profileTabButtons].find((button) => button.getAttribute('aria-selected') === 'true');
+        const tabName = activeTab?.dataset.profileTab || profileSectionInput?.value || 'personal';
+        activateProfileTab(tabName);
     });
 
     profileTabButtons.forEach((button) => {
         button.addEventListener('click', () => activateProfileTab(button.dataset.profileTab));
+    });
+
+    document.querySelectorAll('[data-open-security-tab]').forEach((button) => {
+        button.addEventListener('click', () => activateProfileTab('security'));
     });
 
     if (profileTabButtons.length) {
@@ -117,6 +131,116 @@ export function initProfile({ getLanguage }) {
         activateProfileTab(validTab ? requestedTab : 'personal');
         syncProfileChips();
     }
+
+    function attachOtpGuard(form, { purpose, buildPayload, beforeOpen }) {
+        if (!form) return;
+
+        form.addEventListener('submit', async (event) => {
+            if (form.dataset.otpVerifiedSubmit === 'true') {
+                delete form.dataset.otpVerifiedSubmit;
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (!form.reportValidity()) {
+                return;
+            }
+
+            if (beforeOpen && !beforeOpen(form)) {
+                return;
+            }
+
+            const sendUrl = form.dataset.otpSendUrl;
+            const verifyUrl = form.dataset.otpVerifyUrl;
+            const tokenInput = form.querySelector('[data-profile-otp-token], [data-security-otp-token]');
+            if (!sendUrl || !verifyUrl || !tokenInput) {
+                return;
+            }
+
+            const lang = getLanguage();
+            window.showLoadingAlert?.(
+                lang === 'km' ? 'កំពុងផ្ញើលេខកូដ OTP...' : 'Sending verification code...',
+                lang === 'km' ? 'សូមរង់ចាំបន្តិច...' : 'Checking your email via Resend...',
+            );
+
+            let sendData;
+            try {
+                sendData = await postJson(sendUrl, { purpose, ...buildPayload(form) });
+            } catch (err) {
+                if (err.status === 429 && err.data?.retry_after) {
+                    sendData = {
+                        masked_email: buildPayload(form).new_email || 'your email',
+                        cooldown: Number(err.data.retry_after),
+                    };
+                } else {
+                    window.showErrorAlert?.(
+                        lang === 'km' ? 'មិនអាចផ្ញើ OTP បានទេ' : 'Verification failed',
+                        err.message || 'Unable to send verification code.',
+                    );
+                    return;
+                }
+            }
+
+            const verifiedToken = await openOtpVerificationModal({
+                maskedEmail: sendData.masked_email || 'your email',
+                initialCooldown: sendData.cooldown ?? 60,
+                getLanguage,
+                onResend: () => postJson(sendUrl, { purpose, ...buildPayload(form) }),
+                onVerify: (otp) => postJson(verifyUrl, { purpose, otp, ...buildPayload(form) }),
+            });
+
+            if (!verifiedToken) {
+                return;
+            }
+
+            tokenInput.value = verifiedToken;
+            form.dataset.otpVerifiedSubmit = 'true';
+            window.showLoadingAlert?.(
+                lang === 'km' ? 'កំពុងរក្សាទុកព័ត៌មាន...' : 'Saving changes...',
+                lang === 'km' ? 'សូមរង់ចាំបន្តិច...' : 'Please wait a moment...',
+            );
+            form.requestSubmit ? form.requestSubmit() : form.submit();
+        });
+    }
+
+    attachOtpGuard(profileForm, {
+        purpose: 'profile_update',
+        buildPayload: () => ({}),
+    });
+
+    const securityEmailForm = document.querySelector('[data-security-email-form]');
+    attachOtpGuard(securityEmailForm, {
+        purpose: 'email_change',
+        buildPayload: (form) => ({
+            new_email: form.querySelector('[name="new_email"]')?.value?.trim() || '',
+            current_password: form.querySelector('[name="current_password"]')?.value || '',
+        }),
+    });
+
+    const securityPasswordForm = document.querySelector('[data-security-password-form]');
+    attachOtpGuard(securityPasswordForm, {
+        purpose: 'password_change',
+        beforeOpen: (form) => {
+            const password = form.querySelector('[name="password"]')?.value || '';
+            const confirmation = form.querySelector('[name="password_confirmation"]')?.value || '';
+            if (password !== confirmation) {
+                window.showFormValidationError?.(
+                    getLanguage() === 'km' ? 'សូមពិនិត្យមើលពាក្យសម្ងាត់' : 'Passwords do not match',
+                    getLanguage() === 'km'
+                        ? 'ពាក្យសម្ងាត់ថ្មី និងការបញ្ជាក់ពាក្យសម្ងាត់មិនដូចគ្នាទេ។'
+                        : 'New password and confirmation must match.',
+                    form.querySelector('[name="password_confirmation"]'),
+                );
+                return false;
+            }
+            return true;
+        },
+        buildPayload: (form) => ({
+            current_password: form.querySelector('[name="current_password"]')?.value || '',
+        }),
+    });
 
     const profileAvatarForm = document.querySelector('[data-profile-avatar-form]');
     const profileAvatarInput = profileAvatarForm?.querySelector('[data-profile-avatar-input]');
@@ -170,6 +294,4 @@ export function initProfile({ getLanguage }) {
         reader.onerror = () => profileAvatarForm.submit();
         reader.readAsDataURL(file);
     });
-
-
 }

@@ -150,9 +150,13 @@
                             'work' => ['project', 'ob_area_work', 'Work'],
                             'study' => ['clipboard', 'ob_area_study', 'Study'],
                             'other' => ['sparkles', 'prof_tab_other', 'Other'],
+                            'security' => ['shield', 'prof_tab_security', 'Security'],
                         ] as $tab => [$icon, $i18nKey, $label])
-                            <button type="button" role="tab" data-profile-tab="{{ $tab }}" @if ($tab !== 'personal') data-profile-optional-tab @endif aria-controls="profile-panel-{{ $tab }}" aria-selected="{{ $tab === 'personal' ? 'true' : 'false' }}"
-                                class="profile-tab {{ $tab !== 'personal' && !in_array($tab, $visibleSections, true) ? 'hidden' : 'inline-flex' }} shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition {{ $tab === 'personal' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-400 hover:text-slate-700 dark:hover:text-slate-200' }}">
+                            @php
+                                $isOptionalTab = in_array($tab, ['work', 'study', 'other'], true);
+                            @endphp
+                            <button type="button" role="tab" data-profile-tab="{{ $tab }}" @if ($isOptionalTab) data-profile-optional-tab @endif aria-controls="profile-panel-{{ $tab }}" aria-selected="{{ $tab === 'personal' ? 'true' : 'false' }}"
+                                class="profile-tab {{ $isOptionalTab && !in_array($tab, $visibleSections, true) ? 'hidden' : 'inline-flex' }} shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition {{ $tab === 'personal' ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-400 hover:text-slate-700 dark:hover:text-slate-200' }}">
                                 <x-icon :name="$icon" class="h-3.5 w-3.5" />
                                 <span data-i18n="{{ $i18nKey }}">{{ $label }}</span>
                             </button>
@@ -160,10 +164,11 @@
                     </div>
                 </div>
 
-                <form method="POST" action="{{ route('profile.update') }}" class="p-5 sm:p-7" data-profile-form>
+                <form method="POST" action="{{ route('profile.update') }}" class="p-5 sm:p-7" data-profile-form data-otp-send-url="{{ route('profile.otp.send', [], false) }}" data-otp-verify-url="{{ route('profile.otp.verify', [], false) }}">
                     @csrf
                     @method('PUT')
                     <input type="hidden" name="section" value="personal" data-profile-section>
+                    <input type="hidden" name="otp_verification_token" value="" data-profile-otp-token>
 
                     @if ($errors->any())
                         <div class="mb-5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" role="alert">
@@ -216,7 +221,10 @@
                             <label class="block">
                                 <span class="profile-label" data-i18n="prof_email">Email address</span>
                                 <input type="email" value="{{ $user->email }}" disabled class="profile-input opacity-70">
-                                <span class="mt-1 block text-[10px] text-slate-400" data-i18n="prof_email_locked">Your sign-in email cannot be changed here.</span>
+                                <span class="mt-1 flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                                    <span data-i18n="prof_email_locked">Your sign-in email can be changed in Security with OTP.</span>
+                                    <button type="button" data-open-security-tab class="font-bold text-blue-600 hover:underline dark:text-blue-400" data-i18n="prof_change_in_security">Change</button>
+                                </span>
                             </label>
                             <label class="block">
                                 <span class="profile-label" data-i18n="prof_headline">Professional headline</span>
@@ -341,13 +349,106 @@
                     </div>
 
                     <div class="mt-7 flex flex-col-reverse items-stretch justify-between gap-3 border-t border-slate-100 pt-5 dark:border-slate-800 sm:flex-row sm:items-center">
-                        <p class="text-[10.5px] text-slate-400" data-i18n="prof_save_note">Only the section currently selected above will be saved.</p>
+                        <p class="text-[10.5px] text-slate-400" data-i18n="prof_save_note">Only the section currently selected above will be saved. Saving requires email OTP verification.</p>
                         <button type="submit" class="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 text-xs font-extrabold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700">
                             <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
                             <span data-profile-save-text>Save personal information</span>
                         </button>
                     </div>
                 </form>
+
+                <div id="profile-panel-security" data-profile-panel="security" role="tabpanel" class="hidden space-y-6 p-5 sm:p-7">
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-950 dark:text-white" data-i18n="prof_security_title">Account Security & OTP Verification</h3>
+                        <p class="mt-1 text-xs leading-5 text-slate-500" data-i18n="prof_security_desc">Update your sign-in email or password. Every sensitive change is verified with a 6-digit email OTP.</p>
+                    </div>
+
+                    @if ($errors->any())
+                        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" role="alert">
+                            <p class="font-extrabold" data-i18n="ob_review_errors">Please review the highlighted information.</p>
+                            <ul class="mt-1.5 list-inside list-disc space-y-0.5">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
+                    <div class="grid gap-6 lg:grid-cols-2">
+                        <form method="POST" action="{{ route('profile.email.update', [], false) }}"
+                            class="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40"
+                            data-security-email-form
+                            data-otp-send-url="{{ route('profile.otp.send', [], false) }}"
+                            data-otp-verify-url="{{ route('profile.otp.verify', [], false) }}">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="otp_verification_token" value="" data-security-otp-token>
+
+                            <div>
+                                <h4 class="text-sm font-extrabold text-slate-900 dark:text-white" data-i18n="prof_change_email_title">Change email address</h4>
+                                <p class="mt-1 text-[11px] leading-5 text-slate-500 dark:text-slate-400" data-i18n="prof_change_email_desc">An OTP code will be sent to your new email address to confirm ownership.</p>
+                            </div>
+
+                            <label class="block">
+                                <span class="profile-label" data-i18n="prof_current_email">Current email</span>
+                                <input type="email" value="{{ $user->email }}" disabled class="profile-input opacity-70">
+                            </label>
+
+                            <label class="block">
+                                <span class="profile-label"><span data-i18n="prof_new_email">New email address</span> <b>*</b></span>
+                                <input type="email" name="new_email" value="{{ old('new_email') }}" autocomplete="email" placeholder="new-email@example.com" required class="profile-input">
+                            </label>
+
+                            <label class="block">
+                                <span class="profile-label"><span data-i18n="prof_current_password">Current password</span> <b>*</b></span>
+                                <input type="password" name="current_password" autocomplete="current-password" required class="profile-input">
+                            </label>
+
+                            <button type="submit" class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-blue-700" data-i18n="prof_verify_update_email">
+                                Verify OTP & Update Email
+                            </button>
+                        </form>
+
+                        <form method="POST" action="{{ route('profile.password.update', [], false) }}"
+                            class="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40"
+                            data-security-password-form
+                            data-otp-send-url="{{ route('profile.otp.send', [], false) }}"
+                            data-otp-verify-url="{{ route('profile.otp.verify', [], false) }}">
+                            @csrf
+                            @method('PUT')
+                            <input type="hidden" name="otp_verification_token" value="" data-security-otp-token>
+
+                            <div>
+                                <h4 class="text-sm font-extrabold text-slate-900 dark:text-white" data-i18n="prof_change_password_title">Change password</h4>
+                                <p class="mt-1 text-[11px] leading-5 text-slate-500 dark:text-slate-400" data-i18n="prof_change_password_desc">Verify a 6-digit OTP sent to your email before updating your password.</p>
+                            </div>
+
+                            <label class="block">
+                                <span class="profile-label"><span data-i18n="prof_current_password">Current password</span> <b>*</b></span>
+                                <input type="password" name="current_password" autocomplete="current-password" required class="profile-input">
+                            </label>
+
+                            <label class="block">
+                                <span class="profile-label"><span data-i18n="prof_new_password">New password</span> <b>*</b></span>
+                                <input type="password" name="password" autocomplete="new-password"
+                                    minlength="8" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}"
+                                    title="Use at least 8 characters with uppercase, lowercase, a number, and a symbol."
+                                    required class="profile-input">
+                            </label>
+
+                            <label class="block">
+                                <span class="profile-label"><span data-i18n="prof_confirm_password">Confirm new password</span> <b>*</b></span>
+                                <input type="password" name="password_confirmation" autocomplete="new-password" minlength="8" required class="profile-input">
+                            </label>
+
+                            <p class="text-[10.5px] leading-4 text-slate-400" data-i18n="prof_password_hint">Use 8+ characters with uppercase, lowercase, a number, and a symbol.</p>
+
+                            <button type="submit" class="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-extrabold text-white shadow-sm transition hover:bg-indigo-700" data-i18n="prof_verify_update_password">
+                                Verify OTP & Update Password
+                            </button>
+                        </form>
+                    </div>
+                </div>
             </section>
         </div>
     </div>

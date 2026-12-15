@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -20,8 +19,8 @@ import '../../widgets/motion.dart';
 import '../../widgets/streak_widgets.dart';
 import '../../widgets/sweet_alert.dart';
 import '../../widgets/task_card.dart';
-import '../../widgets/task_clipboard_graphic.dart';
 import '../../widgets/task_status_widgets.dart';
+import '../../widgets/workmind_dropdown.dart';
 import '../../widgets/workspace_home_header.dart';
 import '../../widgets/workspace_page_header.dart';
 
@@ -52,6 +51,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   int _tab = 0;
   String _query = '', _status = 'all', _priority = 'all';
+  String _taskView = 'list', _taskSort = 'due';
+  String? _taskCategory;
   String? _error;
   bool _requestedInitialTasks = false;
   bool _pullRefreshTriggered = false;
@@ -263,7 +264,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _openTasksFiltered({String status = 'all', String priority = 'all'}) {
     FocusManager.instance.primaryFocus?.unfocus();
     HapticFeedback.selectionClick();
+    _searchDebounce?.cancel();
+    _search.clear();
     setState(() {
+      _query = '';
+      _taskCategory = null;
       _status = status;
       _priority = priority;
       _tab = 1;
@@ -400,6 +405,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         _message(e is ApiException ? e.message : 'Could not delete task.');
       }
     }
+  }
+
+  void _startFocusForTask(Task task) {
+    if (state.isTaskBusy(task.id)) return;
+    HapticFeedback.mediumImpact();
+    state.focus.selectTask(task.id);
+    _selectTab(3);
   }
 
   Future<void> _updateTask(Future<void> Function() action) async {
@@ -580,6 +592,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       children: [
                         NotificationListener<ScrollNotification>(
                           onNotification: (notification) {
+                            if (notification.depth != 0) return false;
                             if (notification is ScrollUpdateNotification &&
                                 notification.metrics.axis == Axis.vertical &&
                                 notification.metrics.pixels <= -64 &&
@@ -682,7 +695,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               curve: Curves.easeOutCubic,
               child: PulsingGlowFAB(
                 child: BouncingInteractive(
-                  onTap: () => _edit(),
+                  onTap: () => _tab == 1 ? _newWorkspaceTask() : _edit(),
                   scaleFactor: 0.92,
                   child: Container(
                     width: 58,

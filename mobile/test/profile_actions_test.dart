@@ -40,6 +40,23 @@ void main() {
       var fail = true;
       final state = signedInState(
         MockClient((request) async {
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/profile/otp/send')) {
+            return jsonResponse({
+              'message': 'Code sent.',
+              'masked_email': 'vi***@example.com',
+              'expires_in': 600,
+              'cooldown': 60,
+            });
+          }
+          if (request.method == 'POST' &&
+              request.url.path.endsWith('/profile/otp/verify')) {
+            return jsonResponse({
+              'message': 'Verified.',
+              'verification_token': 'verified-profile-token',
+              'expires_in': 900,
+            });
+          }
           if (request.method == 'PATCH' &&
               request.url.path.endsWith('/profile')) {
             writes++;
@@ -63,6 +80,13 @@ void main() {
       expect(find.text('Please enter your name.'), findsOneWidget);
       await tester.enterText(nameField, 'Updated Name');
       await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('otp-dialog-input')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('otp-dialog-input')),
+        '123456',
+      );
+      await tester.tap(find.byKey(const ValueKey('otp-dialog-verify-btn')));
       await tester.pumpAndSettle();
       expect(find.text('Please retry'), findsOneWidget);
       expect(state.user!.name, user['name']);

@@ -48,23 +48,25 @@ class _TwinIPhoneStageState extends State<_TwinIPhoneStage>
 
   @override
   Widget build(BuildContext context) {
-    final disableMotion = MediaQuery.disableAnimationsOf(context);
+    final disableMotion =
+        MediaQuery.disableAnimationsOf(context) || isRunningInTest;
 
     return AnimatedBuilder(
       animation: _floatController,
       builder: (context, _) {
         final t = disableMotion ? 0.0 : _floatController.value;
-        // Parallax sine waves with phase shift between the two phones
         final backFloat = disableMotion ? 0.0 : math.sin(t * math.pi) * 4.5;
         final frontFloat = disableMotion
             ? 0.0
-            : math.sin((t + 0.3) * math.pi) * 6.5;
+            : math.sin((t + 0.35) * math.pi) * 6.0;
+        final badgeFloat = disableMotion
+            ? 0.0
+            : math.sin((t + 0.65) * math.pi) * 3.5;
 
         return Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            // Ambient Backdrop Glow Ring
             Builder(
               builder: (context) {
                 final isDark = context.isDark;
@@ -75,21 +77,29 @@ class _TwinIPhoneStageState extends State<_TwinIPhoneStage>
                       width: 266,
                       height: 266,
                       decoration: BoxDecoration(
-                        color: widget.ambientColor.withValues(
-                          alpha: isDark ? 0.14 : 0.85,
-                        ),
                         shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            widget.ambientColor.withValues(
+                              alpha: isDark ? 0.22 : 0.92,
+                            ),
+                            widget.ambientColor.withValues(
+                              alpha: isDark ? 0.06 : 0.28,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     Container(
-                      width: 292,
-                      height: 292,
+                      width: 294,
+                      height: 294,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: widget.ambientColor.withValues(
-                            alpha: isDark ? 0.24 : 0.65,
+                            alpha: isDark ? 0.28 : 0.72,
                           ),
+                          width: 1.2,
                         ),
                       ),
                     ),
@@ -97,29 +107,30 @@ class _TwinIPhoneStageState extends State<_TwinIPhoneStage>
                 );
               },
             ),
-
-            // Back Phone (Twin companion phone - angled left with depth)
             Positioned(
-              top: 14,
-              left: 14,
+              top: 12,
+              left: 10,
               child: Transform.translate(
                 offset: Offset(0, backFloat),
-                child: Transform.rotate(angle: -0.075, child: widget.backPhone),
+                child: Transform.rotate(angle: -0.072, child: widget.backPhone),
               ),
             ),
-
-            // Front Phone (Main iPhone 16 Pro - angled right, overlapping in 3D)
             Positioned(
-              top: 22,
-              left: 98,
+              top: 20,
+              left: 104,
               child: Transform.translate(
                 offset: Offset(0, frontFloat),
-                child: Transform.rotate(angle: 0.045, child: widget.frontPhone),
+                child: Transform.rotate(angle: 0.04, child: widget.frontPhone),
               ),
             ),
-
-            // Floating iOS Live Badge / Chip
-            Positioned(bottom: 0, right: 0, child: widget.floatingBadge),
+            Positioned(
+              bottom: 2,
+              right: 2,
+              child: Transform.translate(
+                offset: Offset(0, badgeFloat),
+                child: widget.floatingBadge,
+              ),
+            ),
           ],
         );
       },
@@ -127,7 +138,7 @@ class _TwinIPhoneStageState extends State<_TwinIPhoneStage>
   }
 }
 
-/// A sleek, hyper-realistic iPhone 16 Pro device frame
+/// Sleek iPhone 16 Pro device frame with glass reflection and Dynamic Island.
 class _IPhoneDevice extends StatelessWidget {
   const _IPhoneDevice({
     required this.width,
@@ -159,7 +170,6 @@ class _IPhoneDevice extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
-          // Natural Titanium Edge Bezel
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -185,22 +195,22 @@ class _IPhoneDevice extends StatelessWidget {
               ),
             BoxShadow(
               color: const Color(0xFF181728)
-                  .withValues(alpha: isDark ? 0.28 : 0.16),
+                  .withValues(alpha: isDark ? 0.30 : 0.16),
               blurRadius: elevation,
               offset: Offset(0, elevation * 0.45),
             ),
           ],
         ),
         child: Padding(
-          padding: const EdgeInsets.all(4), // Bezel border width
+          padding: const EdgeInsets.all(4),
           child: MediaQuery.withNoTextScaling(
             child: Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1A1926) : Colors.white,
+                color: isDark ? const Color(0xFF151828) : Colors.white,
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
                   color: isDark
-                      ? const Color(0xFF100F18)
+                      ? const Color(0xFF0E101C)
                       : const Color(0xFF14141E),
                   width: 1.5,
                 ),
@@ -208,7 +218,6 @@ class _IPhoneDevice extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Stack(
                 children: [
-                  // Main Screen Contents
                   Positioned.fill(
                     top: 26,
                     bottom: 8,
@@ -217,18 +226,15 @@ class _IPhoneDevice extends StatelessWidget {
                       child: child,
                     ),
                   ),
-
-                  // iOS Top Status Bar & Dynamic Island
                   Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
                     height: 26,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 7),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Text(
                             '9:41',
@@ -239,7 +245,6 @@ class _IPhoneDevice extends StatelessWidget {
                               letterSpacing: -0.2,
                             ),
                           ),
-                          // Dynamic Island Pill
                           Flexible(
                             child: Container(
                               height: 14,
@@ -285,7 +290,6 @@ class _IPhoneDevice extends StatelessWidget {
                               ),
                             ),
                           ),
-                          // Wi-Fi & Battery indicator
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -319,8 +323,6 @@ class _IPhoneDevice extends StatelessWidget {
                       ),
                     ),
                   ),
-
-                  // Diagonal Specular Glass Reflection
                   Positioned(
                     top: -40,
                     left: -40,
@@ -346,8 +348,6 @@ class _IPhoneDevice extends StatelessWidget {
                       ),
                     ),
                   ),
-
-                  // iOS Home Indicator Line
                   Positioned(
                     bottom: 3,
                     left: 0,
@@ -374,7 +374,3 @@ class _IPhoneDevice extends StatelessWidget {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Slide 1: Daily Plan (Twin iPhone with Dynamic Island & Live Task Check)
-// ---------------------------------------------------------------------------

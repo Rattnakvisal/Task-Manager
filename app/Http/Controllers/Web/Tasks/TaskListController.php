@@ -28,6 +28,7 @@ class TaskListController extends Controller
             'status' => 'nullable|in:pending,in_progress,completed',
             'priority' => 'nullable|in:low,medium,high',
             'category' => 'nullable|string|max:50',
+            'sort' => 'nullable|in:recommended,due_soon,priority,newest,title',
         ]);
         $query = $request->user()->tasks();
 
@@ -52,10 +53,12 @@ class TaskListController extends Controller
             });
         }
 
-        $tasks = $query->orderByDesc('is_pinned')->orderBy('due_date')->orderByDesc('created_at')->get();
+        $activeSort = $request->input('sort', 'recommended');
+        $this->applyTaskSort($query, $activeSort);
+        $tasks = $query->get();
         $categories = $request->user()->tasks()->whereNotNull('category')->distinct()->pluck('category');
 
-        return view('tasks.all', compact('tasks', 'categories'));
+        return view('tasks.all', compact('tasks', 'categories', 'activeSort'));
     }
 
     public function today(Request $request)
@@ -117,6 +120,7 @@ class TaskListController extends Controller
             'priority' => 'nullable|in:low,medium,high',
             'category' => 'nullable|string|max:50',
             'view' => 'nullable|in:kanban,list,grid',
+            'sort' => 'nullable|in:recommended,due_soon,priority,newest,title',
         ]);
         $allTasks = $request->user()->tasks()->get();
         $query = $request->user()->tasks();
@@ -163,7 +167,9 @@ class TaskListController extends Controller
             $query->whereNotNull('due_date');
         }
 
-        $tasks = $query->orderByDesc('is_pinned')->orderBy('due_date')->orderByDesc('created_at')->get();
+        $activeSort = $request->input('sort', 'recommended');
+        $this->applyTaskSort($query, $activeSort);
+        $tasks = $query->get();
         $stats = [
             'Total' => ['value' => $allTasks->count(), 'label' => 'All tasks', 'icon' => 'clipboard', 'tone' => 'bg-blue-50 text-blue-600'],
             'In Progress' => ['value' => $allTasks->where('status', 'in_progress')->count(), 'label' => 'Active work', 'icon' => 'layers', 'tone' => 'bg-cyan-50 text-cyan-600'],
@@ -174,6 +180,24 @@ class TaskListController extends Controller
         $activeCategory = $category;
         $categories = $allTasks->pluck('category')->filter()->unique()->values();
 
-        return view('tasks.index', compact('tasks', 'stats', 'page', 'activeStatus', 'activePriority', 'activeCategory', 'categories', 'view'));
+        return view('tasks.index', compact('tasks', 'allTasks', 'stats', 'page', 'activeStatus', 'activePriority', 'activeCategory', 'activeSort', 'categories', 'view'));
+    }
+
+    private function applyTaskSort($query, string $sort): void
+    {
+        match ($sort) {
+            'due_soon' => $query->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('due_date')
+                ->orderByDesc('is_pinned'),
+            'priority' => $query->orderByDesc('is_pinned')
+                ->orderByRaw("CASE priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
+                ->orderBy('due_date'),
+            'newest' => $query->orderByDesc('created_at')->orderByDesc('id'),
+            'title' => $query->orderBy('title'),
+            default => $query->orderByDesc('is_pinned')
+                ->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('due_date')
+                ->orderByDesc('created_at'),
+        };
     }
 }

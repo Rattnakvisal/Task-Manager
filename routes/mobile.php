@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\MobileAuthController;
 use App\Http\Controllers\Api\MobileDeviceTokenController;
 use App\Http\Controllers\Api\MobileOnboardingController;
+use App\Http\Controllers\Api\MobilePasswordResetController;
 use App\Http\Controllers\Api\MobileProfileController;
 use App\Http\Controllers\Api\TaskAlertController;
 use App\Http\Controllers\Api\TaskApiController;
@@ -29,13 +30,20 @@ Route::prefix('mobile')->group(function () {
 
     Route::post('/login', [MobileAuthController::class, 'login'])->middleware('throttle:5,1');
     Route::post('/register', [MobileAuthController::class, 'register'])->middleware('throttle:5,1');
+    Route::post('/forgot-password/send-otp', [MobilePasswordResetController::class, 'sendOtp'])->middleware('throttle:10,1,mob-pw-reset-send');
+    Route::post('/forgot-password/verify-otp', [MobilePasswordResetController::class, 'verifyOtp'])->middleware('throttle:15,1,mob-pw-reset-verify');
+    Route::post('/forgot-password/reset', [MobilePasswordResetController::class, 'resetPassword'])->middleware('throttle:10,1,mob-pw-reset-submit');
 
     Route::middleware(['auth:sanctum', 'throttle:120,1'])->group(function () {
         Route::get('/me', [MobileAuthController::class, 'me']);
         Route::get('/onboarding', [MobileOnboardingController::class, 'show']);
         Route::post('/onboarding', [MobileOnboardingController::class, 'store'])->middleware('throttle:30,1');
         Route::get('/profile', [MobileProfileController::class, 'show']);
-        Route::patch('/profile', [MobileProfileController::class, 'update'])->middleware('throttle:30,1');
+        Route::post('/profile/otp/send', [MobileProfileController::class, 'sendOtp'])->middleware('throttle:10,1,mob-profile-otp-send');
+        Route::post('/profile/otp/verify', [MobileProfileController::class, 'verifyOtp'])->middleware('throttle:15,1,mob-profile-otp-verify');
+        Route::patch('/profile', [MobileProfileController::class, 'update'])->middleware('throttle:30,1,mob-profile-update');
+        Route::patch('/profile/email', [MobileProfileController::class, 'updateEmail'])->middleware('throttle:10,1,mob-profile-email');
+        Route::patch('/profile/password', [MobileProfileController::class, 'updatePassword'])->middleware('throttle:10,1,mob-profile-password');
         Route::post('/profile/avatar', [MobileProfileController::class, 'uploadAvatar'])->middleware('throttle:30,1');
         Route::delete('/profile/avatar', [MobileProfileController::class, 'removeAvatar'])->middleware('throttle:30,1');
         Route::post('/logout', [MobileAuthController::class, 'logout']);

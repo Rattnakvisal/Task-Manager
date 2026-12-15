@@ -68,12 +68,13 @@ extension _TaskDetailHero on _TaskDetailScreenState {
                         spacing: 7,
                         runSpacing: 7,
                         children: [
-                          // Interactive Priority Badge (tap to quick change)
-                          InkWell(
-                            onTap: busy
-                                ? null
-                                : () => _showPriorityPicker(current),
-                            borderRadius: BorderRadius.circular(999),
+                          // Interactive Priority Badge (tap to open dropdown)
+                          Builder(
+                            builder: (anchorCtx) => InkWell(
+                              onTap: busy
+                                  ? null
+                                  : () => _showPriorityPicker(anchorCtx, current),
+                              borderRadius: BorderRadius.circular(999),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -120,40 +121,56 @@ extension _TaskDetailHero on _TaskDetailScreenState {
                                 ],
                               ),
                             ),
+                            ),
                           ),
                           if (catName.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: wm.categoryBg(catName),
+                            Builder(
+                              builder: (anchorCtx) => InkWell(
+                                onTap: busy
+                                    ? null
+                                    : () =>
+                                          _showCategoryPicker(anchorCtx, current),
                                 borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    categoryIcon(catName),
-                                    size: 12.5,
-                                    color: wm.categoryFg(catName),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      catName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: wm.categoryFg(catName),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: wm.categoryBg(catName),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      categoryIcon(catName),
+                                      size: 12.5,
+                                      color: wm.categoryFg(catName),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        catName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: wm.categoryFg(catName),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(width: 3),
+                                    Icon(
+                                      CupertinoIcons.chevron_down,
+                                      size: 9.5,
+                                      color: wm.categoryFg(catName),
+                                    ),
+                                  ],
+                                ),
                               ),
+                            ),
                             ),
                           if (current.isPinned)
                             _HeroBadgeChip(
@@ -237,16 +254,48 @@ extension _TaskDetailHero on _TaskDetailScreenState {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SelectableText(
-                      current.title,
-                      style: TextStyle(
-                        fontSize: 22.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.55,
-                        height: 1.24,
-                        decoration: isDone ? TextDecoration.lineThrough : null,
-                        color: isDone ? wm.textFaint : wm.textPrimary,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: SelectableText(
+                            current.title,
+                            style: TextStyle(
+                              fontSize: 22.5,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.55,
+                              height: 1.24,
+                              decoration: isDone
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                              color: isDone ? wm.textFaint : wm.textPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Tooltip(
+                          message: 'Rename title',
+                          child: InkWell(
+                            onTap: busy
+                                ? null
+                                : () => _showRenameDialog(current),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: wm.bgSubtle,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: wm.border),
+                              ),
+                              child: Icon(
+                                CupertinoIcons.pencil,
+                                size: 14,
+                                color: wm.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Wrap(

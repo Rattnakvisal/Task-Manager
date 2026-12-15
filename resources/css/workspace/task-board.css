@@ -1,7 +1,7 @@
-/* Kanban & Drag-and-Drop styles */
+/* Kanban, Task Cards & Quick-Add Composer Styles */
 .kanban-board {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
     gap: 1.25rem;
     align-items: start;
 }
@@ -13,38 +13,91 @@
     }
     .kanban-col {
         min-height: auto;
-        padding: 0.875rem;
+        padding: 0.9rem;
     }
 }
 
 .kanban-col {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 1.25rem;
+    position: relative;
+    overflow: visible;
+    background: linear-gradient(180deg, rgba(248, 250, 252, 0.95) 0%, rgba(241, 245, 249, 0.72) 100%);
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 1.35rem;
     padding: 1rem;
-    min-height: 520px;
-    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    min-height: 540px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.kanban-col::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 1.15rem;
+    right: 1.15rem;
+    height: 3px;
+    border-radius: 0 0 999px 999px;
+    opacity: 0.85;
+}
+
+.kanban-col[data-status-col='pending']::before {
+    background: linear-gradient(90deg, #f59e0b, #fbbf24);
+}
+
+.kanban-col[data-status-col='in_progress']::before {
+    background: linear-gradient(90deg, #3b82f6, #6366f1);
+}
+
+.kanban-col[data-status-col='completed']::before {
+    background: linear-gradient(90deg, #10b981, #34d399);
 }
 
 .dark .kanban-col {
-    background: #0f172a;
-    border-color: #1e293b;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.7) 100%);
+    border-color: rgba(30, 41, 59, 0.95);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .kanban-col.drag-over {
-    background-color: #eff6ff !important;
-    border-color: #3b82f6 !important;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    background: rgba(239, 246, 255, 0.92) !important;
+    border-color: #6366f1 !important;
+    box-shadow: 0 0 0 3.5px rgba(99, 102, 241, 0.16), 0 16px 32px -16px rgba(79, 70, 229, 0.2);
 }
 
 .dark .kanban-col.drag-over {
-    background-color: rgba(30, 58, 138, 0.3) !important;
-    border-color: #60a5fa !important;
+    background: rgba(30, 58, 138, 0.28) !important;
+    border-color: #818cf8 !important;
 }
 
 .task-card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
+    position: relative;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.22s ease,
+        opacity 0.2s ease,
+        border-color 0.2s ease;
     cursor: grab;
+}
+
+.task-card:hover {
+    transform: translateY(-2px);
+    box-shadow:
+        0 14px 30px -14px rgba(15, 23, 42, 0.14),
+        0 4px 10px -4px rgba(15, 23, 42, 0.06);
+}
+
+.dark .task-card:hover {
+    box-shadow:
+        0 16px 34px -14px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(99, 102, 241, 0.22);
+}
+
+.task-card.is-pinned-card {
+    border-color: rgba(251, 191, 36, 0.55);
+    box-shadow: 0 6px 20px -10px rgba(245, 158, 11, 0.18);
+}
+
+.dark .task-card.is-pinned-card {
+    border-color: rgba(245, 158, 11, 0.38);
 }
 
 .task-card:active {
@@ -53,23 +106,25 @@
 
 .task-card.is-dragging {
     opacity: 0.45;
-    transform: scale(0.97) rotate(1deg);
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    transform: scale(0.97) rotate(1.2deg);
+    box-shadow: 0 18px 35px -10px rgba(15, 23, 42, 0.22);
 }
 
 .task-completed-text {
     text-decoration: line-through;
-    opacity: 0.65;
+    opacity: 0.6;
 }
 
-/* Quick Add Task Bar */
+/* Quick Add Task Composer Bar */
 .quick-add-bar {
-    transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    transition: box-shadow 0.22s ease, border-color 0.22s ease, transform 0.22s ease;
 }
 
 .quick-add-bar:focus-within {
-    border-color: #3b82f6;
-    box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.12), 0 0 0 3px rgba(59, 130, 246, 0.15);
+    border-color: #6366f1;
+    box-shadow:
+        0 14px 32px -10px rgba(79, 70, 229, 0.16),
+        0 0 0 3.5px rgba(99, 102, 241, 0.14);
     transform: translateY(-1px);
 }
 

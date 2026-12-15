@@ -1,9 +1,11 @@
 <?php
 
+use App\Mail\OtpVerificationMail;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\PersonalAccessToken;
 
 uses(RefreshDatabase::class);
@@ -13,18 +15,43 @@ function mobileToken(User $user): string
     return $user->createToken('Android test', ['*'], now()->addDays(30))->plainTextToken;
 }
 
+function mobileProfileOtpToken(mixed $testCase, string $bearerToken): string
+{
+    Mail::fake();
+    $testCase->travel(61)->seconds();
+    $testCase->withToken($bearerToken)->postJson('/api/mobile/profile/otp/send', [
+        'purpose' => 'profile_update',
+    ])->assertOk();
+
+    $code = null;
+    Mail::assertSent(OtpVerificationMail::class, function (OtpVerificationMail $mail) use (&$code) {
+        $code = $mail->otpCode;
+
+        return true;
+    });
+
+    return (string) $testCase->withToken($bearerToken)->postJson('/api/mobile/profile/otp/verify', [
+        'purpose' => 'profile_update',
+        'otp' => $code,
+    ])->assertOk()->json('verification_token');
+}
+
 it('requires authentication to update a mobile profile', function () {
     $this->patchJson('/api/mobile/profile', ['name' => 'New Name'])->assertUnauthorized();
 });
 
-it('updates only the signed-in mobile users name', function () {
+it('updates only the signed-in mobile users name when otp is verified', function () {
     $user = User::factory()->create();
     $other = User::factory()->create();
-    $this->withToken(mobileToken($user))->patchJson('/api/mobile/profile', [
+    $token = mobileToken($user);
+    $otpToken = mobileProfileOtpToken($this, $token);
+
+    $this->withToken($token)->patchJson('/api/mobile/profile', [
         'id' => $other->id,
         'name' => '  Updated Name  ',
         'email' => 'changed@example.com',
         'password' => 'changed',
+        'otp_verification_token' => $otpToken,
     ])->assertOk()->assertJsonPath('user.id', $user->id)
         ->assertJsonPath('user.name', 'Updated Name')
         ->assertJsonPath('user.email', $user->email)
@@ -34,12 +61,13 @@ it('updates only the signed-in mobile users name', function () {
     expect($other->fresh()->name)->toBe($other->name);
 });
 
-it('validates the mobile profile name before saving', function () {
+it('validates the mobile profile name and otp token before saving', function () {
     $user = User::factory()->create();
-    $this->withToken(mobileToken($user))->patchJson('/api/mobile/profile', ['name' => '   '])
-        ->assertUnprocessable()->assertJsonValidationErrors('name');
+    $token = mobileToken($user);
+    $this->withToken($token)->patchJson('/api/mobile/profile', ['name' => '   '])
+        ->assertUnprocessable()->assertJsonValidationErrors(['name', 'otp_verification_token']);
     $this->patchJson('/api/mobile/profile', ['name' => str_repeat('x', 101)])
-        ->assertUnprocessable()->assertJsonValidationErrors('name');
+        ->assertUnprocessable()->assertJsonValidationErrors(['name', 'otp_verification_token']);
     expect($user->fresh()->name)->toBe($user->name);
 });
 
@@ -108,6 +136,7 @@ it('completes mobile workspace onboarding and updates extended user profile fiel
         'name' => 'Sok Dara Updated',
         'city' => 'Siem Reap',
         'skills' => 'Flutter, PostgreSQL',
+        'otp_verification_token' => mobileProfileOtpToken($this, $token),
     ])->assertOk()
         ->assertJsonPath('user.name', 'Sok Dara Updated')
         ->assertJsonPath('user.profile.city', 'Siem Reap')

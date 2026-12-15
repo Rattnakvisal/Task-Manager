@@ -1,6 +1,8 @@
 part of 'workspace_onboarding_screen.dart';
 
 extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
+  int _countFilled(List<bool> values) => values.where((v) => v).length;
+
   Widget _buildStepTwo() {
     final activeSkills = _parsedList(_skills.text)
         .map((s) => s.toLowerCase())
@@ -8,6 +10,24 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
     final activeInterests = _parsedList(_interests.text)
         .map((s) => s.toLowerCase())
         .toSet();
+
+    final workFilled = _countFilled([
+      (_workStatus ?? '').isNotEmpty,
+      _jobTitle.text.trim().isNotEmpty,
+      _company.text.trim().isNotEmpty,
+      _industry.text.trim().isNotEmpty,
+    ]);
+    final studyFilled = _countFilled([
+      (_studyStatus ?? '').isNotEmpty,
+      (_educationLevel ?? '').isNotEmpty,
+      _institution.text.trim().isNotEmpty,
+      _fieldOfStudy.text.trim().isNotEmpty,
+    ]);
+    final otherFilled = _countFilled([
+      activeSkills.isNotEmpty,
+      activeInterests.isNotEmpty,
+      _website.text.trim().isNotEmpty,
+    ]);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -19,8 +39,8 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
             'តើអ្វីដែលពិពណ៌នាអំពីជីវិតប្រចាំថ្ងៃរបស់អ្នក?',
           ),
           subtitle: _t(
-            'Choose at least one area. You can update these details anytime from Profile.',
-            'ជ្រើសរើសយ៉ាងហោចណាស់មួយផ្នែក។ អ្នកអាចកែប្រែព័ត៌មានទាំងនេះគ្រប់ពេលក្នុង Profile។',
+            'Choose at least one area. Tap any card below to expand or collapse details.',
+            'ជ្រើសរើសយ៉ាងហោចណាស់មួយផ្នែក។ ចុចលើកាតខាងក្រោមដើម្បីបើក ឬបិទព័ត៌មានលម្អិត។',
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -45,13 +65,17 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                       : CupertinoIcons.sparkles,
                   title: option.displayLabel(khmer: _isKm),
                   subtitle: option.displaySubtitle(khmer: _isKm) ?? '',
-                  onTap: () => _updateView(() {
-                    if (_sections.contains(option.value)) {
-                      _sections.remove(option.value);
-                    } else {
-                      _sections.add(option.value);
-                    }
-                  }),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _updateView(() {
+                      if (_sections.contains(option.value)) {
+                        _sections.remove(option.value);
+                      } else {
+                        _sections.add(option.value);
+                        _expandedCards.add(option.value);
+                      }
+                    });
+                  },
                 ),
                 const SizedBox(height: 10),
               ],
@@ -60,9 +84,19 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
         ),
         if (_sections.contains('work')) ...[
           const SizedBox(height: 14),
-          _SectionCard(
+          _CollapsibleContextCard(
             eyebrow: _t('WORK CONTEXT', 'ព័ត៌មានការងារ'),
             title: _t('Work information', 'ព័ត៌មានការងារ'),
+            badgeText: workFilled > 0
+                ? '$workFilled / 4'
+                : _t('Optional', 'ស្រេចចិត្ត'),
+            highlighted: workFilled > 0,
+            expanded: _expandedCards.contains('work'),
+            onToggleExpand: () => _updateView(() {
+              if (!_expandedCards.remove('work')) {
+                _expandedCards.add('work');
+              }
+            }),
             child: Column(
               children: [
                 _LabeledField(
@@ -75,6 +109,7 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                     ),
                     isExpanded: true,
                     decoration: InputDecoration(
+                      prefixIcon: const Icon(CupertinoIcons.briefcase),
                       hintText: _t('Select work status', 'ជ្រើសរើសស្ថានភាព'),
                     ),
                     items: [
@@ -94,6 +129,7 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                   child: TextField(
                     controller: _jobTitle,
                     decoration: InputDecoration(
+                      prefixIcon: const Icon(CupertinoIcons.person_badge_plus),
                       hintText: _t(
                         'e.g. Software Developer',
                         'ឧ. Software Developer',
@@ -107,6 +143,7 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                   child: TextField(
                     controller: _company,
                     decoration: InputDecoration(
+                      prefixIcon: const Icon(CupertinoIcons.building_2_fill),
                       hintText: _t(
                         'Company or organization',
                         'ឈ្មោះក្រុមហ៊ុន ឬស្ថាប័ន',
@@ -120,6 +157,7 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                   child: TextField(
                     controller: _industry,
                     decoration: InputDecoration(
+                      prefixIcon: const Icon(CupertinoIcons.chart_bar),
                       hintText: _t(
                         'e.g. Technology & Finance',
                         'ឧ. បច្ចេកវិទ្យា និងហិរញ្ញវត្ថុ',
@@ -133,9 +171,19 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
         ],
         if (_sections.contains('study')) ...[
           const SizedBox(height: 14),
-          _SectionCard(
+          _CollapsibleContextCard(
             eyebrow: _t('STUDY CONTEXT', 'ព័ត៌មានការសិក្សា'),
             title: _t('Study information', 'ព័ត៌មានការសិក្សា'),
+            badgeText: studyFilled > 0
+                ? '$studyFilled / 4'
+                : _t('Optional', 'ស្រេចចិត្ត'),
+            highlighted: studyFilled > 0,
+            expanded: _expandedCards.contains('study'),
+            onToggleExpand: () => _updateView(() {
+              if (!_expandedCards.remove('study')) {
+                _expandedCards.add('study');
+              }
+            }),
             child: Column(
               children: [
                 _LabeledField(
@@ -148,6 +196,7 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                     ),
                     isExpanded: true,
                     decoration: InputDecoration(
+                      prefixIcon: const Icon(CupertinoIcons.book),
                       hintText: _t('Select study status', 'ជ្រើសរើសស្ថានភាព'),
                     ),
                     items: [
@@ -172,6 +221,7 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                     ),
                     isExpanded: true,
                     decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.school_outlined),
                       hintText: _t(
                         'Select education level',
                         'ជ្រើសរើសកម្រិតសិក្សា',
@@ -194,6 +244,7 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                   child: TextField(
                     controller: _institution,
                     decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.account_balance_outlined),
                       hintText: _t(
                         'University or training center',
                         'សាកលវិទ្យាល័យ ឬមជ្ឈមណ្ឌលបណ្តុះបណ្តាល',
@@ -207,6 +258,7 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                   child: TextField(
                     controller: _fieldOfStudy,
                     decoration: InputDecoration(
+                      prefixIcon: const Icon(CupertinoIcons.compass),
                       hintText: _t(
                         'e.g. Software Engineering / IT',
                         'ឧ. Software Engineering / IT',
@@ -220,9 +272,19 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
         ],
         if (_sections.contains('other')) ...[
           const SizedBox(height: 14),
-          _SectionCard(
+          _CollapsibleContextCard(
             eyebrow: _t('SKILLS & PORTFOLIO', 'ជំនាញ និងចំណាប់អារម្មណ៍'),
             title: _t('Skills and interests', 'ជំនាញ និងចំណាប់អារម្មណ៍'),
+            badgeText: otherFilled > 0
+                ? '$otherFilled / 3'
+                : _t('Optional', 'ស្រេចចិត្ត'),
+            highlighted: otherFilled > 0,
+            expanded: _expandedCards.contains('other'),
+            onToggleExpand: () => _updateView(() {
+              if (!_expandedCards.remove('other')) {
+                _expandedCards.add('other');
+              }
+            }),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -249,7 +311,10 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                       FilterChip(
                         label: Text(skill),
                         selected: activeSkills.contains(skill.toLowerCase()),
-                        onSelected: (_) => _toggleSuggestedTag(_skills, skill),
+                        onSelected: (_) {
+                          HapticFeedback.selectionClick();
+                          _toggleSuggestedTag(_skills, skill);
+                        },
                       ),
                   ],
                 ),
@@ -280,8 +345,10 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                         selected: activeInterests.contains(
                           interest.toLowerCase(),
                         ),
-                        onSelected: (_) =>
-                            _toggleSuggestedTag(_interests, interest),
+                        onSelected: (_) {
+                          HapticFeedback.selectionClick();
+                          _toggleSuggestedTag(_interests, interest);
+                        },
                       ),
                   ],
                 ),
@@ -292,6 +359,7 @@ extension _WorkspaceSetupBackground on _WorkspaceOnboardingScreenState {
                     controller: _website,
                     keyboardType: TextInputType.url,
                     decoration: const InputDecoration(
+                      prefixIcon: Icon(CupertinoIcons.link),
                       hintText: 'https://github.com/your-handle',
                     ),
                   ),

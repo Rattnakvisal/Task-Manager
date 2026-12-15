@@ -3,6 +3,7 @@
 @import './web-theme.css';
 @import './sweetalert.css';
 @import './workspace/forms.css';
+@import './workspace/dropdowns.css';
 @import './workspace/shell.css';
 @import './workspace/auth.css';
 @import './workspace/task-board.css';

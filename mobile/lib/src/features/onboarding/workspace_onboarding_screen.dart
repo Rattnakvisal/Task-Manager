@@ -6,6 +6,7 @@ import '../../app.dart';
 import '../../models/app_user.dart';
 import '../../services/api_exception.dart';
 import '../../state/app_state.dart';
+import '../../utils/app_strings.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/user_avatar.dart';
 
@@ -55,6 +56,7 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
   late final TextEditingController _otherNeeds;
 
   late Set<String> _sections;
+  final Set<String> _expandedCards = {'work', 'study', 'other'};
   String? _workStatus;
   String? _studyStatus;
   String? _educationLevel;
@@ -64,13 +66,14 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
   late Set<String> _assistanceAreas;
 
   int _step = 0;
+  int _stepDirection = 1;
   bool _saving = false;
   bool _signingOut = false;
   String? _error;
 
   bool get _isKm => widget.state.isKhmer;
 
-  String _t(String en, String km) => _isKm ? km : en;
+  String _t(String en, String km) => wmText(_isKm, en, km);
 
   @override
   void initState() {
@@ -309,6 +312,7 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
     }
     HapticFeedback.selectionClick();
     setState(() {
+      _stepDirection = next > _step ? 1 : -1;
       _step = next;
       _error = null;
     });
@@ -471,45 +475,80 @@ class _WorkspaceOnboardingScreenState extends State<WorkspaceOnboardingScreen> {
             backgroundColor: context.wm.bgPrimary,
             body: Column(
               children: [
+                _buildStickyTopHeader(completionPct: completionPct),
                 Expanded(
                   child: SingleChildScrollView(
                     controller: _scrollController,
+                    physics: const BouncingScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildHeroHeader(
-                          displayName: displayName,
-                          displayEmail: displayEmail,
-                          headlinePreview: headlinePreview,
-                          locationPreview: locationPreview,
-                          completionPct: completionPct,
-                        ),
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 680),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (_error != null)
-                                    _buildErrorBanner(_error!),
-                                  if (_step == 0) _buildStepOne(displayEmail),
-                                  if (_step == 1) _buildStepTwo(),
-                                  if (_step == 2)
-                                    _buildStepThree(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 680),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_step == 0) ...[
+                                _buildIdentityHeroBanner(
+                                  displayName: displayName,
+                                  displayEmail: displayEmail,
+                                  headlinePreview: headlinePreview,
+                                  locationPreview: locationPreview,
+                                  completionPct: completionPct,
+                                ),
+                                const SizedBox(height: 14),
+                              ],
+                              if (_error != null) _buildErrorBanner(_error!),
+                              AnimatedSwitcher(
+                                duration: motionDuration(context, 280),
+                                switchInCurve: Curves.easeOutCubic,
+                                switchOutCurve: Curves.easeInCubic,
+                                layoutBuilder: (current, previous) => Stack(
+                                  alignment: Alignment.topCenter,
+                                  children: [
+                                    for (final child in previous)
+                                      ExcludeSemantics(
+                                        child: IgnorePointer(child: child),
+                                      ),
+                                    ?current,
+                                  ],
+                                ),
+                                transitionBuilder: (child, animation) {
+                                  final isIncoming =
+                                      child.key == ValueKey<int>(_step);
+                                  final beginX = isIncoming
+                                      ? 0.06 * _stepDirection
+                                      : -0.04 * _stepDirection;
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                        begin: Offset(beginX, 0),
+                                        end: Offset.zero,
+                                      ).animate(animation),
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: KeyedSubtree(
+                                  key: ValueKey<int>(_step),
+                                  child: switch (_step) {
+                                    0 => _buildStepOne(displayEmail),
+                                    1 => _buildStepTwo(),
+                                    _ => _buildStepThree(
                                       displayName: displayName,
                                       displayEmail: displayEmail,
                                       headlinePreview: headlinePreview,
                                       locationPreview: locationPreview,
                                     ),
-                                ],
+                                  },
+                                ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

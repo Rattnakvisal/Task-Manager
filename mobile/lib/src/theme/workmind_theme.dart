@@ -601,6 +601,33 @@ class WorkMindTheme {
           side: BorderSide(color: wm.border),
         ),
       ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: wm.bgElevated,
+        surfaceTintColor: Colors.transparent,
+        elevation: 8,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: wm.border),
+        ),
+        textStyle: TextStyle(
+          color: wm.textPrimary,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      dropdownMenuTheme: DropdownMenuThemeData(
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(wm.bgElevated),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          elevation: const WidgetStatePropertyAll(8),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: wm.border),
+            ),
+          ),
+        ),
+      ),
       datePickerTheme: DatePickerThemeData(
         backgroundColor: wm.bgElevated,
         surfaceTintColor: Colors.transparent,

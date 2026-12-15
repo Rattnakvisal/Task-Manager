@@ -1,12 +1,38 @@
 part of 'workspace_onboarding_screen.dart';
 
 extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
+  IconData _learningIcon(String value) => switch (value) {
+    'technology' => CupertinoIcons.desktopcomputer,
+    'languages' => CupertinoIcons.chat_bubble_2,
+    'business' => CupertinoIcons.briefcase,
+    'design_creative' => CupertinoIcons.paintbrush,
+    'finance' => CupertinoIcons.money_dollar_circle,
+    'marketing_sales' => CupertinoIcons.graph_circle,
+    'leadership' => CupertinoIcons.person_2,
+    'health_wellness' => CupertinoIcons.heart,
+    'academic' => CupertinoIcons.book,
+    'life_skills' => CupertinoIcons.lightbulb,
+    _ => CupertinoIcons.sparkles,
+  };
+
+  IconData _assistIcon(String value) => switch (value) {
+    'learning' => CupertinoIcons.book_fill,
+    'work' => CupertinoIcons.briefcase_fill,
+    'personal' => CupertinoIcons.person_crop_circle,
+    'career' => CupertinoIcons.arrow_up_right_circle,
+    'technical' => CupertinoIcons.wrench_fill,
+    'writing_translation' => CupertinoIcons.pencil_outline,
+    'planning' => CupertinoIcons.calendar_today,
+    _ => CupertinoIcons.sparkles,
+  };
+
   Widget _buildStepThree({
     required String displayName,
     required String displayEmail,
     required String headlinePreview,
     required String locationPreview,
   }) {
+    final wm = context.wm;
     final parsedSkills = _parsedList(_skills.text);
     final parsedInterests = _parsedList(_interests.text);
     final selectedAreaLabels = _sections
@@ -40,9 +66,47 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
         .whereType<String>()
         .join(', ');
 
+    final occupationLabel =
+        WorkspaceProfileOptions.labelFor(
+          WorkspaceProfileOptions.occupations,
+          _occupation,
+          khmer: _isKm,
+        ) ??
+        _occupation;
+    final experienceLabel =
+        WorkspaceProfileOptions.labelFor(
+          WorkspaceProfileOptions.experienceLevels,
+          _experienceLevel,
+          khmer: _isKm,
+        ) ??
+        _experienceLevel;
+
+    final expMeta = {
+      'beginner': (
+        CupertinoIcons.sparkles,
+        _t('Guided steps', 'ណែនាំជាជំហាន'),
+      ),
+      'intermediate': (
+        CupertinoIcons.rocket_fill,
+        _t('Balanced tips', 'តុល្យភាពល្អ'),
+      ),
+      'advanced': (
+        CupertinoIcons.bolt_fill,
+        _t('Fast & concise', 'រហ័ស និងស៊ីជម្រៅ'),
+      ),
+    };
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _NovaPreviewCard(
+          displayName: displayName,
+          occupationLabel: occupationLabel,
+          experienceLabel: experienceLabel,
+          assistanceLabels: assistanceLabels,
+          isKm: _isKm,
+        ),
+        const SizedBox(height: 14),
         _SectionCard(
           eyebrow: _t('STEP 3 OF 3', 'ជំហាន ៣ នៃ ៣'),
           title: _t('Personalize Nova', 'កំណត់ Nova សម្រាប់អ្នក'),
@@ -62,6 +126,9 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
                     _occupation,
                   ),
                   isExpanded: true,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(CupertinoIcons.person_crop_square),
+                  ),
                   items: [
                     for (final opt in WorkspaceProfileOptions.occupations)
                       DropdownMenuItem(
@@ -74,14 +141,14 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
                   },
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Text(
                 _t('EXPERIENCE LEVEL *', 'កម្រិតបទពិសោធន៍ *'),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
-                  color: context.wm.textSecondary,
+                  color: wm.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -94,22 +161,71 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
                   ) ...[
                     if (i > 0) const SizedBox(width: 8),
                     Expanded(
-                      child: ChoiceChip(
-                        label: SizedBox(
-                          width: double.infinity,
-                          child: Text(
-                            WorkspaceProfileOptions.experienceLevels[i]
-                                .displayLabel(khmer: _isKm),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                        selected:
-                            _experienceLevel ==
-                            WorkspaceProfileOptions.experienceLevels[i].value,
-                        onSelected: (_) => _updateView(
-                          () => _experienceLevel =
-                              WorkspaceProfileOptions.experienceLevels[i].value,
-                        ),
+                      child: Builder(
+                        builder: (context) {
+                          final opt =
+                              WorkspaceProfileOptions.experienceLevels[i];
+                          final selected = _experienceLevel == opt.value;
+                          final meta = expMeta[opt.value]!;
+                          return InkWell(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              _updateView(() => _experienceLevel = opt.value);
+                            },
+                            borderRadius: BorderRadius.circular(14),
+                            child: AnimatedContainer(
+                              duration: motionDuration(context, 180),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected ? wm.brandSoftBg : wm.bgSubtle,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: selected ? wm.brand : wm.border,
+                                  width: selected ? 1.5 : 1.0,
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    meta.$1,
+                                    size: 16,
+                                    color: selected
+                                        ? wm.brandForeground
+                                        : wm.textMuted,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    opt.displayLabel(khmer: _isKm),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: selected
+                                          ? wm.brandForeground
+                                          : wm.textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    meta.$2,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      color: wm.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -122,7 +238,7 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
-                  color: context.wm.textSecondary,
+                  color: wm.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -132,15 +248,25 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
                 children: [
                   for (final opt in WorkspaceProfileOptions.learningInterests)
                     FilterChip(
+                      avatar: Icon(
+                        _learningIcon(opt.value),
+                        size: 14,
+                        color: _learningInterests.contains(opt.value)
+                            ? wm.brandForeground
+                            : wm.textMuted,
+                      ),
                       label: Text(opt.displayLabel(khmer: _isKm)),
                       selected: _learningInterests.contains(opt.value),
-                      onSelected: (selected) => _updateView(() {
-                        if (selected) {
-                          _learningInterests.add(opt.value);
-                        } else {
-                          _learningInterests.remove(opt.value);
-                        }
-                      }),
+                      onSelected: (selected) {
+                        HapticFeedback.selectionClick();
+                        _updateView(() {
+                          if (selected) {
+                            _learningInterests.add(opt.value);
+                          } else {
+                            _learningInterests.remove(opt.value);
+                          }
+                        });
+                      },
                     ),
                 ],
               ),
@@ -154,7 +280,7 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.7,
-                  color: context.wm.textSecondary,
+                  color: wm.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -164,15 +290,25 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
                 children: [
                   for (final opt in WorkspaceProfileOptions.assistanceAreas)
                     FilterChip(
+                      avatar: Icon(
+                        _assistIcon(opt.value),
+                        size: 14,
+                        color: _assistanceAreas.contains(opt.value)
+                            ? wm.brandForeground
+                            : wm.textMuted,
+                      ),
                       label: Text(opt.displayLabel(khmer: _isKm)),
                       selected: _assistanceAreas.contains(opt.value),
-                      onSelected: (selected) => _updateView(() {
-                        if (selected) {
-                          _assistanceAreas.add(opt.value);
-                        } else {
-                          _assistanceAreas.remove(opt.value);
-                        }
-                      }),
+                      onSelected: (selected) {
+                        HapticFeedback.selectionClick();
+                        _updateView(() {
+                          if (selected) {
+                            _assistanceAreas.add(opt.value);
+                          } else {
+                            _assistanceAreas.remove(opt.value);
+                          }
+                        });
+                      },
                     ),
                 ],
               ),
@@ -268,8 +404,7 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
                 ),
               _SummaryRow(
                 label: _t('Main role', 'តួនាទីសំខាន់'),
-                value:
-                    '${WorkspaceProfileOptions.labelFor(WorkspaceProfileOptions.occupations, _occupation, khmer: _isKm) ?? _occupation} · ${WorkspaceProfileOptions.labelFor(WorkspaceProfileOptions.experienceLevels, _experienceLevel, khmer: _isKm) ?? _experienceLevel}',
+                value: '$occupationLabel · $experienceLabel',
               ),
               if (_sections.contains('other') && parsedSkills.isNotEmpty)
                 _SummaryRow(
@@ -298,16 +433,16 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: context.wm.successBg,
+            color: wm.successBg,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: context.wm.successBorder),
+            border: Border.all(color: wm.successBorder),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(
                 CupertinoIcons.lock_shield_fill,
-                color: context.wm.successFg,
+                color: wm.successFg,
                 size: 18,
               ),
               const SizedBox(width: 10),
@@ -319,7 +454,7 @@ extension _WorkspaceSetupPreferences on _WorkspaceOnboardingScreenState {
                   ),
                   style: TextStyle(
                     fontSize: 12,
-                    color: context.wm.successFg,
+                    color: wm.successFg,
                     height: 1.4,
                     fontWeight: FontWeight.w500,
                   ),

@@ -4,9 +4,11 @@ class _AuthSegmentedSelector extends StatelessWidget {
   const _AuthSegmentedSelector({
     required this.isRegister,
     required this.onChanged,
+    this.isKm = false,
   });
 
   final bool isRegister;
+  final bool isKm;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -64,7 +66,7 @@ class _AuthSegmentedSelector extends StatelessWidget {
                                 ? wm.brandForeground
                                 : wm.textMuted,
                           ),
-                          child: const Text('Sign In'),
+                          child: Text(isKm ? 'ចូលគណនី' : 'Sign In'),
                         ),
                       ),
                     ),
@@ -88,7 +90,7 @@ class _AuthSegmentedSelector extends StatelessWidget {
                                 ? wm.brandForeground
                                 : wm.textMuted,
                           ),
-                          child: const Text('Create Account'),
+                          child: Text(isKm ? 'បង្កើតគណនី' : 'Create Account'),
                         ),
                       ),
                     ),
@@ -104,8 +106,8 @@ class _AuthSegmentedSelector extends StatelessWidget {
 }
 
 // Live Password Strength Meter
-class _PasswordStrengthMeter extends StatelessWidget {
-  const _PasswordStrengthMeter({required this.password});
+class PasswordStrengthMeter extends StatelessWidget {
+  const PasswordStrengthMeter({super.key, required this.password});
   final String password;
 
   @override

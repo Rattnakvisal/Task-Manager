@@ -11,6 +11,7 @@ import '../../widgets/profile_photo_sheet.dart';
 import '../../widgets/sweet_alert.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/workspace_page_header.dart';
+import 'account_security_page.dart';
 import 'edit_profile_page.dart';
 import '../notifications/notifications_page.dart';
 import '../nova/nova_ai_sheet.dart';
@@ -128,6 +129,14 @@ class _ProfileViewState extends State<ProfileView> {
     );
   }
 
+  Future<void> _openAccountSecurity() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AccountSecurityPage(state: state),
+      ),
+    );
+  }
+
   Future<void> _showDataSession() => showWorkMindModalCard<void>(
     context,
     barrierLabel: _t('Data & Session', 'ទិន្នន័យ និង Session'),
@@ -201,6 +210,7 @@ class _ProfileViewState extends State<ProfileView> {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (routeContext) => OnboardingScreen(
+          state: state,
           onGetStarted: () => Navigator.of(routeContext).pop(),
           onSignIn: () => Navigator.of(routeContext).pop(),
         ),
@@ -416,6 +426,12 @@ class _ProfileViewState extends State<ProfileView> {
                   icon: CupertinoIcons.lock,
                   title: _t('Edit profile', 'កែប្រែឈ្មោះគណនី'),
                   onTap: _editProfile,
+                ),
+                _MinimalMenuRowData(
+                  rowKey: const ValueKey('profile-account-security'),
+                  icon: CupertinoIcons.lock_shield,
+                  title: _t('Email & password', 'អ៊ីមែល និងពាក្យសម្ងាត់'),
+                  onTap: _openAccountSecurity,
                 ),
                 _MinimalMenuRowData(
                   icon: CupertinoIcons.bell,

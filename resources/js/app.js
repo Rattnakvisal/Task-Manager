@@ -1,9 +1,11 @@
 import { escapeHtml } from './shared/html';
+import { initCustomDropdowns, bindCustomDropdownGlobals } from './shared/custom-dropdown';
 import { parseClientNlp } from './features/tasks/parse-task-input';
 import { initFocusWorkspace } from './features/focus/focus-workspace';
 import { renderNovaMessage } from './features/nova/render-message';
 import { initProfile } from './features/profile/profile';
 import { initOnboarding } from './features/onboarding/onboarding';
+import { initForgotPasswordOtp } from './features/auth/otp';
 import { i18n } from './localization';
 import lottie from 'lottie-web/build/player/lottie_light';
 import Swal from 'sweetalert2';
@@ -271,6 +273,8 @@ window.showFormValidationError = showFormValidationError;
 // Initialize language and SweetAlert alerts on DOM ready
 document.addEventListener('DOMContentLoaded', () => {
     applyLanguage(currentLang);
+    bindCustomDropdownGlobals();
+    initCustomDropdowns(document);
 
     const pageSkeleton = document.getElementById('page-loading-skeleton');
     if (pageSkeleton) {
@@ -955,17 +959,74 @@ function handleDragLeave(e) {
     }
 }
 
+function syncKanbanPlaceholders() {
+    const emptyHints = {
+        pending: currentLang === 'km' ? 'មិនមានកិច្ចការមិនទាន់ធ្វើទេ។ ទាញកាតមកទីនេះ!' : 'No pending tasks. Drag cards here!',
+        in_progress: currentLang === 'km' ? 'មិនមានកិច្ចការកំពុងដំណើរការទេ។' : 'No active tasks in progress.',
+        completed: currentLang === 'km' ? 'ទម្លាក់កាតដែលបានបញ្ចប់នៅទីនេះ!' : 'Drop completed cards here!',
+    };
+    document.querySelectorAll('.kanban-col').forEach((col) => {
+        const status = col.dataset.statusCol;
+        const cardsWrap = col.querySelector('[data-col-cards]');
+        if (!cardsWrap) return;
+        const cardCount = cardsWrap.querySelectorAll('.task-card').length;
+        const existingPlaceholder = cardsWrap.querySelector('.empty-drop-placeholder');
+        if (cardCount > 0 && existingPlaceholder) {
+            existingPlaceholder.remove();
+        } else if (cardCount === 0 && !existingPlaceholder) {
+            const ph = document.createElement('div');
+            ph.className = 'empty-drop-placeholder flex h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200/90 bg-white/50 p-4 text-center text-xs text-slate-400 dark:border-slate-800 dark:bg-slate-900/40';
+            ph.innerHTML = `<span>${escapeHtml(emptyHints[status] || 'Drop tasks here')}</span>`;
+            cardsWrap.appendChild(ph);
+        }
+    });
+}
+
+function syncCardVisualStatus(cardEl, newStatus) {
+    if (!cardEl) return;
+    const taskId = cardEl.dataset.taskId;
+    const isCompleted = newStatus === 'completed';
+    cardEl.dataset.taskStatus = newStatus;
+    cardEl.classList.toggle('opacity-85', isCompleted);
+
+    const cardTitle = cardEl.querySelector(`#card-title-${taskId}`);
+    cardTitle?.classList.toggle('task-completed-text', isCompleted);
+
+    const checkBtn = cardEl.querySelector(`.card-complete-checkbox[data-toggle-complete-id="${taskId}"]`);
+    if (checkBtn) {
+        checkBtn.className = `card-complete-checkbox flex h-6 w-6 items-center justify-center rounded-lg border transition ${
+            isCompleted
+                ? 'border-emerald-500 bg-emerald-500 text-white shadow-sm shadow-emerald-500/25'
+                : 'border-slate-300 bg-white hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800'
+        }`;
+        checkBtn.innerHTML = isCompleted
+            ? '<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+            : '';
+    }
+}
+
 async function handleDrop(e) {
     e.preventDefault();
     this.classList.remove('drag-over');
 
     if (!draggedCard || savingKanbanMove) return;
 
-    const taskId = draggedCard.dataset.taskId;
+    const cardToMove = draggedCard;
+    const taskId = cardToMove.dataset.taskId;
     const targetStatus = this.dataset.statusCol;
-    const previousStatus = draggedCard.dataset.taskStatus;
+    const previousStatus = cardToMove.dataset.taskStatus;
 
     if (targetStatus === previousStatus) return;
+
+    const sourceContainer = cardToMove.parentElement;
+    const targetContainer = this.querySelector('[data-col-cards]');
+    if (!targetContainer) return;
+
+    // Optimistic instant move
+    targetContainer.prepend(cardToMove);
+    syncCardVisualStatus(cardToMove, targetStatus);
+    updateColumnCounters();
+    syncKanbanPlaceholders();
 
     savingKanbanMove = true;
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
@@ -983,12 +1044,20 @@ async function handleDrop(e) {
         const result = await response.json();
         if (!result.success) throw new Error('Status update failed');
 
-        if (result.status === 'completed') playTaskChime();
-        window.sessionStorage.setItem('swal_toast_success', result.message);
-        window.location.reload();
+        if (result.status === 'completed') {
+            playTaskChime();
+            fireConfetti();
+        }
+        showToast('success', result.message || 'Task moved!');
     } catch {
-        savingKanbanMove = false;
+        // Rollback on failure
+        sourceContainer?.prepend(cardToMove);
+        syncCardVisualStatus(cardToMove, previousStatus);
+        updateColumnCounters();
+        syncKanbanPlaceholders();
         showToast('error', 'Could not move the task. Try again.');
+    } finally {
+        savingKanbanMove = false;
     }
 }
 
@@ -999,6 +1068,10 @@ function updateColumnCounters() {
         const counterEl = col.querySelector('.col-count');
         if (counterEl) {
             counterEl.textContent = count;
+        }
+        const statusPillCount = document.querySelector(`[data-status-pill-count="${status}"]`);
+        if (statusPillCount) {
+            statusPillCount.textContent = count;
         }
     });
 }
@@ -1049,6 +1122,67 @@ if (storedView) {
 // 6. 1-CLICK COMPLETE TOGGLE & PIN TOGGLE
 // ============================================================================
 document.addEventListener('click', async (e) => {
+        // 1. Quick Status Change from Card/List Dropdown Menu
+    const quickStatusBtn = e.target.closest('[data-quick-status-id]');
+    if (quickStatusBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeClickDropdowns();
+        const taskId = quickStatusBtn.dataset.quickStatusId;
+        const nextStatus = quickStatusBtn.dataset.quickStatusVal;
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        if (!taskId || !nextStatus) return;
+
+        try {
+            const res = await fetch(`/tasks/${taskId}/toggle-status`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken || '',
+                },
+                body: JSON.stringify({ status: nextStatus }),
+            });
+            const data = await res.json();
+            if (data.success) {
+                document.querySelectorAll(`.task-card[data-task-id="${taskId}"]`).forEach((cardEl) => {
+                    syncCardVisualStatus(cardEl, data.status);
+                    const targetCol = document.querySelector(`[data-status-col="${data.status}"] [data-col-cards]`);
+                    if (targetCol && cardEl.closest('.kanban-board')) {
+                        targetCol.prepend(cardEl);
+                    }
+                });
+                updateColumnCounters();
+                syncKanbanPlaceholders();
+
+                if (data.status === 'completed') {
+                    playTaskChime();
+                    fireConfetti();
+                }
+                showToast('success', data.message || 'Status updated');
+            }
+        } catch (_err) {
+            showToast('error', 'Could not update task status.');
+        }
+        return;
+    }
+
+    // Copy Task Link Action
+    const copyTaskLinkBtn = e.target.closest('[data-copy-task-url]');
+    if (copyTaskLinkBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeClickDropdowns();
+        const url = copyTaskLinkBtn.dataset.copyTaskUrl;
+        if (url && navigator.clipboard) {
+            navigator.clipboard.writeText(url).then(() => {
+                const dict = i18n[currentLang] || i18n.en;
+                showToast('success', dict.task_link_copied || 'Task link copied!');
+            }).catch(() => {});
+        }
+        return;
+    }
+
     // 1-Click Complete Toggle with SweetAlert confirmation & celebration
     const completeBtn = e.target.closest('[data-toggle-complete-id]');
     if (completeBtn) {
@@ -1138,30 +1272,26 @@ document.addEventListener('click', async (e) => {
             if (data.success) {
                 const isCompleted = data.status === 'completed';
 
-                // Update cards
-                const cardEl = document.getElementById(`task-card-${taskId}`);
-                if (cardEl) {
-                    cardEl.dataset.taskStatus = data.status;
-                    const cardTitle = cardEl.querySelector(`#card-title-${taskId}`);
-                    cardTitle?.classList.toggle('task-completed-text', isCompleted);
-
-                    // Move to completed/pending column if in Kanban
+                // Update all matching cards (Kanban + Grid)
+                document.querySelectorAll(`.task-card[data-task-id="${taskId}"]`).forEach((cardEl) => {
+                    syncCardVisualStatus(cardEl, data.status);
                     const targetCol = document.querySelector(`[data-status-col="${data.status}"] [data-col-cards]`);
                     if (targetCol && cardEl.closest('.kanban-board')) {
                         targetCol.prepend(cardEl);
-                        updateColumnCounters();
                     }
-                }
+                });
+                updateColumnCounters();
+                syncKanbanPlaceholders();
 
                 // Update list view row
                 const listRowEl = document.getElementById(`list-row-${taskId}`);
                 if (listRowEl) {
                     const rowTitle = listRowEl.querySelector(`#task-title-${taskId}`);
                     rowTitle?.classList.toggle('task-completed-text', isCompleted);
-                    const btn = listRowEl.querySelector('[data-toggle-complete-id]');
+                    const btn = listRowEl.querySelector('.list-complete-checkbox[data-toggle-complete-id]') || listRowEl.querySelector('[data-toggle-complete-id]');
                     if (btn) {
-                        btn.className = `flex h-5 w-5 items-center justify-center rounded-md border ${isCompleted ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 bg-white hover:border-slate-400 dark:border-slate-700 dark:bg-slate-800'}`;
-                        btn.innerHTML = isCompleted ? `<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>` : '';
+                        btn.className = `list-complete-checkbox flex h-5.5 w-5.5 items-center justify-center rounded-lg border transition ${isCompleted ? 'border-emerald-500 bg-emerald-500 text-white shadow-xs shadow-emerald-500/25' : 'border-slate-300 bg-white hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800'}`;
+                        btn.innerHTML = isCompleted ? `<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="20 6 9 17 4 12"/></svg>` : '';
                     }
                 }
 
@@ -1194,6 +1324,7 @@ document.addEventListener('click', async (e) => {
     if (pinBtn) {
         e.preventDefault();
         e.stopPropagation();
+        closeClickDropdowns();
         const taskId = pinBtn.dataset.togglePinId;
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
@@ -1208,14 +1339,36 @@ document.addEventListener('click', async (e) => {
             });
             const data = await res.json();
             if (data.success) {
-                pinBtn.classList.toggle('text-amber-500', data.is_pinned);
-                pinBtn.classList.toggle('text-slate-300', !data.is_pinned);
+                document.querySelectorAll(`[data-toggle-pin-id="${taskId}"]`).forEach((btn) => {
+                    btn.classList.toggle('text-amber-500', data.is_pinned);
+                    btn.classList.toggle('bg-amber-50', data.is_pinned);
+                    btn.classList.toggle('dark:bg-amber-950/40', data.is_pinned);
+                    btn.classList.toggle('text-slate-300', !data.is_pinned);
+                });
+                document.querySelectorAll(`.task-card[data-task-id="${taskId}"]`).forEach((cardEl) => {
+                    cardEl.classList.toggle('is-pinned-card', Boolean(data.is_pinned));
+                });
+                showToast('success', data.message || (data.is_pinned ? 'Task pinned to top!' : 'Task unpinned'));
             }
         } catch (_err) {
             // silent fail
         }
         return;
     }
+});
+
+// Instant client-side search filter on Tasks Board (zero-latency typing experience)
+const boardSearchInput = document.getElementById('board-search-input');
+boardSearchInput?.addEventListener('input', () => {
+    const query = boardSearchInput.value.trim().toLowerCase();
+    document.querySelectorAll('.task-card[data-task-id]').forEach((card) => {
+        const text = (card.dataset.searchText || card.textContent || '').toLowerCase();
+        card.classList.toggle('hidden', Boolean(query) && !text.includes(query));
+    });
+    document.querySelectorAll('#list-view-container > [id^="list-row-"]').forEach((row) => {
+        const text = (row.dataset.searchText || row.textContent || '').toLowerCase();
+        row.classList.toggle('hidden', Boolean(query) && !text.includes(query));
+    });
 });
 
 
@@ -1386,11 +1539,22 @@ document.addEventListener('change', async (e) => {
                 textSpan.classList.toggle('line-through', subtaskCheckbox.checked);
                 textSpan.classList.toggle('text-slate-400', subtaskCheckbox.checked);
             }
-            if (data && data.success && data.progress === 100 && data.total_count > 0 && subtaskCheckbox.checked) {
-                playTaskChime();
-                fireConfetti();
-                const dict = i18n[currentLang] || i18n.en;
-                showToast('success', dict.swal_all_subtasks_completed);
+            if (data && data.success) {
+                const compEl = document.getElementById(`card-completed-count-${taskId}`);
+                const totalEl = document.getElementById(`card-total-count-${taskId}`);
+                const pctEl = document.getElementById(`card-progress-text-${taskId}`);
+                const barEl = document.getElementById(`card-progress-bar-${taskId}`);
+                if (compEl && typeof data.completed_count === 'number') compEl.textContent = data.completed_count;
+                if (totalEl && typeof data.total_count === 'number') totalEl.textContent = data.total_count;
+                if (pctEl && typeof data.progress === 'number') pctEl.textContent = `${data.progress}%`;
+                if (barEl && typeof data.progress === 'number') barEl.style.width = `${data.progress}%`;
+
+                if (data.progress === 100 && data.total_count > 0 && subtaskCheckbox.checked) {
+                    playTaskChime();
+                    fireConfetti();
+                    const dict = i18n[currentLang] || i18n.en;
+                    showToast('success', dict.swal_all_subtasks_completed);
+                }
             }
         } catch (_err) {
             // silent fail
@@ -1428,6 +1592,13 @@ document.getElementById('create-add-subtask-btn')?.addEventListener('click', () 
     createSubtasks.push({ id: Date.now().toString(), title: val, completed: false });
     input.value = '';
     renderCreateSubtasks();
+});
+
+document.getElementById('create-new-subtask-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('create-add-subtask-btn')?.click();
+    }
 });
 
 // Edit Modal Subtasks State
@@ -1490,6 +1661,13 @@ document.getElementById('edit-add-subtask-btn')?.addEventListener('click', () =>
     editSubtasks.push({ id: Date.now().toString(), title: val, completed: false });
     input.value = '';
     renderEditSubtasks();
+});
+
+document.getElementById('edit-new-subtask-input')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('edit-add-subtask-btn')?.click();
+    }
 });
 
 
@@ -1786,6 +1964,8 @@ if (miniCalendar) {
 }
 
 initProfile({ getLanguage: () => currentLang });
+
+initForgotPasswordOtp(() => currentLang);
 
 initOnboarding({ getLanguage: () => currentLang, showToast });
 

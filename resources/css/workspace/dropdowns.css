@@ -1,0 +1,611 @@
+/* ==========================================================================
+   WorkMind Universal Custom Dropdown & Popover System
+   Applies polished, accessible glassmorphic UI to all <select> & [data-dropdown]
+   ========================================================================== */
+
+@keyframes wm-dropdown-enter-down {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.975);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes wm-dropdown-enter-up {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.975);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Hide native select visually while keeping it accessible to FormData & scripts */
+.wm-select-native {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+/* Hide legacy decorative icons/chevrons wrapped around enhanced selects */
+[data-wm-select-host] > .pointer-events-none {
+    display: none !important;
+}
+
+.wm-select {
+    position: relative;
+    display: inline-flex;
+    vertical-align: middle;
+    min-width: 0;
+}
+
+.wm-select--full {
+    display: flex;
+    width: 100%;
+}
+
+/* Standard Trigger Button */
+.wm-select-trigger {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.45rem 0.75rem 0.45rem 0.8rem;
+    border-radius: 0.75rem;
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+    color: #1e293b;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: left;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, transform 0.16s ease, color 0.18s ease;
+}
+
+.wm-select-trigger--sm {
+    min-height: 2.25rem;
+    padding: 0.35rem 0.65rem 0.35rem 0.7rem;
+    font-size: 0.75rem;
+}
+
+.wm-select-trigger--md {
+    min-height: 2.5rem;
+    font-size: 0.78rem;
+}
+
+.wm-select-trigger--lg {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 0.84rem;
+}
+
+.wm-select-trigger--xl {
+    min-height: 3rem;
+    padding: 0.6rem 0.95rem;
+    border-radius: 0.825rem;
+    font-size: 0.875rem;
+}
+
+.wm-select-trigger:hover:not(:disabled) {
+    border-color: #cbd5e1;
+    background: #ffffff;
+    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+}
+
+.wm-select-trigger:focus-visible,
+.wm-select-trigger[aria-expanded='true'] {
+    outline: none;
+    border-color: #6366f1;
+    background: #ffffff;
+    box-shadow: 0 0 0 3.5px rgba(99, 102, 241, 0.14), 0 6px 16px -6px rgba(79, 70, 229, 0.18);
+}
+
+.wm-select-trigger:active:not(:disabled) {
+    transform: scale(0.99);
+}
+
+.wm-select-trigger:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+html.dark .wm-select-trigger {
+    border-color: rgba(51, 65, 85, 0.9);
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.92) 100%);
+    color: #e2e8f0;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+html.dark .wm-select-trigger:hover:not(:disabled) {
+    border-color: #475569;
+    background: rgba(30, 41, 59, 0.98);
+}
+
+html.dark .wm-select-trigger:focus-visible,
+html.dark .wm-select-trigger[aria-expanded='true'] {
+    border-color: #818cf8;
+    background: #1e293b;
+    box-shadow: 0 0 0 3.5px rgba(129, 140, 248, 0.2), 0 8px 20px -6px rgba(0, 0, 0, 0.45);
+}
+
+/* Pill Variant (for Properties Card, Inline Status/Priority/Category Pills) */
+.wm-select-trigger--pill {
+    min-height: 1.875rem;
+    width: auto;
+    padding: 0.25rem 0.65rem 0.25rem 0.7rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    gap: 0.425rem;
+}
+
+.wm-select-trigger--pill[data-tone='amber'] {
+    background: rgba(254, 243, 199, 0.65);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #b45309;
+}
+.wm-select-trigger--pill[data-tone='blue'] {
+    background: rgba(219, 234, 254, 0.7);
+    border-color: rgba(96, 165, 250, 0.45);
+    color: #1d4ed8;
+}
+.wm-select-trigger--pill[data-tone='emerald'] {
+    background: rgba(209, 250, 229, 0.7);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #047857;
+}
+.wm-select-trigger--pill[data-tone='rose'] {
+    background: rgba(255, 228, 230, 0.7);
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #be123c;
+}
+.wm-select-trigger--pill[data-tone='indigo'],
+.wm-select-trigger--pill[data-tone='purple'] {
+    background: rgba(238, 242, 255, 0.8);
+    border-color: rgba(129, 140, 248, 0.42);
+    color: #4338ca;
+}
+.wm-select-trigger--pill[data-tone='pink'] {
+    background: rgba(252, 231, 243, 0.75);
+    border-color: rgba(244, 114, 182, 0.42);
+    color: #be185d;
+}
+.wm-select-trigger--pill[data-tone='sky'],
+.wm-select-trigger--pill[data-tone='teal'] {
+    background: rgba(224, 242, 254, 0.75);
+    border-color: rgba(56, 189, 248, 0.42);
+    color: #0369a1;
+}
+
+html.dark .wm-select-trigger--pill[data-tone='amber'] {
+    background: rgba(120, 53, 15, 0.35);
+    border-color: rgba(217, 119, 6, 0.45);
+    color: #fcd34d;
+}
+html.dark .wm-select-trigger--pill[data-tone='blue'] {
+    background: rgba(30, 58, 138, 0.42);
+    border-color: rgba(59, 130, 246, 0.45);
+    color: #93c5fd;
+}
+html.dark .wm-select-trigger--pill[data-tone='emerald'] {
+    background: rgba(6, 78, 59, 0.42);
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+}
+html.dark .wm-select-trigger--pill[data-tone='rose'] {
+    background: rgba(136, 19, 55, 0.42);
+    border-color: rgba(244, 63, 94, 0.45);
+    color: #fda4af;
+}
+html.dark .wm-select-trigger--pill[data-tone='indigo'],
+html.dark .wm-select-trigger--pill[data-tone='purple'] {
+    background: rgba(49, 46, 129, 0.42);
+    border-color: rgba(99, 102, 241, 0.45);
+    color: #c7d2fe;
+}
+html.dark .wm-select-trigger--pill[data-tone='pink'] {
+    background: rgba(131, 24, 67, 0.42);
+    border-color: rgba(236, 72, 153, 0.45);
+    color: #f9a8d4;
+}
+html.dark .wm-select-trigger--pill[data-tone='sky'],
+html.dark .wm-select-trigger--pill[data-tone='teal'] {
+    background: rgba(12, 74, 110, 0.42);
+    border-color: rgba(14, 165, 233, 0.45);
+    color: #7dd3fc;
+}
+
+/* Trigger Content & Chevron */
+.wm-select-value {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.wm-select-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wm-select-chevron {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex-shrink: 0;
+    opacity: 0.6;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.wm-select-trigger:hover .wm-select-chevron,
+.wm-select-trigger[aria-expanded='true'] .wm-select-chevron {
+    opacity: 0.95;
+}
+
+.wm-select-trigger[aria-expanded='true'] .wm-select-chevron {
+    transform: rotate(180deg);
+}
+
+/* Visual Dots & Mini Icon Badges inside Trigger and Options */
+.wm-opt-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+    box-shadow: 0 0 0 2.5px currentColor;
+    opacity: 0.95;
+}
+
+.wm-opt-dot--emerald { background-color: #10b981; box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.18); }
+.wm-opt-dot--amber   { background-color: #f59e0b; box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.2); }
+.wm-opt-dot--rose    { background-color: #f43f5e; box-shadow: 0 0 0 2.5px rgba(244, 63, 94, 0.2); }
+.wm-opt-dot--blue    { background-color: #3b82f6; box-shadow: 0 0 0 2.5px rgba(59, 130, 246, 0.2); }
+.wm-opt-dot--indigo  { background-color: #6366f1; box-shadow: 0 0 0 2.5px rgba(99, 102, 241, 0.2); }
+.wm-opt-dot--purple  { background-color: #a855f7; box-shadow: 0 0 0 2.5px rgba(168, 85, 247, 0.2); }
+.wm-opt-dot--pink    { background-color: #ec4899; box-shadow: 0 0 0 2.5px rgba(236, 72, 153, 0.2); }
+.wm-opt-dot--sky     { background-color: #0ea5e9; box-shadow: 0 0 0 2.5px rgba(14, 165, 233, 0.2); }
+.wm-opt-dot--teal    { background-color: #14b8a6; box-shadow: 0 0 0 2.5px rgba(20, 184, 166, 0.2); }
+.wm-opt-dot--slate   { background-color: #94a3b8; box-shadow: 0 0 0 2.5px rgba(148, 163, 184, 0.18); }
+
+.wm-opt-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 0.45rem;
+    flex-shrink: 0;
+}
+
+.wm-opt-badge svg {
+    width: 0.82rem;
+    height: 0.82rem;
+}
+
+.wm-opt-badge--indigo { background: rgba(99, 102, 241, 0.12); color: #4f46e5; }
+.wm-opt-badge--purple { background: rgba(168, 85, 247, 0.12); color: #7e22ce; }
+.wm-opt-badge--blue   { background: rgba(59, 130, 246, 0.12); color: #2563eb; }
+.wm-opt-badge--sky    { background: rgba(14, 165, 233, 0.12); color: #0284c7; }
+.wm-opt-badge--teal   { background: rgba(20, 184, 166, 0.12); color: #0d9488; }
+.wm-opt-badge--emerald{ background: rgba(16, 185, 129, 0.12); color: #059669; }
+.wm-opt-badge--amber  { background: rgba(245, 158, 11, 0.13); color: #d97706; }
+.wm-opt-badge--rose   { background: rgba(244, 63, 94, 0.12); color: #e11d48; }
+.wm-opt-badge--pink   { background: rgba(236, 72, 153, 0.12); color: #db2777; }
+.wm-opt-badge--slate  { background: rgba(148, 163, 184, 0.14); color: #64748b; }
+
+html.dark .wm-opt-badge--indigo { background: rgba(99, 102, 241, 0.22); color: #a5b4fc; }
+html.dark .wm-opt-badge--purple { background: rgba(168, 85, 247, 0.22); color: #d8b4fe; }
+html.dark .wm-opt-badge--blue   { background: rgba(59, 130, 246, 0.22); color: #93c5fd; }
+html.dark .wm-opt-badge--sky    { background: rgba(14, 165, 233, 0.22); color: #7dd3fc; }
+html.dark .wm-opt-badge--teal   { background: rgba(20, 184, 166, 0.22); color: #5eead4; }
+html.dark .wm-opt-badge--emerald{ background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+html.dark .wm-opt-badge--amber  { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+html.dark .wm-opt-badge--rose   { background: rgba(244, 63, 94, 0.22); color: #fda4af; }
+html.dark .wm-opt-badge--pink   { background: rgba(236, 72, 153, 0.22); color: #f9a8d4; }
+html.dark .wm-opt-badge--slate  { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }
+
+/* Floating Portal Menu */
+.wm-select-popover {
+    position: fixed;
+    z-index: 9990;
+    min-width: 11.5rem;
+    padding: 0.375rem;
+    border-radius: 1rem;
+    border: 1px solid rgba(226, 232, 240, 0.92);
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow:
+        0 22px 48px -12px rgba(15, 23, 42, 0.18),
+        0 6px 18px -6px rgba(15, 23, 42, 0.08),
+        0 0 0 1px rgba(15, 23, 42, 0.03);
+    transform-origin: top center;
+    animation: wm-dropdown-enter-down 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.wm-select-popover[data-placement='top'] {
+    transform-origin: bottom center;
+    animation: wm-dropdown-enter-up 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html.dark .wm-select-popover {
+    border-color: rgba(51, 65, 85, 0.9);
+    background: rgba(15, 23, 42, 0.96);
+    box-shadow:
+        0 24px 54px -12px rgba(0, 0, 0, 0.62),
+        0 8px 20px -6px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Search Filter inside Long Dropdowns */
+.wm-select-search-wrap {
+    padding: 0.2rem 0.2rem 0.4rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.75);
+}
+
+html.dark .wm-select-search-wrap {
+    border-bottom-color: rgba(51, 65, 85, 0.75);
+}
+
+.wm-select-search {
+    width: 100%;
+    height: 2.1rem;
+    padding: 0 0.65rem;
+    border-radius: 0.6rem;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    background: #f8fafc;
+    color: #0f172a;
+    font-size: 0.75rem;
+    font-weight: 500;
+    outline: none;
+}
+
+.wm-select-search:focus {
+    border-color: #6366f1;
+    background: #ffffff;
+    box-shadow: 0 0 0 2.5px rgba(99, 102, 241, 0.14);
+}
+
+html.dark .wm-select-search {
+    border-color: rgba(51, 65, 85, 0.9);
+    background: rgba(30, 41, 59, 0.85);
+    color: #f1f5f9;
+}
+
+html.dark .wm-select-search:focus {
+    border-color: #818cf8;
+    background: #1e293b;
+}
+
+.wm-select-list {
+    max-height: 16.5rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+}
+
+.wm-select-list::-webkit-scrollbar {
+    width: 5px;
+}
+
+.wm-select-list::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.4);
+    border-radius: 9999px;
+}
+
+/* Option Item */
+.wm-select-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.48rem 0.65rem;
+    border-radius: 0.65rem;
+    border: none;
+    background: transparent;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.13s ease, color 0.13s ease, transform 0.12s ease;
+}
+
+.wm-select-option:hover,
+.wm-select-option.is-highlighted {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.wm-select-option.is-selected {
+    background: rgba(79, 70, 229, 0.08);
+    color: #4338ca;
+    font-weight: 700;
+}
+
+.wm-select-option.is-selected:hover,
+.wm-select-option.is-selected.is-highlighted {
+    background: rgba(79, 70, 229, 0.13);
+}
+
+.wm-select-option:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+html.dark .wm-select-option {
+    color: #cbd5e1;
+}
+
+html.dark .wm-select-option:hover,
+html.dark .wm-select-option.is-highlighted {
+    background: rgba(30, 41, 59, 0.95);
+    color: #f8fafc;
+}
+
+html.dark .wm-select-option.is-selected {
+    background: rgba(99, 102, 241, 0.2);
+    color: #c7d2fe;
+}
+
+.wm-select-option-main {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.wm-select-option-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wm-select-check {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex-shrink: 0;
+    color: #4f46e5;
+    opacity: 0;
+    transform: scale(0.75);
+    transition: opacity 0.15s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+html.dark .wm-select-check {
+    color: #818cf8;
+}
+
+.wm-select-option.is-selected .wm-select-check {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.wm-select-empty {
+    padding: 0.75rem 0.5rem;
+    text-align: center;
+    font-size: 0.75rem;
+    color: #94a3b8;
+}
+
+/* ==========================================================================
+   Action Popover Dropdowns ([data-dropdown] / [data-dropdown-menu])
+   ========================================================================== */
+[data-dropdown-menu]:not(.hidden) {
+    animation: wm-dropdown-enter-down 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+    transform-origin: top right;
+}
+
+.wm-dropdown-panel {
+    border-radius: 1rem;
+    border: 1px solid rgba(226, 232, 240, 0.92);
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    padding: 0.375rem;
+    box-shadow:
+        0 22px 48px -12px rgba(15, 23, 42, 0.18),
+        0 6px 18px -6px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .wm-dropdown-panel {
+    border-color: rgba(51, 65, 85, 0.9);
+    background: rgba(15, 23, 42, 0.97);
+    box-shadow:
+        0 24px 54px -12px rgba(0, 0, 0, 0.62),
+        0 8px 20px -6px rgba(0, 0, 0, 0.42);
+}
+
+.wm-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+    text-align: left;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.wm-dropdown-item:hover,
+.wm-dropdown-item:focus-visible {
+    outline: none;
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+html.dark .wm-dropdown-item {
+    color: #cbd5e1;
+}
+
+html.dark .wm-dropdown-item:hover,
+html.dark .wm-dropdown-item:focus-visible {
+    background: rgba(30, 41, 59, 0.95);
+    color: #f8fafc;
+}
+
+.wm-dropdown-item--danger {
+    color: #e11d48;
+}
+
+.wm-dropdown-item--danger:hover,
+.wm-dropdown-item--danger:focus-visible {
+    background: rgba(255, 228, 230, 0.7);
+    color: #be123c;
+}
+
+html.dark .wm-dropdown-item--danger {
+    color: #fb7185;
+}
+
+html.dark .wm-dropdown-item--danger:hover,
+html.dark .wm-dropdown-item--danger:focus-visible {
+    background: rgba(136, 19, 55, 0.45);
+    color: #fda4af;
+}
+
+.wm-dropdown-divider {
+    height: 1px;
+    margin: 0.25rem 0.35rem;
+    background: rgba(226, 232, 240, 0.8);
+}
+
+html.dark .wm-dropdown-divider {
+    background: rgba(51, 65, 85, 0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wm-select-popover,
+    [data-dropdown-menu]:not(.hidden) {
+        animation: none !important;
+    }
+}

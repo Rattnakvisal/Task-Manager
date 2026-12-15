@@ -2,12 +2,19 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Exceptions\OtpCooldownException;
+use App\Exceptions\OtpDeliveryException;
 use App\Http\Controllers\Controller;
+use App\Services\AccountSecurityService;
+use App\Services\OtpService;
 use App\Services\WorkspaceOnboardingService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
@@ -33,13 +40,81 @@ class ProfileController extends Controller
         ]);
     }
 
-    public function update(Request $request, WorkspaceOnboardingService $onboarding): RedirectResponse
+    public function sendOtp(Request $request, AccountSecurityService $security): JsonResponse
     {
+        $newEmail = $request->input('new_email');
+        if (is_string($newEmail)) {
+            $request->merge(['new_email' => Str::lower(trim($newEmail))]);
+        }
+
+        $validated = $request->validate([
+            'purpose' => ['required', 'string', Rule::in(OtpService::ALLOWED_PROFILE_PURPOSES)],
+            'new_email' => ['required_if:purpose,'.OtpService::PURPOSE_EMAIL_CHANGE, 'nullable', 'string', 'email:rfc', 'max:255'],
+            'current_password' => ['required_if:purpose,'.OtpService::PURPOSE_EMAIL_CHANGE.','.OtpService::PURPOSE_PASSWORD_CHANGE, 'nullable', 'string'],
+        ]);
+
+        try {
+            $result = $security->sendAccountOtp(
+                user: $request->user(),
+                purpose: $validated['purpose'],
+                newEmail: $validated['new_email'] ?? null,
+                currentPassword: $validated['current_password'] ?? null,
+                ipAddress: $request->ip(),
+            );
+        } catch (OtpCooldownException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'retry_after' => $exception->retryAfterSeconds,
+                'errors' => ['otp' => [$exception->getMessage()]],
+            ], 429);
+        } catch (OtpDeliveryException $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+                'errors' => ['otp' => [$exception->getMessage()]],
+            ], 503);
+        }
+
+        return response()->json($result);
+    }
+
+    public function verifyOtp(Request $request, AccountSecurityService $security): JsonResponse
+    {
+        $newEmail = $request->input('new_email');
+        if (is_string($newEmail)) {
+            $request->merge(['new_email' => Str::lower(trim($newEmail))]);
+        }
+
+        $validated = $request->validate([
+            'purpose' => ['required', 'string', Rule::in(OtpService::ALLOWED_PROFILE_PURPOSES)],
+            'otp' => ['required', 'string', 'digits:6'],
+            'new_email' => ['required_if:purpose,'.OtpService::PURPOSE_EMAIL_CHANGE, 'nullable', 'string', 'email:rfc', 'max:255'],
+        ]);
+
+        return response()->json($security->verifyAccountOtp(
+            user: $request->user(),
+            purpose: $validated['purpose'],
+            otp: $validated['otp'],
+            newEmail: $validated['new_email'] ?? null,
+        ));
+    }
+
+    public function update(
+        Request $request,
+        WorkspaceOnboardingService $onboarding,
+        OtpService $otpService,
+    ): RedirectResponse|JsonResponse {
         $sections = ['personal', 'work', 'study', 'other'];
         $requestedSection = $request->string('section')->toString();
         $section = in_array($requestedSection, $sections, true) ? $requestedSection : 'personal';
 
         if ($section !== 'personal' && ! in_array($section, $onboarding->selectedSections($request->user()->profile), true)) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Select and save this profile area before adding its information.',
+                    'errors' => ['profile_sections' => ['Select and save this profile area before adding its information.']],
+                ], 422);
+            }
+
             return redirect()->to(route('profile.edit').'#personal')
                 ->withErrors(['profile_sections' => 'Select and save this profile area before adding its information.']);
         }
@@ -75,17 +150,36 @@ class ProfileController extends Controller
 
         $validator = Validator::make($request->all(), [
             'section' => 'required|string|in:personal,work,study,other',
+            'otp_verification_token' => 'required|string',
             ...$sectionRules,
+        ], [
+            'otp_verification_token.required' => 'Please verify the OTP sent to your email before saving changes.',
         ]);
 
         if ($validator->fails()) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $validator->errors()->first(),
+                    'errors' => $validator->errors()->toArray(),
+                ], 422);
+            }
+
             return redirect()->to(route('profile.edit').'#'.$section)
                 ->withErrors($validator)
                 ->withInput();
         }
 
         $validated = $validator->validated();
-        unset($validated['section']);
+        $otpToken = (string) $validated['otp_verification_token'];
+        unset($validated['section'], $validated['otp_verification_token']);
+
+        $user = $request->user();
+        $otpService->assertValidVerificationToken(
+            token: $otpToken,
+            purpose: OtpService::PURPOSE_PROFILE_UPDATE,
+            user: $user,
+            email: $user->email,
+        );
 
         $profileData = collect($validated)->except(['name', 'skills', 'interests'])->all();
         if ($section === 'other') {
@@ -93,19 +187,94 @@ class ProfileController extends Controller
             $profileData['interests'] = $onboarding->parseList($validated['interests'] ?? null);
         }
 
-        DB::transaction(function () use ($request, $section, $validated, $profileData) {
+        DB::transaction(function () use ($user, $section, $validated, $profileData, $otpService, $otpToken) {
+            $otpService->consumeVerificationToken(
+                token: $otpToken,
+                purpose: OtpService::PURPOSE_PROFILE_UPDATE,
+                user: $user,
+                email: $user->email,
+            );
+
             if ($section === 'personal') {
-                $request->user()->update(['name' => $validated['name']]);
+                $user->update(['name' => $validated['name']]);
             }
 
-            $request->user()->profile()->updateOrCreate(
-                ['user_id' => $request->user()->id],
+            $user->profile()->updateOrCreate(
+                ['user_id' => $user->id],
                 $profileData,
             );
         });
 
+        $message = ucfirst($section).' information has been updated.';
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'redirect' => route('profile.edit').'#'.$section,
+            ]);
+        }
+
         return redirect()->to(route('profile.edit').'#'.$section)
-            ->with('success', ucfirst($section).' information has been updated.');
+            ->with('success', $message);
+    }
+
+    public function updateEmail(Request $request, AccountSecurityService $security): RedirectResponse|JsonResponse
+    {
+        $newEmail = $request->input('new_email');
+        if (is_string($newEmail)) {
+            $request->merge(['new_email' => Str::lower(trim($newEmail))]);
+        }
+
+        $validated = $request->validate([
+            'new_email' => ['required', 'string', 'email:rfc', 'max:255'],
+            'current_password' => ['required', 'string'],
+            'otp_verification_token' => ['required', 'string'],
+        ]);
+
+        $user = $security->updateEmailWithOtp(
+            user: $request->user(),
+            newEmail: $validated['new_email'],
+            currentPassword: $validated['current_password'],
+            verificationToken: $validated['otp_verification_token'],
+        );
+
+        $message = 'Your sign-in email has been updated.';
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'email' => $user->email,
+            ]);
+        }
+
+        return redirect()->to(route('profile.edit').'#security')
+            ->with('success', $message);
+    }
+
+    public function updatePassword(Request $request, AccountSecurityService $security): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => AccountSecurityService::strongPasswordRules(),
+            'otp_verification_token' => ['required', 'string'],
+        ]);
+
+        $security->updatePasswordWithOtp(
+            user: $request->user(),
+            currentPassword: $validated['current_password'],
+            newPassword: $validated['password'],
+            verificationToken: $validated['otp_verification_token'],
+        );
+
+        $request->session()->regenerate();
+
+        $message = 'Your password has been updated.';
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+            ]);
+        }
+
+        return redirect()->to(route('profile.edit').'#security')
+            ->with('success', $message);
     }
 
     public function updateAvatar(Request $request, WorkspaceOnboardingService $onboarding): RedirectResponse

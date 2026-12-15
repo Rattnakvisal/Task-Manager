@@ -9,6 +9,7 @@ import '../utils/task_helpers.dart';
 import 'motion.dart';
 import 'sweet_alert.dart';
 import 'task_status_widgets.dart';
+import 'workmind_dropdown.dart';
 
 Color priorityColor(String value) => switch (value) {
   'high' => const Color(0xFFEF4444),
@@ -83,10 +84,14 @@ class TaskCard extends StatelessWidget {
     this.busy = false,
     this.onDelete,
     this.showLeftAccent = true,
+    this.compact = false,
+    this.isKhmer = false,
     this.onToggleSubtask,
     this.onStatusChange,
     this.onAddSubtask,
     this.onToggleSubPoint,
+    this.onTogglePin,
+    this.onStartFocus,
   });
 
   final Task task;
@@ -95,20 +100,616 @@ class TaskCard extends StatelessWidget {
   final bool busy;
   final VoidCallback? onDelete;
   final bool showLeftAccent;
+  final bool compact;
+  final bool isKhmer;
   final ValueChanged<int>? onToggleSubtask;
   final ValueChanged<String>? onStatusChange;
   final ValueChanged<String>? onAddSubtask;
   final void Function(int stepIndex, int pointIndex)? onToggleSubPoint;
+  final VoidCallback? onTogglePin;
+  final VoidCallback? onStartFocus;
+
+  Future<void> _openCompactStatusDropdown(BuildContext anchorContext) async {
+    final isKm = isKhmer;
+    final wm = anchorContext.wm;
+    HapticFeedback.selectionClick();
+    final selected = await showWorkMindDropdownSheet<String>(
+      anchorContext,
+      anchorContext: anchorContext,
+      badgeLabel: isKm ? 'ស្ថានភាព' : 'STATUS',
+      title: isKm ? 'ប្តូរស្ថានភាព' : 'Status',
+      selectedValue: task.status,
+      options: [
+        WorkMindDropdownOption(
+          value: 'pending',
+          label: isKm ? 'ត្រូវធ្វើ' : 'To Do',
+          icon: TaskStatusStyle.of('pending').icon,
+          accentColor: wm.statusFg('pending'),
+          bgColor: wm.statusBg('pending'),
+        ),
+        WorkMindDropdownOption(
+          value: 'in_progress',
+          label: isKm ? 'កំពុងធ្វើ' : 'In Progress',
+          icon: TaskStatusStyle.of('in_progress').icon,
+          accentColor: wm.statusFg('in_progress'),
+          bgColor: wm.statusBg('in_progress'),
+        ),
+        WorkMindDropdownOption(
+          value: 'completed',
+          label: isKm ? 'បានបញ្ចប់' : 'Done',
+          icon: TaskStatusStyle.of('completed').icon,
+          accentColor: wm.statusFg('completed'),
+          bgColor: wm.statusBg('completed'),
+        ),
+      ],
+    );
+    if (selected != null &&
+        selected != task.status &&
+        anchorContext.mounted) {
+      onStatusChange?.call(selected);
+    }
+  }
+
+  Future<void> _openCompactActionsSheet(BuildContext anchorContext) async {
+    final isKm = isKhmer;
+    final wm = anchorContext.wm;
+    HapticFeedback.selectionClick();
+    final action = await showWorkMindDropdownSheet<String>(
+      anchorContext,
+      anchorContext: anchorContext,
+      badgeLabel: isKm ? 'សកម្មភាពកិច្ចការ' : 'TASK ACTIONS',
+      title: task.title,
+      subtitle: isKm
+          ? 'ជ្រើសរើសសកម្មភាពរហ័សសម្រាប់កិច្ចការនេះ'
+          : 'Choose a quick action for this task',
+      icon: CupertinoIcons.ellipsis_circle_fill,
+      selectedValue: null,
+      cancelLabel: isKm ? 'បិទ' : 'Close',
+      options: [
+        WorkMindDropdownOption(
+          value: 'details',
+          label: isKm ? 'មើលព័ត៌មានលម្អិត' : 'Open details',
+          subtitle: isKm ? 'បើកទំព័រកិច្ចការពេញលេញ' : 'View notes, schedule & steps',
+          icon: CupertinoIcons.doc_text_fill,
+          accentColor: wm.brandForeground,
+          bgColor: wm.brandSoftBg,
+        ),
+        if (onStartFocus != null && !task.completed)
+          WorkMindDropdownOption(
+            value: 'focus',
+            label: isKm ? 'ចាប់ផ្តើមផ្តោតអារម្មណ៍' : 'Start Focus',
+            subtitle: isKm ? 'ភ្ជាប់កិច្ចការនេះទៅកម្មវិធីកំណត់ម៉ោង' : 'Launch Pomodoro session',
+            icon: CupertinoIcons.timer_fill,
+            accentColor: wm.violetFg,
+            bgColor: wm.violetBg,
+          ),
+        if (onStatusChange != null)
+          WorkMindDropdownOption(
+            value: 'status',
+            label: isKm ? 'ប្តូរស្ថានភាព' : 'Change status',
+            subtitle: isKm ? 'ប្តូររវាង ត្រូវធ្វើ កំពុងធ្វើ ឬរួចរាល់' : 'Switch To do, In Progress, or Done',
+            icon: CupertinoIcons.arrow_2_circlepath,
+            accentColor: wm.infoFg,
+            bgColor: wm.infoBg,
+          ),
+        if (onTogglePin != null)
+          WorkMindDropdownOption(
+            value: 'pin',
+            label: task.isPinned
+                ? (isKm ? 'ដកការខ្ទាស់' : 'Unpin task')
+                : (isKm ? 'ខ្ទាស់នៅខាងលើ' : 'Pin to top'),
+            subtitle: isKm ? 'កំណត់លំដាប់អាទិភាពនៅខាងលើ' : 'Keep at top of workspace',
+            icon: task.isPinned ? CupertinoIcons.pin_slash_fill : CupertinoIcons.pin_fill,
+            accentColor: wm.warningFg,
+            bgColor: wm.warningBg,
+          ),
+        if (onEdit != null)
+          WorkMindDropdownOption(
+            value: 'edit',
+            label: isKm ? 'កែប្រែកិច្ចការ' : 'Edit task',
+            subtitle: isKm ? 'កែចំណងជើង ថ្ងៃកំណត់ និងស្លាក' : 'Update title, dates & tags',
+            icon: CupertinoIcons.pencil,
+            accentColor: wm.infoFg,
+            bgColor: wm.infoBg,
+          ),
+        if (onDelete != null)
+          WorkMindDropdownOption(
+            value: 'delete',
+            label: isKm ? 'លុបកិច្ចការ' : 'Delete task',
+            subtitle: isKm ? 'ដកកិច្ចការនេះចេញជាអចិន្ត្រៃយ៍' : 'Remove permanently',
+            icon: CupertinoIcons.trash_fill,
+            isDestructive: true,
+          ),
+      ],
+    );
+
+    if (!anchorContext.mounted || action == null) return;
+    switch (action) {
+      case 'details':
+        onTap();
+      case 'focus':
+        onStartFocus?.call();
+      case 'status':
+        await _openCompactStatusDropdown(anchorContext);
+      case 'pin':
+        onTogglePin?.call();
+      case 'edit':
+        onEdit?.call();
+      case 'delete':
+        onDelete?.call();
+    }
+  }
+
+  Widget _compactCard(BuildContext context) {
+    final wm = context.wm;
+    final isKm = isKhmer;
+    final isDone = task.completed;
+    final today = dateOnly(DateTime.now());
+    final isDueToday = task.dueDate != null && task.dueDate == today;
+    final isDueTomorrow =
+        task.dueDate != null &&
+        task.dueDate == today.add(const Duration(days: 1));
+
+    final String dueLabel;
+    if (task.dueDate == null) {
+      dueLabel = isKm ? 'គ្មានថ្ងៃកំណត់' : 'No due date';
+    } else if (isDueToday) {
+      dueLabel = isKm ? 'ថ្ងៃនេះ' : 'Today';
+    } else if (isDueTomorrow) {
+      dueLabel = isKm ? 'ថ្ងៃស្អែក' : 'Tomorrow';
+    } else {
+      dueLabel = DateFormat('MMM d').format(task.dueDate!);
+    }
+
+    final Color accentColor = isDone
+        ? wm.successFg
+        : task.priority == 'high'
+        ? const Color(0xFFEF4444)
+        : task.status == 'in_progress'
+        ? wm.brand
+        : const Color(0xFF3864ED);
+
+    final prioFg = wm.priorityFg(task.priority);
+    final prioBg = wm.priorityBg(task.priority);
+    final prioBorder = wm.priorityBorder(task.priority);
+    final prioLabel = switch (task.priority) {
+      'high' => isKm ? 'ខ្ពស់' : 'High',
+      'medium' => isKm ? 'មធ្យម' : 'Medium',
+      _ => isKm ? 'ទាប' : 'Low',
+    };
+
+    return BouncingInteractive(
+      onTap: busy ? null : onTap,
+      scaleFactor: 0.985,
+      child: AnimatedContainer(
+        duration: motionDuration(context),
+        decoration: BoxDecoration(
+          color: isDone ? wm.doneCardBg : wm.bgElevated,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: task.isPinned
+                ? wm.warningBorder
+                : (isDone ? wm.doneCardBorder : wm.border),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: wm.cardShadowColor.withValues(alpha: wm.shadowOpacity),
+              blurRadius: wm.isDark ? 14 : 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(17),
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                top: 12,
+                bottom: 12,
+                child: Container(
+                  width: 3.5,
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    borderRadius: const BorderRadius.horizontal(
+                      right: Radius.circular(4),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          label: isKm
+                              ? 'បញ្ចប់ ឬបើកកិច្ចការឡើងវិញ'
+                              : 'Complete or reopen task',
+                          button: true,
+                          child: InkWell(
+                            onTap: busy
+                                ? null
+                                : () {
+                                    HapticFeedback.lightImpact();
+                                    onToggle();
+                                  },
+                            borderRadius: BorderRadius.circular(9),
+                            child: Padding(
+                              padding: const EdgeInsets.all(3),
+                              child: busy
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : AnimatedContainer(
+                                      duration: motionDuration(context, 180),
+                                      width: 22,
+                                      height: 22,
+                                      decoration: BoxDecoration(
+                                        color: isDone
+                                            ? const Color(0xFF10B981)
+                                            : wm.bgElevated,
+                                        borderRadius: BorderRadius.circular(7),
+                                        border: isDone
+                                            ? null
+                                            : Border.all(
+                                                color: wm.borderStrong,
+                                                width: 1.7,
+                                              ),
+                                      ),
+                                      child: isDone
+                                          ? const Icon(
+                                              CupertinoIcons.checkmark_alt,
+                                              size: 14,
+                                              color: Colors.white,
+                                            )
+                                          : null,
+                                    ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      task.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14.5,
+                                        height: 1.35,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.2,
+                                        color: isDone
+                                            ? wm.textFaint
+                                            : wm.textPrimary,
+                                        decoration: isDone
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                  if (task.isPinned)
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 5),
+                                      child: Icon(
+                                        CupertinoIcons.pin_fill,
+                                        size: 13.5,
+                                        color: wm.warningFg,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              if (task.description.trim().isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  task.description.trim(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: wm.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Builder(
+                          builder: (anchorCtx) => Tooltip(
+                            message: isKm ? 'ជម្រើសកិច្ចការ' : 'Task actions',
+                            child: InkWell(
+                              onTap: busy
+                                  ? null
+                                  : () => _openCompactActionsSheet(anchorCtx),
+                              borderRadius: BorderRadius.circular(9),
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: BoxDecoration(
+                                  color: wm.bgSubtle,
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: Border.all(color: wm.border),
+                                ),
+                                child: Icon(
+                                  Icons.more_horiz,
+                                  size: 17,
+                                  color: wm.textMuted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 9),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 34),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          // Interactive Status Pill (opens anchored dropdown)
+                          Builder(
+                            builder: (anchorCtx) => InkWell(
+                              onTap: busy || onStatusChange == null
+                                  ? null
+                                  : () => _openCompactStatusDropdown(anchorCtx),
+                              borderRadius: BorderRadius.circular(9),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: wm.statusBg(task.status),
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(
+                                  color: wm.statusBorder(task.status),
+                                  width: 0.9,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    TaskStatusStyle.of(task.status).icon,
+                                    size: 12,
+                                    color: wm.statusFg(task.status),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      switch (task.status) {
+                                        'completed' =>
+                                          isKm ? 'បានបញ្ចប់' : 'Done',
+                                        'in_progress' =>
+                                          isKm ? 'កំពុងធ្វើ' : 'In progress',
+                                        _ => isKm ? 'ត្រូវធ្វើ' : 'To do',
+                                      },
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: wm.statusFg(task.status),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    CupertinoIcons.chevron_down,
+                                    size: 9.5,
+                                    color: wm.statusFg(task.status),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ),
+                          ),
+                          // Priority Pill
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: prioBg,
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(color: prioBorder, width: 0.9),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: prioFg,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 4.5),
+                                Flexible(
+                                  child: Text(
+                                    prioLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: prioFg,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          // Category Pill
+                          if (task.category.trim().isNotEmpty)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: wm.categoryBg(task.category),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    categoryIcon(task.category),
+                                    size: 11,
+                                    color: wm.categoryFg(task.category),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      task.category,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: wm.categoryFg(task.category),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          // Due Date Pill
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: task.overdue
+                                  ? wm.dangerBg
+                                  : (isDueToday ? wm.brandSoftBg : wm.bgSubtle),
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                color: task.overdue
+                                    ? wm.dangerBorder
+                                    : (isDueToday
+                                          ? wm.brandSoftBorder
+                                          : wm.border),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  CupertinoIcons.calendar,
+                                  size: 11,
+                                  color: task.overdue
+                                      ? wm.dangerFg
+                                      : (isDueToday
+                                            ? wm.brandForeground
+                                            : wm.textMuted),
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    dueLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: task.overdue
+                                          ? wm.dangerFg
+                                          : (isDueToday
+                                                ? wm.brandForeground
+                                                : wm.textMuted),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (onEdit != null)
+                            InkWell(
+                              onTap: busy ? null : onEdit,
+                              borderRadius: BorderRadius.circular(9),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: wm.infoBg,
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: Border.all(
+                                    color: wm.infoBorder,
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Text(
+                                  isKm ? 'កែប្រែ' : 'Edit',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: wm.infoFg,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (task.subtasks.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 28, top: 2),
+                        child: TaskChecklistSection(
+                          subtasks: task.subtasks,
+                          onToggleSubtask: (index) {
+                            if (!busy) onToggleSubtask?.call(index);
+                          },
+                          onAddSubtask: busy ? null : onAddSubtask,
+                          onToggleSubPoint: busy ? null : onToggleSubPoint,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (compact) return _compactCard(context);
     final wm = context.wm;
     final isDone = task.completed;
     final isDark = wm.isDark;
     final today = dateOnly(DateTime.now());
     final isDueToday = task.dueDate != null && task.dueDate == today;
     final isDueTomorrow =
-        task.dueDate != null && task.dueDate == today.add(const Duration(days: 1));
+        task.dueDate != null &&
+        task.dueDate == today.add(const Duration(days: 1));
 
     final String dateText;
     if (task.dueDate != null &&
@@ -138,10 +739,10 @@ class TaskCard extends StatelessWidget {
     final Color leftAccentColor = isDone
         ? const Color(0xFF10B981)
         : task.priority == 'high'
-            ? const Color(0xFFEF4444)
-            : task.status == 'in_progress'
-                ? wm.brand
-                : const Color(0xFF3864ED);
+        ? const Color(0xFFEF4444)
+        : task.status == 'in_progress'
+        ? wm.brand
+        : const Color(0xFF3864ED);
 
     final Color checkFillColor = isDone ? const Color(0xFF10B981) : wm.brand;
 
@@ -212,11 +813,7 @@ class TaskCard extends StatelessWidget {
               ),
             ),
             SizedBox(width: 8),
-            Icon(
-              Icons.delete_outline_rounded,
-              color: Colors.white,
-              size: 26,
-            ),
+            Icon(Icons.delete_outline_rounded, color: Colors.white, size: 26),
           ],
         ),
       ),
@@ -298,21 +895,25 @@ class TaskCard extends StatelessWidget {
                                         height: 24,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          valueColor:
-                                              AlwaysStoppedAnimation(brandPurple),
+                                          valueColor: AlwaysStoppedAnimation(
+                                            brandPurple,
+                                          ),
                                         ),
                                       )
                                     : TaskSparkleBurst(
                                         trigger: isDone,
                                         child: AnimatedScale(
                                           scale: 1.0,
-                                          duration:
-                                              const Duration(milliseconds: 140),
+                                          duration: const Duration(
+                                            milliseconds: 140,
+                                          ),
                                           curve: Curves.easeOutBack,
                                           child: AnimatedContainer(
                                             key: ValueKey(isDone),
-                                            duration:
-                                                motionDuration(context, 180),
+                                            duration: motionDuration(
+                                              context,
+                                              180,
+                                            ),
                                             width: 24,
                                             height: 24,
                                             decoration: BoxDecoration(
@@ -332,17 +933,21 @@ class TaskCard extends StatelessWidget {
                                                       BoxShadow(
                                                         color: checkFillColor
                                                             .withValues(
-                                                                alpha: 0.35),
+                                                              alpha: 0.35,
+                                                            ),
                                                         blurRadius: 6,
-                                                        offset:
-                                                            const Offset(0, 2),
+                                                        offset: const Offset(
+                                                          0,
+                                                          2,
+                                                        ),
                                                       ),
                                                     ]
                                                   : null,
                                             ),
                                             child: isDone
                                                 ? const Icon(
-                                                    CupertinoIcons.checkmark_alt,
+                                                    CupertinoIcons
+                                                        .checkmark_alt,
                                                     size: 16,
                                                     color: Colors.white,
                                                   )
@@ -373,8 +978,9 @@ class TaskCard extends StatelessWidget {
                                         decoration: isDone
                                             ? TextDecoration.lineThrough
                                             : null,
-                                        decorationColor:
-                                            const Color(0xFF7E8494),
+                                        decorationColor: const Color(
+                                          0xFF7E8494,
+                                        ),
                                         color: isDone
                                             ? wm.textFaint
                                             : wm.textPrimary,
@@ -445,26 +1051,26 @@ class TaskCard extends StatelessWidget {
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              categoryIcon(catName),
-                                              size: 12,
-                                              color: catClr,
-                                            ),
-                                            const SizedBox(width: 3.5),
-                                            Flexible(
-                                              child: Text(
-                                                catName,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: catClr,
-                                                ),
+                                        children: [
+                                          Icon(
+                                            categoryIcon(catName),
+                                            size: 12,
+                                            color: catClr,
+                                          ),
+                                          const SizedBox(width: 3.5),
+                                          Flexible(
+                                            child: Text(
+                                              catName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: catClr,
                                               ),
                                             ),
-                                          ],
+                                          ),
+                                        ],
                                       ),
                                     ),
                                 ],
@@ -474,85 +1080,82 @@ class TaskCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
 
-                      // Status & Priority Badges (Top Right)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: MediaQuery.sizeOf(context).width < 360
-                              ? 112
-                              : 220,
+                        // Status & Priority Badges (Top Right)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width < 360
+                                ? 112
+                                : 220,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              // Interactive Animated Status Badge (Todo, In Progress, Done)
+                              Builder(
+                                builder: (anchorCtx) =>
+                                    InteractiveTaskStatusBadge(
+                                      status: task.status,
+                                      dense: true,
+                                      onTap: busy
+                                          ? null
+                                          : () async {
+                                              if (onStatusChange != null) {
+                                                await _openCompactStatusDropdown(
+                                                  anchorCtx,
+                                                );
+                                              } else {
+                                                onToggle();
+                                              }
+                                            },
+                                    ),
+                              ),
+                              const SizedBox(height: 5),
+                              // Priority Badge Pill
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: wm.priorityBg(task.priority),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: wm.priorityBorder(task.priority),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${task.priority[0].toUpperCase()}${task.priority.substring(1)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: wm.priorityFg(task.priority),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          // Interactive Animated Status Badge (Todo, In Progress, Done)
-                          InteractiveTaskStatusBadge(
-                            status: task.status,
-                            dense: true,
-                            onTap: busy
-                                ? null
-                                : () async {
-                                    if (onStatusChange != null) {
-                                      final chosen =
-                                          await showTaskStatusPickerSheet(
-                                        context,
-                                        currentStatus: task.status,
-                                      );
-                                      if (chosen != null &&
-                                          chosen != task.status) {
-                                        onStatusChange!(chosen);
-                                      }
-                                    } else {
-                                      onToggle();
-                                    }
-                                  },
-                          ),
-                          const SizedBox(height: 5),
-                          // Priority Badge Pill
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: wm.priorityBg(task.priority),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: wm.priorityBorder(task.priority),
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              '${task.priority[0].toUpperCase()}${task.priority.substring(1)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: wm.priorityFg(task.priority),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      ),
-                    ],
-                  ),
-
-                  // Interactive Checklist & Steps Accordion (1-tap toggle, strike-through, progress)
-                  if (task.subtasks.isNotEmpty)
-                    TaskChecklistSection(
-                      subtasks: task.subtasks,
-                      onToggleSubtask: (index) {
-                        if (!busy && onToggleSubtask != null) {
-                          onToggleSubtask!(index);
-                        }
-                      },
-                      onAddSubtask: busy ? null : onAddSubtask,
-                      onToggleSubPoint: busy ? null : onToggleSubPoint,
+                      ],
                     ),
 
-                  // Subtle separator line
+                    // Interactive Checklist & Steps Accordion (1-tap toggle, strike-through, progress)
+                    if (task.subtasks.isNotEmpty)
+                      TaskChecklistSection(
+                        subtasks: task.subtasks,
+                        onToggleSubtask: (index) {
+                          if (!busy && onToggleSubtask != null) {
+                            onToggleSubtask!(index);
+                          }
+                        },
+                        onAddSubtask: busy ? null : onAddSubtask,
+                        onToggleSubPoint: busy ? null : onToggleSubPoint,
+                      ),
+
+                    // Subtle separator line
                     const SizedBox(height: 10),
                     Container(
                       height: 1,
@@ -615,10 +1218,11 @@ class TaskCard extends StatelessWidget {
                                       HapticFeedback.lightImpact();
                                       final confirmed =
                                           await _showDeleteConfirmation(
-                                        context,
-                                        task.title,
-                                      );
-                                      if (confirmed == true && onDelete != null) {
+                                            context,
+                                            task.title,
+                                          );
+                                      if (confirmed == true &&
+                                          onDelete != null) {
                                         onDelete!();
                                       }
                                     },
@@ -638,18 +1242,20 @@ class TaskCard extends StatelessWidget {
   }
 }
 
-Future<bool?> _showDeleteConfirmation(BuildContext context, String taskTitle) =>
-    showWorkMindConfirmDialog(
-      context,
-      badgeLabel: 'PLEASE CONFIRM',
-      title: 'Delete Task?',
-      message:
-          'Are you sure you want to delete "$taskTitle"? This action cannot be undone.',
-      icon: CupertinoIcons.trash_fill,
-      palette: WorkMindModalPalette.danger,
-      confirmText: 'Delete',
-      cancelText: 'Cancel',
-    );
+Future<bool?> _showDeleteConfirmation(
+  BuildContext context,
+  String taskTitle,
+) => showWorkMindConfirmDialog(
+  context,
+  badgeLabel: 'PLEASE CONFIRM',
+  title: 'Delete Task?',
+  message:
+      'Are you sure you want to delete "$taskTitle"? This action cannot be undone.',
+  icon: CupertinoIcons.trash_fill,
+  palette: WorkMindModalPalette.danger,
+  confirmText: 'Delete',
+  cancelText: 'Cancel',
+);
 
 class _ActionPill extends StatelessWidget {
   const _ActionPill({

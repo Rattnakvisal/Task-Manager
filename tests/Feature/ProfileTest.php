@@ -1,11 +1,37 @@
 <?php
 
+use App\Mail\OtpVerificationMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Laravel\Sanctum\Sanctum;
 
 uses(RefreshDatabase::class);
+
+function webProfileOtpToken(mixed $testCase, User $user): string
+{
+    Mail::fake();
+    $testCase->travel(61)->seconds();
+    $testCase->actingAs($user)
+        ->postJson(route('profile.otp.send'), ['purpose' => 'profile_update'])
+        ->assertOk();
+
+    $code = null;
+    Mail::assertSent(OtpVerificationMail::class, function (OtpVerificationMail $mail) use (&$code) {
+        $code = $mail->otpCode;
+
+        return true;
+    });
+
+    return (string) $testCase->actingAs($user)
+        ->postJson(route('profile.otp.verify'), [
+            'purpose' => 'profile_update',
+            'otp' => $code,
+        ])
+        ->assertOk()
+        ->json('verification_token');
+}
 
 test('guests cannot access or update a profile', function () {
     $this->get(route('profile.edit'))->assertRedirect(route('login'));
@@ -28,12 +54,13 @@ test('authenticated user can view the connected profile sections without a phone
         ->assertDontSee('name="phone"', false);
 });
 
-test('authenticated user can save personal work study and other information', function () {
+test('authenticated user can save personal work study and other information with otp', function () {
     $user = User::factory()->create(['name' => 'Old Name']);
 
     $this->actingAs($user)
         ->put(route('profile.update'), [
             'section' => 'personal',
+            'otp_verification_token' => webProfileOtpToken($this, $user),
             'name' => 'Sok Dara',
             'headline' => 'Product designer and lifelong learner',
             'bio' => 'I design useful digital products and study business.',
@@ -47,6 +74,7 @@ test('authenticated user can save personal work study and other information', fu
     $this->actingAs($user)
         ->put(route('profile.update'), [
             'section' => 'work',
+            'otp_verification_token' => webProfileOtpToken($this, $user),
             'work_status' => 'employed',
             'job_title' => 'Product Designer',
             'company' => 'WorkMind Studio',
@@ -58,6 +86,7 @@ test('authenticated user can save personal work study and other information', fu
     $this->actingAs($user)
         ->put(route('profile.update'), [
             'section' => 'study',
+            'otp_verification_token' => webProfileOtpToken($this, $user),
             'study_status' => 'self_learning',
             'education_level' => 'bachelor',
             'institution' => 'Royal University of Phnom Penh',
@@ -69,6 +98,7 @@ test('authenticated user can save personal work study and other information', fu
     $this->actingAs($user)
         ->put(route('profile.update'), [
             'section' => 'other',
+            'otp_verification_token' => webProfileOtpToken($this, $user),
             'skills' => "Figma, Communication, Figma\nProduct strategy",
             'interests' => 'AI, Business, Personal growth',
             'website' => 'https://example.com/portfolio',
@@ -109,6 +139,7 @@ test('saving one profile section does not change information in other sections',
     $this->actingAs($user)
         ->put(route('profile.update'), [
             'section' => 'work',
+            'otp_verification_token' => webProfileOtpToken($this, $user),
             'work_status' => 'employed',
             'job_title' => 'Developer',
             'study_status' => 'graduated',
@@ -127,11 +158,13 @@ test('saving one profile section does not change information in other sections',
 test('profile validates only the selected section', function () {
     $user = User::factory()->create();
     $user->profile()->create(['profile_sections' => ['work', 'study', 'other']]);
+    $token = webProfileOtpToken($this, $user);
 
     $this->actingAs($user)
         ->from(route('profile.edit').'#work')
         ->put(route('profile.update'), [
             'section' => 'work',
+            'otp_verification_token' => $token,
             'work_status' => 'unknown',
             'study_status' => 'unknown-but-not-selected',
         ])
@@ -142,6 +175,7 @@ test('profile validates only the selected section', function () {
     $this->actingAs($user)
         ->put(route('profile.update'), [
             'section' => 'study',
+            'otp_verification_token' => $token,
             'study_status' => 'unknown',
             'education_level' => 'unknown',
         ])
@@ -151,6 +185,7 @@ test('profile validates only the selected section', function () {
     $this->actingAs($user)
         ->put(route('profile.update'), [
             'section' => 'other',
+            'otp_verification_token' => $token,
             'website' => 'not-a-url',
         ])
         ->assertRedirect(route('profile.edit').'#other')
@@ -170,6 +205,7 @@ test('users can choose multiple profile areas and unselected tabs stay hidden', 
     $this->actingAs($user)
         ->put(route('profile.update'), [
             'section' => 'personal',
+            'otp_verification_token' => webProfileOtpToken($this, $user),
             'name' => $user->name,
             'profile_sections' => ['work', 'study'],
         ])

@@ -134,10 +134,13 @@
                         </div>
                         @if ($mode === 'login') @error('password') <p class="auth-error" role="alert">{{ $message }}</p> @enderror @endif
                     </div>
-                    <label class="auth-remember">
-                        <input type="checkbox" name="remember" value="1">
-                        <span>Keep me signed in</span>
-                    </label>
+                    <div class="auth-login-meta">
+                        <label class="auth-remember">
+                            <input type="checkbox" name="remember" value="1">
+                            <span>Keep me signed in</span>
+                        </label>
+                        <a href="{{ route('password.request', [], false) }}" class="auth-forgot-link">Forgot password?</a>
+                    </div>
                     <button type="submit" class="auth-submit">Sign in</button>
                 </form>
 

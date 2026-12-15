@@ -5,10 +5,12 @@ import '../../app.dart';
 import '../../models/app_user.dart';
 import '../../services/api_exception.dart';
 import '../../state/app_state.dart';
+import '../../widgets/otp_verification_dialog.dart';
 import '../../widgets/profile_photo_sheet.dart';
 import '../../widgets/sweet_alert.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/workspace_page_header.dart';
+import 'account_security_page.dart';
 
 part 'profile_editor_widgets.dart';
 
@@ -70,6 +72,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
   bool _busy = false;
   String? _error;
+  String? _pendingOtpToken;
 
   AppState get state => widget.state;
   bool get _isKm => state.isKhmer;
@@ -279,9 +282,29 @@ class _EditProfilePageState extends State<EditProfilePage> {
     }
 
     try {
-      await state.updateFullProfile(payload);
+      var token = _pendingOtpToken;
+      if (token == null || token.isEmpty) {
+        token = await requestAndVerifyAccountOtp(
+          context,
+          state: state,
+          purpose: 'profile_update',
+          title: _t('Verify Profile Update', 'ផ្ទៀងផ្ទាត់ការកែប្រែព័ត៌មាន'),
+          onBeforeDialog: () {
+            if (mounted) setState(() => _busy = false);
+          },
+        );
+      }
+      if (token == null || !mounted) return;
+      _pendingOtpToken = token;
+      if (mounted) setState(() => _busy = true);
+
+      await state.updateFullProfile(payload, otpVerificationToken: token);
+      _pendingOtpToken = null;
       if (mounted) Navigator.of(context).pop(true);
     } on ApiException catch (error) {
+      if (error.statusCode == 422) {
+        _pendingOtpToken = null;
+      }
       if (mounted) setState(() => _error = error.message);
     } catch (_) {
       if (mounted) {
@@ -536,34 +559,50 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               ),
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: wm.bgMuted,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: wm.border),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  CupertinoIcons.lock_fill,
-                                  size: 11,
-                                  color: wm.textMuted,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _t('Locked', 'បានចាក់សោ'),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: wm.textMuted,
+                          InkWell(
+                            key: const ValueKey('edit-profile-change-email'),
+                            onTap: _busy
+                                ? null
+                                : () async {
+                                    await Navigator.of(context).push<void>(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => AccountSecurityPage(
+                                          state: state,
+                                        ),
+                                      ),
+                                    );
+                                    if (mounted) setState(() {});
+                                  },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: wm.brandSoftBg,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: wm.brandSoftBorder),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    CupertinoIcons.pencil,
+                                    size: 11,
+                                    color: wm.brandForeground,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _t('Change', 'ប្តូរ'),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: wm.brandForeground,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],

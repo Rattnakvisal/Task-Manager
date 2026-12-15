@@ -68,6 +68,25 @@ in `mobile/android/app/google-services.json`. Set `CRON_SECRET` in Vercel so its
 daily reminder request is authorized. The reminder schedule in `vercel.json` is
 08:00 in Phnom Penh. Redeploy after updating environment variables.
 
+For OTP emails (forgot password, profile edits, email/password updates) via Resend,
+set `MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, and `MAIL_FROM_NAME`
+in Vercel's environment settings. After verifying a domain in Resend, update
+`MAIL_FROM_ADDRESS` to your verified sender (e.g. `noreply@yourdomain.com`).
+Run the OTP table migration (`2026_12_08_000001_create_otp_codes_table.php`)
+against the production database before enabling OTP flows.
+
+Release the OTP backend before distributing an Android build that uses it:
+
+```powershell
+php artisan migrate --force --path=database/migrations/2026_12_08_000001_create_otp_codes_table.php
+```
+
+Use the target database configuration, deploy, then run `node tools/check-deployment.mjs`.
+The check requires unauthenticated OTP send/verify and email/password update
+requests to return `401`. A `404` means the deployed backend is missing the
+account-security routes; rebuilding Android alone will not fix it. With a signed-in
+account, verify code delivery and complete an update after the route checks pass.
+
 After deployment, allow Android notifications when prompted. Send a test alert
 from the website while the same account's Android app is in the background. Open
 the notification bell in Work-Mind to confirm the alert is in the history. For

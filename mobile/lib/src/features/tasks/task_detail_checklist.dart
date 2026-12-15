@@ -81,42 +81,175 @@ extension _TaskDetailChecklist on _TaskDetailScreenState {
             ),
             if (totalSteps > 0) ...[
               const SizedBox(height: 12),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 7,
-                  backgroundColor: wm.bgMuted,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    progressPct == 100 ? const Color(0xFF10B981) : wm.brand,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TaskChecklistSection(
-                subtasks: current.subtasks,
-                initiallyExpanded: true,
-                onToggleSubtask: (index) {
-                  if (!busy) {
-                    _runAction(
-                      () => widget.state.toggleSubtask(current, index),
-                    );
-                  }
-                },
-                onAddSubtask: busy
-                    ? null
-                    : (title) => _runAction(
-                        () => widget.state.addSubtask(current, title),
-                      ),
-                onToggleSubPoint: busy
-                    ? null
-                    : (stepIndex, pointIndex) => _runAction(
-                        () => widget.state.toggleSubPoint(
-                          current,
-                          stepIndex,
-                          pointIndex,
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 7,
+                        backgroundColor: wm.bgMuted,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          progressPct == 100 ? const Color(0xFF10B981) : wm.brand,
                         ),
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  InkWell(
+                    onTap: (busy || _aiBreakingDown)
+                        ? null
+                        : () => _runAiBreakdown(current),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: wm.violetBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: wm.violetBorder, width: 0.9),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_aiBreakingDown)
+                            SizedBox(
+                              width: 11,
+                              height: 11,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.8,
+                                color: wm.violetFg,
+                              ),
+                            )
+                          else
+                            Icon(
+                              CupertinoIcons.sparkles,
+                              size: 12,
+                              color: wm.violetFg,
+                            ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'AI',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: wm.violetFg,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // Checklist Filter Pills (All / Remaining / Done)
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: wm.bgMuted,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: wm.border),
+                ),
+                child: Row(
+                  children: [
+                    for (final entry in [
+                      ('all', 'All ($totalSteps)'),
+                      ('remaining', 'Remaining (${totalSteps - completedSteps})'),
+                      ('done', 'Done ($completedSteps)'),
+                    ])
+                      Expanded(
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _updateDetail(() => _checklistFilter = entry.$1);
+                          },
+                          borderRadius: BorderRadius.circular(8),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            decoration: BoxDecoration(
+                              color: _checklistFilter == entry.$1
+                                  ? wm.bgElevated
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              entry.$2,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: _checklistFilter == entry.$1
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: _checklistFilter == entry.$1
+                                    ? wm.brandForeground
+                                    : wm.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Builder(
+                builder: (context) {
+                  final visibleSubtasks = [
+                    for (var i = 0; i < current.subtasks.length; i++)
+                      if (_checklistFilter == 'all' ||
+                          (_checklistFilter == 'remaining' &&
+                              current.subtasks[i]['completed'] != true) ||
+                          (_checklistFilter == 'done' &&
+                              current.subtasks[i]['completed'] == true))
+                        (index: i, step: current.subtasks[i]),
+                  ];
+                  if (visibleSubtasks.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Center(
+                        child: Text(
+                          _checklistFilter == 'done'
+                              ? 'No completed steps yet.'
+                              : 'All checklist steps are complete!',
+                          style: TextStyle(fontSize: 12.5, color: wm.textMuted),
+                        ),
+                      ),
+                    );
+                  }
+                  return TaskChecklistSection(
+                    subtasks: [for (final item in visibleSubtasks) item.step],
+                    initiallyExpanded: true,
+                    onToggleSubtask: (filteredIdx) {
+                      if (!busy) {
+                        final origIdx = visibleSubtasks[filteredIdx].index;
+                        _runAction(
+                          () => widget.state.toggleSubtask(current, origIdx),
+                        );
+                      }
+                    },
+                    onAddSubtask: busy
+                        ? null
+                        : (title) => _runAction(
+                            () => widget.state.addSubtask(current, title),
+                          ),
+                    onToggleSubPoint: busy
+                        ? null
+                        : (filteredIdx, pointIndex) => _runAction(
+                            () => widget.state.toggleSubPoint(
+                              current,
+                              visibleSubtasks[filteredIdx].index,
+                              pointIndex,
+                            ),
+                          ),
+                  );
+                },
               ),
             ] else ...[
               const SizedBox(height: 12),

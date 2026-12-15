@@ -3,6 +3,34 @@ part of 'workspace_onboarding_screen.dart';
 extension _WorkspaceSetupIdentity on _WorkspaceOnboardingScreenState {
   Widget _buildStepOne(String email) {
     final wm = context.wm;
+    final headlinePresets = _isKm
+        ? const [
+            ('Software Developer', 'software_it'),
+            ('និស្សិតសាកលវិទ្យាល័យ', 'student'),
+            ('អ្នករចនា UI/UX', 'design_creative'),
+            ('Freelancer', 'freelancer'),
+            ('អ្នកគ្រប់គ្រងគម្រោង', 'business'),
+          ]
+        : const [
+            ('Software Developer', 'software_it'),
+            ('University Student', 'student'),
+            ('UI/UX Designer', 'design_creative'),
+            ('Freelancer', 'freelancer'),
+            ('Product Builder', 'business'),
+          ];
+
+    final quickLocations = _isKm
+        ? const [
+            ('ភ្នំពេញ', 'កម្ពុជា'),
+            ('សៀមរាប', 'កម្ពុជា'),
+            ('Phnom Penh', 'Cambodia'),
+          ]
+        : const [
+            ('Phnom Penh', 'Cambodia'),
+            ('Siem Reap', 'Cambodia'),
+            ('Remote', 'Global'),
+          ];
+
     return _SectionCard(
       eyebrow: _t('STEP 1 OF 3', 'ជំហាន ១ នៃ ៣'),
       title: _t('About you', 'អំពីអ្នក'),
@@ -80,6 +108,7 @@ extension _WorkspaceSetupIdentity on _WorkspaceOnboardingScreenState {
               controller: _name,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
+                prefixIcon: const Icon(CupertinoIcons.person),
                 hintText: _t('Your full name', 'ឈ្មោះពេញរបស់អ្នក'),
               ),
             ),
@@ -92,12 +121,35 @@ extension _WorkspaceSetupIdentity on _WorkspaceOnboardingScreenState {
               controller: _headline,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
+                prefixIcon: const Icon(CupertinoIcons.sparkles),
                 hintText: _t(
                   'e.g. Software Developer, student, or freelancer',
                   'ឧ. អ្នកអភិវឌ្ឍន៍កម្មវិធី និស្សិត ឬ Freelancer',
                 ),
               ),
             ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (presetLabel, presetOccupation) in headlinePresets)
+                _QuickPresetChip(
+                  label: presetLabel,
+                  selected: _headline.text.trim() == presetLabel,
+                  icon: _headline.text.trim() == presetLabel
+                      ? CupertinoIcons.checkmark_circle_fill
+                      : CupertinoIcons.plus_circle,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _updateView(() {
+                      _headline.text = presetLabel;
+                      _occupation = presetOccupation;
+                    });
+                  },
+                ),
+            ],
           ),
           const SizedBox(height: 14),
           _LabeledField(
@@ -106,6 +158,10 @@ extension _WorkspaceSetupIdentity on _WorkspaceOnboardingScreenState {
               controller: _bio,
               maxLines: 3,
               decoration: InputDecoration(
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.only(bottom: 42),
+                  child: Icon(CupertinoIcons.text_quote),
+                ),
                 hintText: _t(
                   'Your goals, background, and what matters to you…',
                   'គោលដៅ ប្រវត្តិ និងអ្វីដែលសំខាន់សម្រាប់អ្នក…',
@@ -123,6 +179,7 @@ extension _WorkspaceSetupIdentity on _WorkspaceOnboardingScreenState {
                   controller: _city,
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
+                    prefixIcon: const Icon(CupertinoIcons.location),
                     hintText: _t('Phnom Penh', 'ភ្នំពេញ'),
                   ),
                 ),
@@ -133,6 +190,7 @@ extension _WorkspaceSetupIdentity on _WorkspaceOnboardingScreenState {
                   controller: _country,
                   textInputAction: TextInputAction.done,
                   decoration: InputDecoration(
+                    prefixIcon: const Icon(CupertinoIcons.globe),
                     hintText: _t('Cambodia', 'កម្ពុជា'),
                   ),
                 ),
@@ -154,6 +212,28 @@ extension _WorkspaceSetupIdentity on _WorkspaceOnboardingScreenState {
                 ],
               );
             },
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (cityVal, countryVal) in quickLocations)
+                _QuickPresetChip(
+                  label: '$cityVal, $countryVal',
+                  selected:
+                      _city.text.trim() == cityVal &&
+                      _country.text.trim() == countryVal,
+                  icon: CupertinoIcons.map_pin_ellipse,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _updateView(() {
+                      _city.text = cityVal;
+                      _country.text = countryVal;
+                    });
+                  },
+                ),
+            ],
           ),
         ],
       ),

@@ -13,13 +13,11 @@ class WorkspaceHomeHeader extends StatelessWidget {
     super.key,
     required this.state,
     required this.onOpenNotifications,
-    this.onOpenNova,
     this.bellKey,
   });
 
   final AppState state;
   final VoidCallback onOpenNotifications;
-  final VoidCallback? onOpenNova;
   final Key? bellKey;
 
   @override
@@ -87,39 +85,6 @@ class WorkspaceHomeHeader extends StatelessWidget {
             ],
           ),
         ),
-        if (onOpenNova != null) ...[
-          const SizedBox(width: 8),
-          BouncingInteractive(
-            key: const ValueKey('home-nova-ai-button'),
-            onTap: onOpenNova!,
-            scaleFactor: 0.92,
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF5B4DFF), Color(0xFF7C3AED)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF5B4DFF).withValues(alpha: 0.28),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                CupertinoIcons.sparkles,
-                color: Colors.white,
-                size: 20,
-                semanticLabel: 'Open Nova AI',
-              ),
-            ),
-          ),
-        ],
         const SizedBox(width: 8),
         BouncingInteractive(
           key: bellKey,

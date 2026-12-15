@@ -190,3 +190,28 @@ test('board search keeps active date and pin filters and rejects malformed filte
         $this->getJson(route($route, ['q' => ['invalid']]))->assertUnprocessable()->assertJsonValidationErrors('q');
     }
 });
+
+test('tasks board supports custom sort options and task detail renders pill property dropdowns', function () {
+    $user = User::factory()->create();
+    $lowTask = $user->tasks()->create(['title' => 'Beta low task', 'priority' => 'low', 'status' => 'pending', 'category' => 'Personal']);
+    $highTask = $user->tasks()->create(['title' => 'Alpha high task', 'priority' => 'high', 'status' => 'in_progress', 'category' => 'Dev']);
+
+    $this->actingAs($user);
+
+    $this->get(route('tasks.index', ['sort' => 'priority']))
+        ->assertOk()
+        ->assertSee('name="sort"', false)
+        ->assertViewHas('tasks', fn ($tasks) => $tasks->pluck('id')->all() === [$highTask->id, $lowTask->id]);
+
+    $this->get(route('tasks.index', ['sort' => 'title']))
+        ->assertOk()
+        ->assertViewHas('tasks', fn ($tasks) => $tasks->pluck('title')->all() === ['Alpha high task', 'Beta low task']);
+
+    $this->get(route('tasks.show', $highTask))
+        ->assertOk()
+        ->assertSee('id="select-prop-status"', false)
+        ->assertSee('id="select-prop-priority"', false)
+        ->assertSee('id="select-prop-category"', false)
+        ->assertSee('data-select-variant="pill"', false)
+        ->assertSee('id="btn-toggle-due-editor"', false);
+});

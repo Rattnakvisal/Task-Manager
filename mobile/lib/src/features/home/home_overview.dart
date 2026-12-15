@@ -48,11 +48,6 @@ extension _HomeOverview on _HomeShellState {
               child: WorkspaceHomeHeader(
                 state: state,
                 bellKey: const ValueKey('home-notification-bell'),
-                onOpenNova: () => showNovaAiSheet(
-                  context,
-                  state: state,
-                  onOpenTask: _viewDetail,
-                ),
                 onOpenNotifications: _showReminders,
               ),
             ),
@@ -83,7 +78,7 @@ extension _HomeOverview on _HomeShellState {
               ),
               const SizedBox(height: 14),
 
-              // 2.5 Nova AI & Daily Standup Card (Synced with Web)
+              // 2.5 Nova AI assistant card (Synced with Web)
               StaggeredSectionEntrance(
                 index: 1,
                 child: _buildNovaAssistantCard(),
@@ -197,7 +192,6 @@ extension _HomeOverview on _HomeShellState {
 
   Widget _buildNovaAssistantCard() {
     final isKm = state.isKhmer;
-    final brief = state.standupBrief;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       key: const ValueKey('home-nova-ai-card'),
@@ -294,8 +288,8 @@ extension _HomeOverview on _HomeShellState {
                     Text(
                       wmText(
                         isKm,
-                        'Synced chat, Magic Breakdown & Daily Standup',
-                        'ជជែក AI បំបែកកិច្ចការ និងសង្ខេបប្រចាំថ្ងៃ',
+                        'Plan your work with Nova AI',
+                        'រៀបចំផែនការកិច្ចការជាមួយ Nova AI',
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -309,41 +303,6 @@ extension _HomeOverview on _HomeShellState {
               ),
             ],
           ),
-          if (brief != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    brief.headline,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (brief.focusAdvice.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      brief.focusAdvice,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 11.5,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -370,37 +329,6 @@ extension _HomeOverview on _HomeShellState {
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: state.loadingStandup
-                    ? null
-                    : () => unawaited(state.loadStandupBrief()),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  foregroundColor: Colors.white,
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: state.loadingStandup
-                    ? const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(CupertinoIcons.sun_max_fill, size: 15),
-                label: Text(
-                  wmText(isKm, 'Daily Standup', 'សង្ខេបថ្ងៃនេះ'),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),

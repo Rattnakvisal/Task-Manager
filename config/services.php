@@ -20,6 +20,8 @@ return [
 
     'resend' => [
         'key' => env('RESEND_API_KEY'),
+        'url' => env('RESEND_API_URL', 'https://api.resend.com/emails'),
+        'ca_bundle' => env('RESEND_CA_BUNDLE'),
     ],
 
     'ses' => [

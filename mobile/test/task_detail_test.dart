@@ -11,6 +11,9 @@ import 'package:task_manager_mobile/src/features/tasks/task_detail_screen.dart';
 import 'package:task_manager_mobile/src/features/tasks/task_editor.dart';
 import 'package:task_manager_mobile/src/services/api_client.dart';
 import 'package:task_manager_mobile/src/state/app_state.dart';
+import 'package:task_manager_mobile/src/theme/workmind_theme.dart';
+import 'package:task_manager_mobile/src/widgets/sweet_alert.dart';
+import 'package:task_manager_mobile/src/widgets/workmind_dropdown.dart';
 
 import 'app_test.dart' show MemoryStore, jsonResponse, user;
 
@@ -285,4 +288,50 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'TaskDetailScreen supports custom category picker, inline description edit, and checklist filters',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      Map<String, dynamic>? savedPayload;
+      final state = createState(onSave: (body) => savedPayload = body);
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox());
+        state.dispose();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: WorkMindTheme.light(),
+          home: TaskDetailScreen(state: state, task: state.tasks.single),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open Category Picker from Hero Category Pill and pick Dev (anchored dropdown, no alert modal)
+      final categoryTrigger = find.text('Study').first;
+      final triggerBottom = tester.getBottomLeft(categoryTrigger).dy;
+      await tester.tap(categoryTrigger);
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkMindModalCard), findsNothing);
+      final menuFinder = find.byType(WorkMindDropdownMenu<String>);
+      expect(menuFinder, findsOneWidget);
+      expect(tester.getTopLeft(menuFinder).dy, greaterThan(triggerBottom));
+      await tester.tap(find.text('Dev').last);
+      await tester.pumpAndSettle();
+      expect(savedPayload?['category'], 'Dev');
+
+      // Filter checklist to Remaining (1)
+      await tester.ensureVisible(find.text('Remaining (1)'));
+      await tester.tap(find.text('Remaining (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Refactor controller'), findsOneWidget);
+      expect(find.text('Read SOLID guide'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

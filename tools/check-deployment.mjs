@@ -14,7 +14,10 @@ async function check(path, expectedStatus, options = {}) {
     const body = await response.text();
     const allowedStatuses = Array.isArray(expectedStatus) ? expectedStatus : [expectedStatus];
     if (!allowedStatuses.includes(response.status)) {
-        throw new Error(`${options.method ?? 'GET'} ${path}: expected ${allowedStatuses.join(' or ')}, received ${response.status}`);
+        const hint = response.status === 404 && path.startsWith('/api/mobile/profile/')
+            ? ' Deploy the current profile backend before releasing the Android app.'
+            : '';
+        throw new Error(`${options.method ?? 'GET'} ${path}: expected ${allowedStatuses.join(' or ')}, received ${response.status}.${hint}`);
     }
     results.push({ path, status: response.status });
     return { response, body };
@@ -24,6 +27,16 @@ try {
     const ping = await check('/api/mobile/ping', 200);
     if (JSON.parse(ping.body).status !== 'ok') throw new Error('Mobile health check failed.');
     await check('/api/mobile/me', 401);
+    // Reject an older backend before an OTP-enabled Android release reaches users.
+    // Authentication runs first, so these probes send no mail or account changes.
+    for (const [path, method] of [
+        ['/api/mobile/profile/otp/send', 'POST'],
+        ['/api/mobile/profile/otp/verify', 'POST'],
+        ['/api/mobile/profile/email', 'PATCH'],
+        ['/api/mobile/profile/password', 'PATCH'],
+    ]) {
+        await check(path, 401, { method });
+    }
     await check('/api/mobile/ai/chat', 401, { method: 'POST' });
     await check('/api/mobile/ai/chat/history', 401);
     await check('/api/mobile/ai/status', 401);

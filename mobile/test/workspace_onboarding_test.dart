@@ -436,6 +436,23 @@ void main() {
       final state = AppState(
         ApiClient(
           client: MockClient((request) async {
+            if (request.method == 'POST' &&
+                request.url.path.endsWith('/profile/otp/send')) {
+              return jsonResponse({
+                'message': 'Code sent.',
+                'masked_email': 'ch***@gmail.com',
+                'expires_in': 600,
+                'cooldown': 60,
+              });
+            }
+            if (request.method == 'POST' &&
+                request.url.path.endsWith('/profile/otp/verify')) {
+              return jsonResponse({
+                'message': 'Verified.',
+                'verification_token': 'otp-verified-token',
+                'expires_in': 900,
+              });
+            }
             if (request.method == 'PATCH' &&
                 request.url.path.endsWith('/profile')) {
               savedPatch = jsonDecode(request.body) as Map<String, dynamic>;
@@ -499,11 +516,80 @@ void main() {
 
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('otp-dialog-input')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('otp-dialog-input')),
+        '654321',
+      );
+      await tester.tap(find.byKey(const ValueKey('otp-dialog-verify-btn')));
+      await tester.pumpAndSettle();
 
       expect(savedPatch, isNotNull);
+      expect(savedPatch!['otp_verification_token'], 'otp-verified-token');
       expect(savedPatch!['headline'], 'Software Developer');
       expect(savedPatch!['skills'], contains('Laravel'));
       expect(state.user!.profile.company, 'Acleda Bank');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'WorkspaceOnboardingScreen supports quick presets, collapsible Step 2 cards, and Live Nova Preview',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 920);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final state = AppState(
+        ApiClient(client: MockClient((_) async => jsonResponse({'tasks': []}))),
+        MemoryStore(),
+      )..user = AppUser.fromJson(_incompleteUser());
+
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox());
+        state.dispose();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(home: WorkspaceOnboardingScreen(state: state)),
+      );
+      await tester.pumpAndSettle();
+
+      // Step 1: One-tap Headline & Location presets
+      await tester.ensureVisible(find.text('UI/UX Designer'));
+      await tester.tap(find.text('UI/UX Designer'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Phnom Penh, Cambodia'));
+      await tester.tap(find.text('Phnom Penh, Cambodia'));
+      await tester.pumpAndSettle();
+      expect(find.text('UI/UX Designer · Phnom Penh, Cambodia'), findsOneWidget);
+
+      // Step 2: Work information card can collapse and re-expand cleanly
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Work information'), findsOneWidget);
+      await tester.tap(find.text('Work information'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work information'));
+      await tester.pumpAndSettle();
+
+      // Step 3: Live Nova Preview reflects selected preset & experience level
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('LIVE NOVA PREVIEW'), findsOneWidget);
+      expect(
+        find.textContaining('Design / Creative (Beginner)'),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(find.text('Advanced'));
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Design / Creative (Advanced)'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );

@@ -227,4 +227,51 @@ void main() {
     expect(find.byType(AuthScreen), findsNothing);
     await tester.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('intro slides support interactive previews, Khmer toggle, and auth back button', (
+    tester,
+  ) async {
+    await openApp(tester);
+
+    // Slide 1: tapping sample tasks updates live progress counter
+    expect(find.text('1/3 done'), findsOneWidget);
+    await tester.tap(find.text('A moment to recharge'));
+    await tester.pumpAndSettle();
+    expect(find.text('2/3 done'), findsOneWidget);
+
+    // Slide 2: tapping priority card updates Dynamic Island focus state
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('High Priority'), findsOneWidget);
+    await tester.tap(find.text('Plan the week ahead'));
+    await tester.pumpAndSettle();
+    expect(find.text('Medium Focus'), findsOneWidget);
+
+    // Slide 3: tapping Nova quick prompt chip switches tailored suggestion
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Plan my day'), findsOneWidget);
+    await tester.tap(find.text('Smart alerts'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('7-day streak milestones'),
+      findsOneWidget,
+    );
+
+    // Toggle to Khmer on OnboardingScreen and carry through to AuthScreen
+    await tester.tap(find.byKey(const ValueKey('intro-language-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('ចាប់ផ្តើមប្រើប្រាស់'), findsOneWidget);
+
+    await tester.tap(find.text('ចាប់ផ្តើមប្រើប្រាស់'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthScreen), findsOneWidget);
+    expect(find.text('ការណែនាំ'), findsOneWidget);
+
+    // Tapping the visible back button returns cleanly to OnboardingScreen
+    await tester.tap(find.byKey(const ValueKey('auth-back-to-onboarding')));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingScreen), findsOneWidget);
+    expect(find.byType(AuthScreen), findsNothing);
+  });
 }

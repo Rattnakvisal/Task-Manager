@@ -15,6 +15,7 @@ import 'package:task_manager_mobile/src/widgets/streak_widgets.dart';
 import 'package:task_manager_mobile/src/widgets/sweet_alert.dart';
 import 'package:task_manager_mobile/src/widgets/task_card.dart';
 import 'package:task_manager_mobile/src/widgets/task_status_widgets.dart';
+import 'package:task_manager_mobile/src/widgets/workmind_dropdown.dart';
 
 import 'app_test.dart' show MemoryStore, jsonResponse, user;
 
@@ -30,9 +31,9 @@ AppState _makeState({List<Task> tasks = const []}) =>
       ..tasks = tasks;
 
 void main() {
-  testWidgets('status picker and priority filter use WorkMindModalCard', (
-    tester,
-  ) async {
+  testWidgets(
+    'status picker uses WorkMindModalCard and priority dropdown opens inline menu',
+    (tester) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -75,12 +76,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(CupertinoIcons.slider_horizontal_3));
     await tester.pumpAndSettle();
-    expect(find.byType(WorkMindModalCard), findsOneWidget);
-    expect(find.text('FILTER TASKS'), findsOneWidget);
-    expect(find.text('Filter by Priority'), findsOneWidget);
+    expect(find.byType(WorkMindModalCard), findsNothing);
+    expect(find.byType(WorkMindDropdownMenu<String>), findsOneWidget);
+    expect(find.text('High priority'), findsOneWidget);
     await tester.tap(find.text('High priority'));
     await tester.pumpAndSettle();
-    expect(find.byType(WorkMindModalCard), findsNothing);
+    expect(find.byType(WorkMindDropdownMenu<String>), findsNothing);
     expect(find.text('Priority: High'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

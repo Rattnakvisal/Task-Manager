@@ -34,27 +34,27 @@
             'label' => 'Pending',
             'badge' => 'bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/60',
             'dot' => 'bg-amber-500',
-            'glow' => 'from-amber-400/10 via-transparent to-transparent',
+            'glow' => 'from-amber-400/15 via-transparent to-transparent',
         ],
         'in_progress' => [
             'label' => 'In Progress',
             'badge' => 'bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900/60',
             'dot' => 'bg-blue-500',
-            'glow' => 'from-blue-400/10 via-transparent to-transparent',
+            'glow' => 'from-blue-400/15 via-transparent to-transparent',
         ],
         'completed' => [
             'label' => 'Completed',
             'badge' => 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900/60',
             'dot' => 'bg-emerald-500',
-            'glow' => 'from-emerald-400/10 via-transparent to-transparent',
+            'glow' => 'from-emerald-400/15 via-transparent to-transparent',
         ],
     ];
 
     $status = $statusConfig[$task->status] ?? $statusConfig['pending'];
 
     $categoryColors = [
-        'Work' => 'bg-purple-50 text-purple-700 border-purple-200/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-900/60',
-        'Personal' => 'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-900/60',
+        'Work' => 'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-900/60',
+        'Personal' => 'bg-purple-50 text-purple-700 border-purple-200/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-900/60',
         'Urgent' => 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900/60',
         'Design' => 'bg-pink-50 text-pink-700 border-pink-200/80 dark:bg-pink-950/50 dark:text-pink-300 dark:border-pink-900/60',
         'Dev' => 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-900/60',
@@ -62,12 +62,16 @@
         'Finance' => 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900/60',
     ];
 
-    $catStyle = $categoryColors[$task->category] ?? 'bg-purple-50 text-purple-700 border-purple-200/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-900/60';
+    $standardCategories = ['Work', 'Personal', 'Dev', 'Design', 'Urgent', 'Study', 'Finance'];
+    if ($task->category && !in_array($task->category, $standardCategories, true)) {
+        array_unshift($standardCategories, $task->category);
+    }
+
+    $catStyle = $categoryColors[$task->category] ?? 'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-900/60';
 
     $hasSubtasks = $task->subtasks_count > 0;
     $progressPercent = $task->subtasks_progress;
 
-    // Colorful icon styles for subtask checklist items
     $subtaskIconPalette = [
         ['icon' => 'book', 'style' => 'bg-blue-50 text-blue-600 border border-blue-100/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900/50'],
         ['icon' => 'layers', 'style' => 'bg-purple-50 text-purple-600 border border-purple-100/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-900/50'],
@@ -76,7 +80,6 @@
         ['icon' => 'flask', 'style' => 'bg-rose-50 text-rose-600 border border-rose-100/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900/50'],
     ];
 
-    // Due countdown summary badge
     $dueCountdown = null;
     if ($task->due_date && $task->status !== 'completed' && !$task->is_overdue) {
         $today = now()->startOfDay();
@@ -91,29 +94,122 @@
         }
     }
 
-    // Description subtitle snippet for hero card
+    $hasCustomDescription = $task->description && $task->description !== 'Created via Nova in WorkMind.';
     $descriptionSummary = 'Keep the goal, requirements, and next steps together in one focused workspace.';
-    if ($task->description && $task->description !== 'Created via Nova in WorkMind.') {
+    if ($hasCustomDescription) {
         $cleanDesc = trim(preg_replace('/\s+/', ' ', $task->description));
         if (!empty($cleanDesc)) {
-            $descriptionSummary = \Illuminate\Support\Str::limit($cleanDesc, 140);
+            $descriptionSummary = \Illuminate\Support\Str::limit($cleanDesc, 150);
         }
     }
 @endphp
 
 @section('content')
-<div class="w-full space-y-[14px]" id="task-details-view" data-task-id="{{ $task->id }}" data-task-status="{{ $task->status }}">
+<div class="mx-auto max-w-[1440px] space-y-4" id="task-details-view" data-task-id="{{ $task->id }}" data-task-status="{{ $task->status }}">
 
     {{-- =========================================================
-         HERO HEADER CARD WITH GENERIC PRODUCTIVITY ILLUSTRATION
+         1. TOP BREADCRUMB & QUICK ACTION TOOLBAR
     ========================================================== --}}
-    <section class="task-detail-card task-detail-hero task-detail-reveal relative overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-7 lg:p-8 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" style="--task-card-index: 0">
-        {{-- Background subtle ambient aura --}}
-        <div id="hero-aura-glow" class="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gradient-to-br {{ $status['glow'] }} blur-3xl transition-all duration-700"></div>
+    <nav class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+            <a href="{{ route('tasks.index') }}"
+                class="group inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+                <x-icon name="arrow-left" class="h-3.5 w-3.5 transition group-hover:-translate-x-0.5" />
+                <span data-i18n="back_to_tasks">Back to Tasks</span>
+            </a>
+
+            <span class="hidden items-center gap-1.5 rounded-xl border border-slate-200/70 bg-slate-100/70 px-3 py-1.5 font-mono text-xs font-bold text-slate-500 sm:inline-flex dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-400">
+                #{{ $task->id }}
+            </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            {{-- Live Pin Toggle --}}
+            <button type="button"
+                data-detail-pin-task
+                data-pinned="{{ $task->is_pinned ? 'true' : 'false' }}"
+                class="inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold shadow-2xs transition {{ $task->is_pinned ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300' : 'border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800' }}">
+                <x-icon name="pin" class="h-3.5 w-3.5 {{ $task->is_pinned ? 'text-amber-500' : '' }}" />
+                <span class="detail-pin-text">{{ $task->is_pinned ? 'Pinned' : 'Pin' }}</span>
+            </button>
+
+            {{-- Focus Session Shortcut --}}
+            <a href="{{ route('focus', ['task' => $task->id]) }}"
+                class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-indigo-200/90 bg-indigo-50/80 px-3.5 text-xs font-bold text-indigo-700 shadow-2xs transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-900/60">
+                <x-icon name="timer" class="h-3.5 w-3.5" />
+                <span data-i18n="start_focus_session">Start Focus</span>
+            </a>
+
+            {{-- Edit Task Button --}}
+            <a href="{{ route('tasks.edit', $task) }}"
+                data-edit-task-id="{{ $task->id }}"
+                class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-blue-800 dark:hover:text-blue-400">
+                <x-icon name="edit" class="h-3.5 w-3.5" />
+                <span data-i18n="edit_task">Edit Task</span>
+            </a>
+
+            {{-- More Actions Dropdown --}}
+            <div class="relative" data-dropdown>
+                <button type="button"
+                    data-dropdown-toggle
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    class="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3 text-xs font-bold text-slate-600 shadow-2xs transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                    aria-label="More actions">
+                    <x-icon name="more-horizontal" class="h-4 w-4" />
+                    <svg viewBox="0 0 24 24" class="h-3 w-3 text-slate-400 transition-transform duration-200" data-dropdown-chevron fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+
+                <div class="wm-dropdown-panel absolute right-0 top-11 z-40 hidden w-52" data-dropdown-menu role="menu">
+                    <button type="button" role="menuitem" id="btn-dropdown-ai-breakdown" class="wm-dropdown-item">
+                        <span class="wm-opt-badge wm-opt-badge--purple">
+                            <x-icon name="sparkles" class="h-3.5 w-3.5" />
+                        </span>
+                        <span>AI Magic Breakdown</span>
+                    </button>
+
+                    <button type="button" role="menuitem" data-copy-task-url="{{ route('tasks.show', $task) }}" class="wm-dropdown-item">
+                        <span class="wm-opt-badge wm-opt-badge--indigo">
+                            <x-icon name="copy" class="h-3.5 w-3.5" />
+                        </span>
+                        <span data-i18n="copy_task_link">Copy Task Link</span>
+                    </button>
+
+                    <button type="button" role="menuitem" id="btn-dropdown-edit-title" class="wm-dropdown-item">
+                        <span class="wm-opt-badge wm-opt-badge--blue">
+                            <x-icon name="edit" class="h-3.5 w-3.5" />
+                        </span>
+                        <span>Rename Title Inline</span>
+                    </button>
+
+                    <div class="wm-dropdown-divider"></div>
+
+                    <form method="POST" action="{{ route('tasks.destroy', $task) }}" data-confirm="Delete this task?">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" role="menuitem" class="wm-dropdown-item wm-dropdown-item--danger">
+                            <x-icon name="trash" class="h-3.5 w-3.5" />
+                            <span>Delete Task</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+
+    {{-- =========================================================
+         2. HERO HEADER CARD WITH LIVE STATUS & 3D ILLUSTRATION
+    ========================================================== --}}
+    <section class="task-detail-card task-detail-hero task-detail-reveal relative rounded-[1.75rem] border border-slate-200/80 bg-white p-6 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-7 lg:p-8 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" style="--task-card-index: 0">
+        {{-- Clipped background ambient aura --}}
+        <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[1.75rem]">
+            <div id="hero-aura-glow" class="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gradient-to-br {{ $status['glow'] }} blur-3xl transition-all duration-700"></div>
+        </div>
 
         <div class="relative flex flex-col justify-between gap-7 md:flex-row md:items-center lg:gap-10">
-            {{-- Left: Badges, Title, Summary & Status Switcher --}}
-            <div class="min-w-0 flex-1 space-y-4 sm:space-y-5">
+            {{-- Left: Badges, Inline-Editable Title, Summary & Status Switcher --}}
+            <div class="min-w-0 flex-1 space-y-4">
                 {{-- Badges Row --}}
                 <div class="flex flex-wrap items-center gap-2">
                     {{-- Status Badge --}}
@@ -123,152 +219,160 @@
                         <span id="hero-status-text">{{ $status['label'] }}</span>
                     </span>
 
-                    {{-- Priority Badge --}}
-                    <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide {{ $priority['badge'] }}">
-                        <x-icon name="flag" class="h-3.5 w-3.5 {{ $priority['accent'] }}" />
-                        <span>{{ $priority['label'] }}</span>
+                    {{-- Priority Badge (Synced live with Properties dropdown) --}}
+                    <span id="hero-priority-badge" class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide {{ $priority['badge'] }}">
+                        <x-icon name="flag" class="h-3.5 w-3.5" />
+                        <span id="hero-priority-text">{{ $priority['label'] }}</span>
                     </span>
 
-                    {{-- Category Pill --}}
-                    @if($task->category)
-                        <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide {{ $catStyle }}">
-                            <x-icon name="layers" class="h-3 w-3" />
-                            <span>{{ $task->category }}</span>
-                        </span>
-                    @endif
+                    {{-- Category Pill (Synced live with Properties dropdown) --}}
+                    <span id="hero-category-badge" class="{{ $task->category ? 'inline-flex' : 'hidden' }} items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide {{ $catStyle }}">
+                        <x-icon name="layers" class="h-3 w-3" />
+                        <span id="hero-category-text">{{ $task->category }}</span>
+                    </span>
 
                     {{-- Overdue or Due Countdown Badge --}}
                     @if($task->is_overdue)
-                        <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/60 dark:text-rose-300">
+                        <span id="hero-due-badge" class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/60 dark:text-rose-300">
                             <span class="h-1.5 w-1.5 rounded-full bg-rose-500 animate-ping"></span>
                             <span>Overdue</span>
                         </span>
                     @elseif($dueCountdown)
-                        <span class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/50 dark:text-sky-300">
+                        <span id="hero-due-badge" class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/50 dark:text-sky-300">
                             <x-icon name="clock" class="h-3 w-3" />
                             <span>{{ $dueCountdown }}</span>
                         </span>
                     @endif
                 </div>
 
-                {{-- Task Title --}}
-                <h1 id="hero-task-title"
-                    class="break-words text-2xl font-black tracking-tight text-slate-950 sm:text-3xl lg:text-4xl dark:text-white transition-colors duration-200 {{ $task->status === 'completed' ? 'line-through text-slate-400 dark:text-slate-500' : '' }}">
-                    {{ $task->title }}
-                </h1>
+                {{-- Task Title + Quick Inline Rename --}}
+                <div id="hero-title-display-wrap" class="group/title flex items-start gap-2.5">
+                    <h1 id="hero-task-title"
+                        class="break-words text-2xl font-black tracking-tight text-slate-950 sm:text-3xl lg:text-4xl dark:text-white transition-colors duration-200 {{ $task->status === 'completed' ? 'line-through text-slate-400 dark:text-slate-500' : '' }}">
+                        {{ $task->title }}
+                    </h1>
+                    <button type="button"
+                        id="btn-trigger-edit-title"
+                        class="mt-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-transparent text-slate-400 opacity-0 transition group-hover/title:opacity-100 hover:border-slate-200 hover:bg-slate-50 hover:text-indigo-600 focus:opacity-100 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                        title="Quick rename title">
+                        <x-icon name="edit" class="h-4 w-4" />
+                    </button>
+                </div>
+
+                <form id="form-edit-title" class="hidden max-w-2xl space-y-2.5">
+                    <input type="text"
+                        id="input-edit-title"
+                        value="{{ $task->title }}"
+                        maxlength="255"
+                        required
+                        class="h-12 w-full rounded-2xl border border-indigo-300 bg-white px-4 text-lg font-extrabold text-slate-950 outline-none ring-4 ring-indigo-100 dark:border-indigo-700 dark:bg-slate-800 dark:text-white dark:ring-indigo-900/40">
+                    <div class="flex items-center gap-2">
+                        <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-indigo-700">
+                            Save Title
+                        </button>
+                        <button type="button" id="btn-cancel-edit-title" class="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
 
                 {{-- Subtitle / Summary snippet --}}
                 <p id="hero-task-summary" class="max-w-3xl text-sm leading-6 text-slate-500 sm:text-[15px] dark:text-slate-400">
                     {{ $descriptionSummary }}
                 </p>
 
-                {{-- 1-Click Segmented Status Pill Container & Mark Done Action --}}
-                <div class="pt-2 flex flex-wrap items-center gap-3">
-                    <div>
-                        <p class="mb-2 text-xs font-bold text-slate-800 dark:text-slate-200">Task Status</p>
-                        <div class="inline-flex max-w-full flex-wrap items-center rounded-full border border-slate-200/80 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-800/80" role="group" aria-label="Task Status Selector">
-                            {{-- Pending Option --}}
+                {{-- 1-Click Segmented Status Switcher & Primary Completion CTA --}}
+                <div class="pt-1">
+                    <p class="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">Workflow Stage</p>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="inline-flex max-w-full flex-wrap items-center rounded-2xl border border-slate-200/80 bg-slate-100/85 p-1 dark:border-slate-800 dark:bg-slate-800/85" role="group" aria-label="Task Status Selector">
                             <button type="button"
                                 data-set-status="pending"
-                                class="status-segment-btn flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 {{ $task->status === 'pending' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white border border-slate-200/80 dark:border-slate-700' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white' }}">
-                                <span class="h-2 w-2 rounded-full bg-slate-400 dark:bg-slate-500"></span>
-                                <span>Pending</span>
+                                class="status-segment-btn flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 {{ $task->status === 'pending' ? 'bg-white text-amber-700 shadow-2xs border border-slate-200/80 dark:bg-slate-900 dark:text-amber-400 dark:border-slate-700' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white' }}">
+                                <span class="h-2 w-2 rounded-full bg-amber-500"></span>
+                                <span data-i18n="pending">Pending</span>
                             </button>
 
-                            {{-- In Progress Option --}}
                             <button type="button"
                                 data-set-status="in_progress"
-                                class="status-segment-btn flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 {{ $task->status === 'in_progress' ? 'bg-white text-blue-600 shadow-xs dark:bg-slate-900 dark:text-blue-400 border border-slate-200/80 dark:border-slate-700' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white' }}">
+                                class="status-segment-btn flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 {{ $task->status === 'in_progress' ? 'bg-white text-blue-600 shadow-2xs border border-slate-200/80 dark:bg-slate-900 dark:text-blue-400 dark:border-slate-700' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white' }}">
                                 <span class="h-2 w-2 rounded-full bg-blue-500"></span>
-                                <span>In Progress</span>
+                                <span data-i18n="in_progress">In Progress</span>
                             </button>
 
-                            {{-- Completed Option --}}
                             <button type="button"
                                 data-set-status="completed"
-                                class="status-segment-btn flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 {{ $task->status === 'completed' ? 'bg-white text-emerald-600 shadow-xs dark:bg-slate-900 dark:text-emerald-400 border border-slate-200/80 dark:border-slate-700' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white' }}">
+                                class="status-segment-btn flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 {{ $task->status === 'completed' ? 'bg-white text-emerald-600 shadow-2xs border border-slate-200/80 dark:bg-slate-900 dark:text-emerald-400 dark:border-slate-700' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white' }}">
                                 <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                                <span>Completed</span>
+                                <span data-i18n="completed">Completed</span>
                             </button>
                         </div>
-                    </div>
 
-                    {{-- Dedicated Mark Done Button --}}
-                    @if ($task->status !== 'completed')
-                        <div class="mt-4 sm:mt-5" id="hero-mark-done-container">
-                            <button
-                                type="button"
-                                id="btn-hero-mark-done"
-                                class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-95"
-                                title="Mark task as completed"
-                            >
-                                <x-icon name="check-circle" class="h-4 w-4" />
-                                <span data-i18n="mark_done_btn">Mark as Done</span>
-                            </button>
-                        </div>
-                        <div class="mt-4 sm:mt-5">
-                            <a
-                                href="{{ route('focus', ['task' => $task->id]) }}"
-                                class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/20 transition hover:from-indigo-700 hover:to-violet-700 active:scale-95"
-                                title="Start a focused Pomodoro session"
-                            >
-                                <x-icon name="zap" class="h-3.5 w-3.5" />
-                                <span>Start Focus</span>
-                            </a>
-                        </div>
-                    @endif
+                        @if ($task->status !== 'completed')
+                            <div id="hero-mark-done-container">
+                                <button
+                                    type="button"
+                                    id="btn-hero-mark-done"
+                                    class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 active:scale-95"
+                                    title="Mark task as completed"
+                                >
+                                    <x-icon name="check-circle" class="h-4 w-4" />
+                                    <span data-i18n="mark_done_btn">Mark as Done</span>
+                                </button>
+                            </div>
+                        @endif
+                    </div>
                 </div>
             </div>
 
-            {{-- Right: Generic task productivity illustration --}}
+            {{-- Right: Layered 3D Isometric Productivity Visual --}}
             <div class="task-detail-visual relative hidden shrink-0 items-center justify-center p-2 sm:flex lg:p-4" aria-hidden="true">
-                {{-- Ambient glowing blur --}}
-                <div class="absolute inset-0 rounded-full bg-blue-400/20 blur-2xl"></div>
+                <div class="absolute inset-0 rounded-full bg-indigo-400/20 blur-2xl"></div>
 
-                {{-- Layered 3D isometric task card --}}
                 <div class="task-detail-visual-stage relative h-44 w-52 lg:h-48 lg:w-60">
-                    <div class="task-detail-depth-layer task-detail-depth-layer--back absolute inset-0 rounded-2xl" aria-hidden="true"></div>
-                    <div class="task-detail-depth-layer task-detail-depth-layer--middle absolute inset-0 rounded-2xl" aria-hidden="true"></div>
+                    <div class="task-detail-depth-layer task-detail-depth-layer--back absolute inset-0 rounded-2xl"></div>
+                    <div class="task-detail-depth-layer task-detail-depth-layer--middle absolute inset-0 rounded-2xl"></div>
 
                     <div class="task-detail-visual-card absolute inset-0 rounded-2xl border border-white/70 bg-gradient-to-br from-white/95 via-blue-50/80 to-indigo-100/70 p-4 shadow-[0_24px_55px_-18px_rgba(37,99,235,0.42)] backdrop-blur-md dark:border-slate-700/70 dark:from-slate-800/95 dark:via-slate-850 dark:to-slate-900">
-                    {{-- Mini browser header dots --}}
-                    <div class="task-visual-header flex items-center gap-1.5 border-b border-slate-100/80 pb-2.5 dark:border-slate-700/60">
-                        <span class="h-2 w-2 rounded-full bg-blue-400/60"></span>
-                        <span class="h-2 w-2 rounded-full bg-slate-300/60 dark:bg-slate-600"></span>
-                        <span class="h-2 w-2 rounded-full bg-slate-200/60 dark:bg-slate-700"></span>
-                    </div>
-
-                    {{-- Generic checklist content --}}
-                    <div class="task-visual-content mt-4 space-y-3">
-                        <div class="flex items-center gap-3">
-                            <span class="task-visual-check flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-500/25">
-                                <x-icon name="task-logo" class="h-5 w-5" />
+                        <div class="task-visual-header flex items-center justify-between border-b border-slate-100/80 pb-2.5 dark:border-slate-700/60">
+                            <div class="flex items-center gap-1.5">
+                                <span class="h-2 w-2 rounded-full bg-indigo-400/80"></span>
+                                <span class="h-2 w-2 rounded-full bg-slate-300/70 dark:bg-slate-600"></span>
+                                <span class="h-2 w-2 rounded-full bg-slate-200/70 dark:bg-slate-700"></span>
+                            </div>
+                            <span id="visual-progress-pill" class="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[10px] font-extrabold text-indigo-600 dark:text-indigo-300">
+                                {{ $hasSubtasks ? $progressPercent . '%' : 'Active' }}
                             </span>
-                            <div class="min-w-0 flex-1 space-y-1.5">
-                                <span class="block h-2 w-4/5 rounded-full bg-blue-200/90 dark:bg-blue-800/70"></span>
-                                <span class="block h-1.5 w-3/5 rounded-full bg-slate-200/90 dark:bg-slate-700"></span>
+                        </div>
+
+                        <div class="task-visual-content mt-4 space-y-3">
+                            <div class="flex items-center gap-3">
+                                <span class="task-visual-check flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-500/25">
+                                    <x-icon name="task-logo" class="h-5 w-5" />
+                                </span>
+                                <div class="min-w-0 flex-1 space-y-1.5">
+                                    <span class="block h-2 w-4/5 rounded-full bg-indigo-200/90 dark:bg-indigo-800/70"></span>
+                                    <span class="block h-1.5 w-3/5 rounded-full bg-slate-200/90 dark:bg-slate-700"></span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="task-visual-check task-visual-check--second flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+                                    <x-icon name="check" class="h-3 w-3 stroke-[3]" />
+                                </span>
+                                <span class="block h-2 flex-1 rounded-full bg-slate-200/80 dark:bg-slate-700"></span>
+                            </div>
+                            <div class="h-1.5 overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-700/80">
+                                <span class="task-visual-progress block h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500"></span>
                             </div>
                         </div>
-                        <div class="flex items-center gap-3">
-                            <span class="task-visual-check task-visual-check--second flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
-                                <x-icon name="check" class="h-3 w-3 stroke-[3]" />
-                            </span>
-                            <span class="block h-2 flex-1 rounded-full bg-slate-200/80 dark:bg-slate-700"></span>
-                        </div>
-                        <div class="h-1.5 overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-700/80">
-                            <span class="task-visual-progress block h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500"></span>
-                        </div>
-                    </div>
 
-                    {{-- Floating priority badge (Top Right) --}}
-                    <div class="task-visual-float-badge absolute -right-3 -top-3 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-lg shadow-purple-500/30 ring-2 ring-white dark:ring-slate-900">
-                        <x-icon name="sparkles" class="h-4 w-4" />
-                    </div>
+                        <div class="task-visual-float-badge absolute -right-3 -top-3 flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-lg shadow-purple-500/30 ring-2 ring-white dark:ring-slate-900">
+                            <x-icon name="sparkles" class="h-4 w-4" />
+                        </div>
 
-                    {{-- Floating Success Badge (Bottom Right) --}}
-                    <div class="task-visual-success absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-lg shadow-emerald-500/30 ring-2 ring-white dark:ring-slate-900">
-                        <x-icon name="check" class="h-4 w-4 stroke-[3]" />
-                    </div>
+                        <div class="task-visual-success absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-lg shadow-emerald-500/30 ring-2 ring-white dark:ring-slate-900">
+                            <x-icon name="check" class="h-4 w-4 stroke-[3]" />
+                        </div>
                     </div>
                 </div>
             </div>
@@ -277,119 +381,122 @@
 
 
     {{-- =========================================================
-         3. MAIN 2-COLUMN PRODUCTIVITY GRID
+         3. MAIN 2-COLUMN PRODUCTIVITY WORKSPACE
     ========================================================== --}}
-    <div class="grid grid-cols-1 gap-[14px] lg:grid-cols-12">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
 
         {{-- =====================================================
-             LEFT COLUMN (8 cols): DESCRIPTION & CHECKLIST
+             LEFT COLUMN (8 cols): DESCRIPTION, TAGS & CHECKLIST
         ====================================================== --}}
-        <div class="space-y-[14px] lg:col-span-8">
+        <div class="space-y-4 lg:col-span-8">
 
             {{-- 1. DESCRIPTION & TAGS CARD --}}
-            <section class="task-detail-card task-detail-reveal rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-6 lg:p-7 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" style="--task-card-index: 2">
-                {{-- Description Header --}}
-                <div class="flex items-center justify-between pb-4">
+            <section class="task-detail-card task-detail-reveal rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-6 lg:p-7 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" style="--task-card-index: 1">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
                     <div class="flex items-center gap-3">
-                        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
                             <x-icon name="clipboard" class="h-4.5 w-4.5" />
                         </span>
-                        <h2 class="text-base font-bold text-slate-950 dark:text-white">Description</h2>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-950 dark:text-white" data-i18n="description">Description</h2>
+                            <p class="text-xs text-slate-400 dark:text-slate-500">Context, requirements, notes, and helpful links.</p>
+                        </div>
                     </div>
 
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-2">
                         <button type="button"
                             id="btn-copy-desc"
-                            class="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:bg-slate-800"
                             title="Copy description">
-                            <x-icon name="clipboard" class="h-3.5 w-3.5" />
-                            <span>Copy</span>
+                            <x-icon name="copy" class="h-3.5 w-3.5" />
+                            <span id="copy-desc-label">Copy</span>
                         </button>
                         <button type="button"
                             id="btn-toggle-edit-desc"
-                            class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400">
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/60">
                             <x-icon name="edit" class="h-3.5 w-3.5" />
-                            <span id="text-edit-desc-action">Edit description</span>
+                            <span id="text-edit-desc-action">Edit</span>
                         </button>
                     </div>
                 </div>
 
                 {{-- Description Display View --}}
-                <div id="desc-view-container" class="mt-2">
-                    <div class="min-h-24 rounded-2xl border border-slate-100 border-l-4 border-l-blue-500 bg-slate-50/70 p-4 text-sm leading-6 text-slate-700 sm:min-h-28 sm:p-5 dark:border-slate-800/80 dark:border-l-blue-400 dark:bg-slate-800/50 dark:text-slate-300">
-                        <p id="desc-text-content" class="whitespace-pre-wrap break-words">
-                            {{ $task->description ?: 'Created via Nova in WorkMind.' }}
-                        </p>
+                <div id="desc-view-container" class="mt-1">
+                    <div class="min-h-24 rounded-2xl border border-slate-100 border-l-4 border-l-indigo-500 bg-slate-50/70 p-4 text-sm leading-relaxed text-slate-700 sm:p-5 dark:border-slate-800/80 dark:border-l-indigo-400 dark:bg-slate-800/45 dark:text-slate-300">
+                        <p id="desc-text-content" class="whitespace-pre-wrap break-words">{{ $task->description ?: 'No detailed description added yet. Click Edit to add notes, goals, or requirements.' }}</p>
                     </div>
                 </div>
 
-                {{-- Compact Inline Edit Form (Hidden by default) --}}
-                <form id="form-edit-description" class="mt-3 hidden space-y-3">
+                {{-- Inline Edit Description Form --}}
+                <form id="form-edit-description" class="mt-2 hidden space-y-3">
                     <textarea id="input-edit-description"
                         rows="5"
-                        class="min-h-36 w-full resize-y rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:ring-blue-900/40"
-                        placeholder="Write task details or requirements...">{{ $task->description }}</textarea>
-                    <div class="flex items-center justify-end gap-2">
-                        <button type="button" id="btn-cancel-desc" class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                            Cancel
-                        </button>
-                        <button type="submit" class="rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700">
-                            Save Changes
-                        </button>
+                        class="min-h-36 w-full resize-y rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-800 outline-none placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:ring-indigo-900/40"
+                        placeholder="Write task details, acceptance criteria, or notes... (Ctrl + Enter to save)">{{ $task->description }}</textarea>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-medium text-slate-400">Tip: Press Ctrl + Enter to save quickly</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="btn-cancel-desc" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                Cancel
+                            </button>
+                            <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-indigo-700">
+                                Save Description
+                            </button>
+                        </div>
                     </div>
                 </form>
 
-                {{-- Tags Section --}}
-                <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
-                    <div class="flex items-center justify-between mb-3">
+                {{-- Interactive Tags Section --}}
+                <div class="mt-6 border-t border-slate-100 pt-5 dark:border-slate-800">
+                    <div class="mb-3 flex items-center justify-between">
                         <div class="flex items-center gap-2">
-                            <x-icon name="tag" class="h-3.5 w-3.5 text-slate-500" />
-                            <span class="text-xs font-bold text-slate-900 dark:text-white">Tags</span>
+                            <x-icon name="tag" class="h-3.5 w-3.5 text-indigo-500" />
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300">Tags</span>
                         </div>
 
-                        {{-- Small '+' button to add new tag inline --}}
                         <button type="button"
                             id="btn-add-tag-trigger"
-                            class="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:text-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 transition"
+                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 transition hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                             title="Add tag">
-                            <x-icon name="plus" class="h-3.5 w-3.5" />
+                            <x-icon name="plus" class="h-3 w-3" />
+                            <span>Add Tag</span>
                         </button>
                     </div>
 
-                    {{-- Inline compact Add Tag input form --}}
-                    <form id="form-inline-add-tag" class="mb-3 hidden flex items-center gap-2">
+                    {{-- Inline Add Tag Form --}}
+                    <form id="form-inline-add-tag" class="mb-3 hidden flex-wrap items-center gap-2">
                         <input type="text"
                             id="input-inline-new-tag"
-                            placeholder="Type tag name..."
-                            class="h-8 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        <button type="submit" class="h-8 rounded-lg bg-blue-600 px-3 text-xs font-bold text-white hover:bg-blue-700">
+                            placeholder="Type tag name (e.g. backend, urgent)..."
+                            class="h-9 flex-1 min-w-[180px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        <button type="submit" class="h-9 rounded-xl bg-indigo-600 px-3.5 text-xs font-bold text-white hover:bg-indigo-700">
                             Add
                         </button>
-                        <button type="button" id="btn-cancel-inline-tag" class="h-8 rounded-lg border border-slate-200 px-2 text-xs text-slate-500 hover:bg-slate-50 dark:border-slate-700">
+                        <button type="button" id="btn-cancel-inline-tag" class="h-9 rounded-xl border border-slate-200 px-2.5 text-xs font-bold text-slate-500 hover:bg-slate-50 dark:border-slate-700">
                             ✕
                         </button>
                     </form>
 
-                    {{-- Tags Container --}}
+                    {{-- Tags Chips Container with Remove Support --}}
                     <div class="flex flex-wrap gap-2" id="detail-tags-container" aria-label="Tags">
                         @if($task->tags && count($task->tags) > 0)
                             @foreach($task->tags as $tag)
-                                <span class="group inline-flex items-center gap-1 rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100/70 dark:border-blue-900/40 dark:bg-blue-950/40 dark:text-blue-300">
-                                    <span class="text-blue-500 dark:text-blue-400">#</span>
-                                    <span>{{ $tag }}</span>
+                                <span data-tag-chip="{{ $tag }}" class="group inline-flex items-center gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50/75 px-3 py-1 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100/80 dark:border-indigo-900/50 dark:bg-indigo-950/45 dark:text-indigo-300">
+                                    <span class="text-indigo-400">#</span>
+                                    <span class="tag-chip-text">{{ $tag }}</span>
+                                    <button type="button" data-remove-detail-tag="{{ $tag }}" class="ml-0.5 rounded text-indigo-400 transition hover:text-rose-600 dark:hover:text-rose-400" title="Remove tag" aria-label="Remove tag {{ $tag }}">×</button>
                                 </span>
                             @endforeach
                         @else
-                            <span class="text-xs text-slate-400 dark:text-slate-500" id="tags-empty-hint">No tags attached. Click + to add.</span>
+                            <span class="text-xs text-slate-400 dark:text-slate-500" id="tags-empty-hint">No tags attached yet. Click + Add Tag to organize.</span>
                         @endif
                     </div>
                 </div>
             </section>
 
 
-            {{-- 2. CHECKLIST & SUBTASKS CARD --}}
-            <section class="task-detail-card task-detail-reveal rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-6 lg:p-7 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" id="checklist-card" style="--task-card-index: 3">
-                {{-- Header with Pill Counter & AI Breakdown Button --}}
+            {{-- 2. CHECKLIST & MILESTONES CARD --}}
+            <section class="task-detail-card task-detail-reveal rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-6 lg:p-7 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" id="checklist-card" style="--task-card-index: 2">
                 <div class="flex flex-wrap items-center justify-between gap-3 pb-4">
                     <div class="flex items-center gap-3">
                         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
@@ -398,36 +505,45 @@
                         <div>
                             <div class="flex items-center gap-2">
                                 <h2 class="text-base font-bold text-slate-950 dark:text-white">Checklist</h2>
-                                <span id="checklist-counter-badge" class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                <span id="checklist-counter-badge" class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-extrabold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                     <span id="detail-completed-count">{{ $task->completed_subtasks_count }}</span>/<span id="detail-total-count">{{ $task->subtasks_count }}</span>
                                 </span>
                             </div>
-                            <p class="text-xs text-slate-400 dark:text-slate-500">Break work down into manageable, actionable milestones.</p>
+                            <p class="text-xs text-slate-400 dark:text-slate-500">Break work down into clear, actionable milestones.</p>
                         </div>
                     </div>
 
-                    {{-- AI Magic Breakdown Pill Button --}}
-                    <button type="button"
-                        id="btn-detail-ai-breakdown"
-                        data-ai-detail-breakdown="{{ $task->id }}"
-                        class="inline-flex items-center gap-1.5 rounded-xl border border-purple-200/80 bg-purple-50/80 px-3.5 py-1.5 text-xs font-bold text-purple-700 shadow-2xs transition hover:border-purple-300 hover:bg-purple-100 dark:border-purple-900/60 dark:bg-purple-950/50 dark:text-purple-300 dark:hover:bg-purple-900/60"
-                        title="Generate smart subtasks using Nova AI">
-                        <x-icon name="sparkles" class="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
-                        <span>AI Breakdown</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        {{-- Quick Checklist Filter Pills --}}
+                        <div class="inline-flex items-center rounded-xl border border-slate-200/80 bg-slate-100/80 p-0.5 text-[11px] font-bold dark:border-slate-800 dark:bg-slate-800/80" id="checklist-filter-group">
+                            <button type="button" data-subtask-filter="all" class="rounded-lg bg-white px-2.5 py-1 text-slate-800 shadow-2xs dark:bg-slate-900 dark:text-white" data-i18n="all_items">All</button>
+                            <button type="button" data-subtask-filter="remaining" class="rounded-lg px-2.5 py-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white" data-i18n="remaining_items">Remaining</button>
+                            <button type="button" data-subtask-filter="done" class="rounded-lg px-2.5 py-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white" data-i18n="completed_items">Done</button>
+                        </div>
+
+                        {{-- AI Magic Breakdown Pill Button --}}
+                        <button type="button"
+                            id="btn-detail-ai-breakdown"
+                            data-ai-detail-breakdown="{{ $task->id }}"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-purple-200/80 bg-purple-50/85 px-3.5 py-1.5 text-xs font-bold text-purple-700 shadow-2xs transition hover:border-purple-300 hover:bg-purple-100 dark:border-purple-900/60 dark:bg-purple-950/50 dark:text-purple-300 dark:hover:bg-purple-900/60"
+                            title="Generate smart subtasks using Nova AI">
+                            <x-icon name="sparkles" class="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
+                            <span>AI Breakdown</span>
+                        </button>
+                    </div>
                 </div>
 
-                {{-- Thin Sleek Progress Bar --}}
-                <div class="mt-2 flex items-center gap-3" id="checklist-progress-container">
-                    <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                {{-- Sleek Gradient Progress Bar --}}
+                <div class="mt-1 flex items-center gap-3" id="checklist-progress-container">
+                    <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                         <div id="detail-progress-bar"
-                            class="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                            class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-blue-500 to-emerald-500 transition-all duration-500"
                             style="width: {{ $progressPercent }}%"></div>
                     </div>
                     <span id="detail-progress-percent" class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">{{ $progressPercent }}%</span>
                 </div>
 
-                {{-- Subtasks Cards List --}}
+                {{-- Subtasks List --}}
                 <div class="mt-5 space-y-2.5" id="detail-subtasks-list">
                     @forelse($task->subtasks ?? [] as $index => $subtask)
                         @php
@@ -435,63 +551,55 @@
                             $isDone = !empty($subtask['completed']);
                             $iconData = $subtaskIconPalette[$index % count($subtaskIconPalette)];
                         @endphp
-                        <div class="group flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3.5 shadow-2xs transition hover:border-slate-200 hover:shadow-xs dark:border-slate-800/80 dark:bg-slate-900 dark:hover:border-slate-700"
-                            data-subtask-item-id="{{ $stId }}">
+                        <div class="subtask-row-item group flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3.5 shadow-2xs hover:border-indigo-200/70 hover:shadow-xs dark:border-slate-800/80 dark:bg-slate-900 dark:hover:border-slate-700"
+                            data-subtask-item-id="{{ $stId }}"
+                            data-subtask-done="{{ $isDone ? 'true' : 'false' }}">
                             <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                                {{-- Checkbox --}}
                                 <input type="checkbox"
                                     data-task-subtask-toggle="{{ $task->id }}"
                                     data-subtask-id="{{ $stId }}"
                                     {{ $isDone ? 'checked' : '' }}
-                                    class="h-5 w-5 rounded-lg border-slate-300 text-blue-600 focus:ring-0 dark:border-slate-600 dark:bg-slate-800 transition cursor-pointer">
+                                    class="h-5 w-5 rounded-lg border-slate-300 text-emerald-600 focus:ring-0 dark:border-slate-600 dark:bg-slate-800 transition cursor-pointer">
 
-                                {{-- Category Icon Box --}}
                                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl {{ $iconData['style'] }}">
                                     <x-icon :name="$iconData['icon']" class="h-4 w-4" />
                                 </span>
 
-                                {{-- Title Text --}}
-                                <span class="subtask-title-text break-words text-xs sm:text-sm font-medium transition-colors duration-200 {{ $isDone ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200' }}">
+                                <span class="subtask-title-text break-words text-xs sm:text-sm font-semibold transition-colors duration-200 {{ $isDone ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200' }}">
                                     {{ $subtask['title'] }}
                                 </span>
                             </label>
 
                             <div class="flex items-center gap-1">
-                                {{-- Delete Button on Hover --}}
                                 <button type="button"
                                     data-delete-subtask-id="{{ $stId }}"
-                                    class="opacity-0 group-hover:opacity-100 rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition"
+                                    class="rounded-lg p-1.5 text-slate-400 opacity-75 transition hover:bg-rose-50 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                                     title="Delete milestone">
                                     <x-icon name="trash" class="h-3.5 w-3.5" />
                                 </button>
-
-                                {{-- Drag Handle Dots --}}
-                                <span class="text-slate-300 dark:text-slate-600 cursor-grab text-xs font-mono select-none px-1">
-                                    :::
-                                </span>
                             </div>
                         </div>
                     @empty
-                        <div id="checklist-empty-state" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center dark:border-slate-800 dark:bg-slate-800/20">
-                            <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+                        <div id="checklist-empty-state" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-7 text-center dark:border-slate-800 dark:bg-slate-800/20">
+                            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
                                 <x-icon name="check-circle" class="h-5 w-5" />
                             </span>
-                            <p class="mt-2 text-sm font-bold text-slate-700 dark:text-slate-300">No checklist items yet</p>
+                            <p class="mt-2.5 text-sm font-bold text-slate-800 dark:text-slate-200">No checklist items yet</p>
                             <p class="mt-1 text-xs text-slate-400">Add milestones below or click AI Breakdown to generate smart steps automatically.</p>
                         </div>
                     @endforelse
                 </div>
 
-                {{-- Compact Inline Add New Subtask Form --}}
+                {{-- Inline Add New Subtask Form --}}
                 <form id="form-add-subtask" class="mt-5 flex items-center gap-2">
                     @csrf
                     <input type="text"
                         id="input-new-subtask"
-                        placeholder="Add a new checklist step... (Press Enter)"
-                        class="h-10 flex-1 rounded-xl border border-slate-200/90 bg-slate-50/60 px-4 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:placeholder:text-slate-500"
+                        placeholder="Add a new checklist milestone... (Press Enter)"
+                        class="h-11 flex-1 rounded-xl border border-slate-200/90 bg-slate-50/60 px-4 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-3 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:ring-indigo-900/40"
                         required>
                     <button type="submit"
-                        class="inline-flex h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700 active:scale-95">
+                        class="inline-flex h-11 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white shadow-2xs transition hover:bg-indigo-700 active:scale-95">
                         <x-icon name="plus" class="h-3.5 w-3.5" />
                         <span>Add Step</span>
                     </button>
@@ -503,127 +611,135 @@
         {{-- =====================================================
              RIGHT COLUMN (4 cols): PROPERTIES & TIMELINE
         ====================================================== --}}
-        <div class="space-y-[14px] lg:col-span-4">
+        <div class="space-y-4 lg:col-span-4">
 
-            {{-- 1. PROPERTIES CARD --}}
-            <section class="task-detail-card task-detail-reveal rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-6 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" style="--task-card-index: 2">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            {{-- 1. INTERACTIVE PROPERTIES CARD WITH BEAUTIFUL PILL DROPDOWNS --}}
+            <section class="task-detail-card task-detail-reveal rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-6 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" style="--task-card-index: 1">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3.5 dark:border-slate-800">
                     <div class="flex items-center gap-2">
-                        <x-icon name="settings" class="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">Properties</h3>
+                        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                            <x-icon name="settings" class="h-3.5 w-3.5" />
+                        </span>
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">Properties</h3>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-xs font-bold text-slate-400 font-mono">#{{ $task->id }}</span>
-                        <a href="{{ route('tasks.edit', $task) }}"
-                            data-edit-task-id="{{ $task->id }}"
-                            class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/50 dark:hover:text-blue-400"
-                            aria-label="Edit task" title="Edit task">
-                            <x-icon name="edit" class="h-3.5 w-3.5" />
-                        </a>
-                        <form method="POST" action="{{ route('tasks.destroy', $task) }}" data-confirm="Delete this task?" class="inline">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit"
-                                class="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
-                                aria-label="Delete task" title="Delete task">
-                                <x-icon name="trash" class="h-3.5 w-3.5" />
-                            </button>
-                        </form>
-                    </div>
+                    <span class="rounded-lg bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">#{{ $task->id }}</span>
                 </div>
 
-                <div class="divide-y divide-slate-100 text-xs dark:divide-slate-800">
-                    {{-- Status Row with Dropdown --}}
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                <div class="divide-y divide-slate-100 text-xs dark:divide-slate-800/80">
+                    {{-- Status Row with Dynamic Custom Pill Dropdown --}}
+                    <div class="flex items-center justify-between gap-3 py-3">
+                        <span class="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
                             <x-icon name="circle" class="h-3.5 w-3.5" />
-                            <span>Status</span>
+                            <span data-i18n="status">Status</span>
                         </span>
-                        <div class="relative">
-                            <select id="select-prop-status"
-                                class="cursor-pointer appearance-none rounded-full border border-blue-200/80 bg-blue-50/70 py-1 pl-3 pr-7 text-xs font-bold text-blue-700 shadow-2xs outline-none transition hover:bg-blue-100/70 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
-                                <option value="pending" {{ $task->status === 'pending' ? 'selected' : '' }}>● Pending</option>
-                                <option value="in_progress" {{ $task->status === 'in_progress' ? 'selected' : '' }}>● In Progress</option>
-                                <option value="completed" {{ $task->status === 'completed' ? 'selected' : '' }}>● Completed</option>
+                        <div>
+                            <select id="select-prop-status" name="status" data-select-variant="pill" aria-label="Task status">
+                                <option value="pending" @selected($task->status === 'pending') data-i18n="pending">Pending</option>
+                                <option value="in_progress" @selected($task->status === 'in_progress') data-i18n="in_progress">In Progress</option>
+                                <option value="completed" @selected($task->status === 'completed') data-i18n="completed">Completed</option>
                             </select>
-                            <x-icon name="chevron-down" class="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-blue-500 dark:text-blue-400" />
                         </div>
                     </div>
 
-                    {{-- Priority Row with Dropdown --}}
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                    {{-- Priority Row with Dynamic Custom Pill Dropdown --}}
+                    <div class="flex items-center justify-between gap-3 py-3">
+                        <span class="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
                             <x-icon name="flag" class="h-3.5 w-3.5" />
-                            <span>Priority</span>
+                            <span data-i18n="priority">Priority</span>
                         </span>
-                        <div class="relative">
-                            <select id="select-prop-priority"
-                                class="cursor-pointer appearance-none rounded-full border border-amber-200/80 bg-amber-50/70 py-1 pl-3 pr-7 text-xs font-bold text-amber-700 shadow-2xs outline-none transition hover:bg-amber-100/70 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
-                                <option value="low" {{ $task->priority === 'low' ? 'selected' : '' }}>⚑ Low Priority</option>
-                                <option value="medium" {{ $task->priority === 'medium' ? 'selected' : '' }}>⚑ Medium Priority</option>
-                                <option value="high" {{ $task->priority === 'high' ? 'selected' : '' }}>⚑ High Priority</option>
+                        <div>
+                            <select id="select-prop-priority" name="priority" data-select-variant="pill" aria-label="Task priority">
+                                <option value="low" @selected($task->priority === 'low')>Low Priority</option>
+                                <option value="medium" @selected($task->priority === 'medium')>Medium Priority</option>
+                                <option value="high" @selected($task->priority === 'high')>High Priority</option>
                             </select>
-                            <x-icon name="chevron-down" class="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-amber-600 dark:text-amber-400" />
                         </div>
                     </div>
 
-                    {{-- Category Row --}}
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                    {{-- Category Row with Dynamic Custom Pill Dropdown --}}
+                    <div class="flex items-center justify-between gap-3 py-3">
+                        <span class="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
                             <x-icon name="layers" class="h-3.5 w-3.5" />
-                            <span>Category</span>
+                            <span data-i18n="category">Category</span>
                         </span>
-                        <span class="rounded-lg border px-2.5 py-0.5 font-bold {{ $catStyle }}">
-                            {{ $task->category ?: 'Work' }}
-                        </span>
+                        <div>
+                            <select id="select-prop-category" name="category" data-select-variant="pill" aria-label="Task category">
+                                <option value="">None</option>
+                                @foreach ($standardCategories as $catName)
+                                    <option value="{{ $catName }}" @selected($task->category === $catName)>{{ $catName }}</option>
+                                @endforeach
+                            </select>
+                        </div>
                     </div>
 
-                    {{-- Due Date Row --}}
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                            <x-icon name="calendar" class="h-3.5 w-3.5" />
-                            <span>Due Date</span>
-                        </span>
-                        <a href="{{ route('tasks.edit', $task) }}"
-                            class="inline-flex items-center gap-1.5 rounded-full border {{ $task->is_overdue ? 'border-rose-200 bg-rose-50/80 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300' : 'border-slate-200/80 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300' }} px-3 py-0.5 text-xs font-semibold shadow-2xs transition hover:border-blue-300 dark:hover:border-blue-600">
-                            <span class="h-1.5 w-1.5 rounded-full {{ $task->is_overdue ? 'bg-rose-500' : ($task->due_date ? 'bg-blue-500' : 'bg-slate-400') }}"></span>
-                            <span>{{ $task->due_date ? $task->due_date->format('M j, Y') : 'No due date' }}</span>
-                            <x-icon name="edit" class="h-2.5 w-2.5 opacity-60" />
-                        </a>
+                    {{-- Due Date Row (Inline Quick Date Editor!) --}}
+                    <div class="py-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
+                                <x-icon name="calendar" class="h-3.5 w-3.5" />
+                                <span data-i18n="due_date">Due Date</span>
+                            </span>
+                            <button type="button"
+                                id="btn-toggle-due-editor"
+                                class="inline-flex items-center gap-1.5 rounded-full border {{ $task->is_overdue ? 'border-rose-200 bg-rose-50/80 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300' : 'border-slate-200/90 bg-slate-50/70 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200' }} px-3 py-1 text-xs font-bold shadow-2xs transition hover:border-indigo-300 dark:hover:border-indigo-600">
+                                <span id="prop-due-dot" class="h-1.5 w-1.5 rounded-full {{ $task->is_overdue ? 'bg-rose-500' : ($task->due_date ? 'bg-indigo-500' : 'bg-slate-400') }}"></span>
+                                <span id="prop-due-label">{{ $task->due_date ? $task->due_date->format('M j, Y') : 'Set due date' }}</span>
+                                <x-icon name="chevron-down" class="h-3 w-3 opacity-60" />
+                            </button>
+                        </div>
+                        <div id="inline-due-editor" class="inline-date-popover mt-2.5 hidden rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5 dark:border-slate-800 dark:bg-slate-800/70">
+                            <div class="flex items-center gap-1.5">
+                                <input type="date" id="input-prop-due-date" value="{{ $task->due_date?->format('Y-m-d') ?? '' }}"
+                                    class="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                                <button type="button" id="btn-save-due-date" class="h-8 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-bold text-white hover:bg-indigo-700">Save</button>
+                                <button type="button" id="btn-clear-due-date" class="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-900 dark:text-rose-400">Clear</button>
+                            </div>
+                        </div>
                     </div>
 
-                    {{-- End Date Row --}}
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                            <x-icon name="clock" class="h-3.5 w-3.5" />
-                            <span>End Date</span>
-                        </span>
-                        <a href="{{ route('tasks.edit', $task) }}"
-                            class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-0.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-purple-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-purple-600">
-                            <span class="h-1.5 w-1.5 rounded-full {{ $task->end_date ? 'bg-purple-500' : 'bg-slate-400' }}"></span>
-                            <span>{{ $task->end_date ? $task->end_date->format('M j, Y') : 'No end date' }}</span>
-                            <x-icon name="edit" class="h-2.5 w-2.5 opacity-60" />
-                        </a>
+                    {{-- End Date Row (Inline Quick Date Editor!) --}}
+                    <div class="py-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
+                                <x-icon name="clock" class="h-3.5 w-3.5" />
+                                <span data-i18n="end_date">End Date</span>
+                            </span>
+                            <button type="button"
+                                id="btn-toggle-end-editor"
+                                class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-50/70 px-3 py-1 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-purple-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-purple-600">
+                                <span id="prop-end-dot" class="h-1.5 w-1.5 rounded-full {{ $task->end_date ? 'bg-purple-500' : 'bg-slate-400' }}"></span>
+                                <span id="prop-end-label">{{ $task->end_date ? $task->end_date->format('M j, Y') : 'Set end date' }}</span>
+                                <x-icon name="chevron-down" class="h-3 w-3 opacity-60" />
+                            </button>
+                        </div>
+                        <div id="inline-end-editor" class="inline-date-popover mt-2.5 hidden rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5 dark:border-slate-800 dark:bg-slate-800/70">
+                            <div class="flex items-center gap-1.5">
+                                <input type="date" id="input-prop-end-date" value="{{ $task->end_date?->format('Y-m-d') ?? '' }}"
+                                    class="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-purple-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+                                <button type="button" id="btn-save-end-date" class="h-8 rounded-lg bg-purple-600 px-2.5 text-[11px] font-bold text-white hover:bg-purple-700">Save</button>
+                                <button type="button" id="btn-clear-end-date" class="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-900 dark:text-rose-400">Clear</button>
+                            </div>
+                        </div>
                     </div>
 
                     {{-- Updated Row --}}
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                    <div class="flex items-center justify-between py-3">
+                        <span class="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
                             <x-icon name="activity" class="h-3.5 w-3.5" />
                             <span>Updated</span>
                         </span>
-                        <span id="prop-updated-text" class="text-slate-700 dark:text-slate-300 font-medium">
+                        <span id="prop-updated-text" class="font-semibold text-slate-700 dark:text-slate-300">
                             {{ $task->updated_at->diffForHumans() }}
                         </span>
                     </div>
 
                     {{-- Created Row --}}
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                    <div class="flex items-center justify-between py-3">
+                        <span class="flex items-center gap-2 font-semibold text-slate-500 dark:text-slate-400">
                             <x-icon name="calendar" class="h-3.5 w-3.5" />
                             <span>Created</span>
                         </span>
-                        <span class="text-slate-700 dark:text-slate-300 font-medium">
+                        <span class="font-semibold text-slate-700 dark:text-slate-300">
                             {{ $task->created_at->format('M j, Y') }}
                         </span>
                     </div>
@@ -632,32 +748,31 @@
 
 
             {{-- 2. TIMELINE CARD --}}
-            <section class="task-detail-card task-detail-reveal rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-6 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" style="--task-card-index: 3">
-                <div class="flex items-center gap-2 pb-3">
-                    <x-icon name="clock" class="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">Timeline</h3>
+            <section class="task-detail-card task-detail-reveal rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-[0_8px_30px_-22px_rgba(15,23,42,0.35)] sm:p-6 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none" style="--task-card-index: 2">
+                <div class="flex items-center gap-2 pb-3.5">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                        <x-icon name="clock" class="h-3.5 w-3.5" />
+                    </span>
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">Activity Timeline</h3>
                 </div>
 
-                <div class="relative pl-5 space-y-4 before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800">
-                    {{-- 1. Created --}}
+                <div class="relative space-y-4 pl-5 before:absolute before:bottom-2 before:left-1.5 before:top-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800">
                     <div class="relative">
-                        <span class="absolute -left-5 top-1 h-3 w-3 rounded-full border-2 border-white bg-blue-600 dark:border-slate-900"></span>
-                        <p class="text-xs font-bold text-slate-900 dark:text-white">Created</p>
+                        <span class="absolute -left-5 top-1 h-3 w-3 rounded-full border-2 border-white bg-indigo-600 dark:border-slate-900"></span>
+                        <p class="text-xs font-bold text-slate-900 dark:text-white">Task Created</p>
                         <p class="text-[11px] text-slate-400">{{ $task->created_at->format('M j, Y · g:i A') }}</p>
                     </div>
 
-                    {{-- 2. Last Activity --}}
                     <div class="relative">
                         <span class="absolute -left-5 top-1 h-3 w-3 rounded-full border-2 border-white bg-purple-600 dark:border-slate-900"></span>
                         <p class="text-xs font-bold text-slate-900 dark:text-white">Last Activity</p>
-                        <p class="text-[11px] text-slate-400">{{ $task->updated_at->diffForHumans() }}</p>
+                        <p id="timeline-updated-text" class="text-[11px] text-slate-400">{{ $task->updated_at->diffForHumans() }}</p>
                     </div>
 
-                    {{-- 3. Deadline --}}
                     <div class="relative">
                         <span class="absolute -left-5 top-1 h-3 w-3 rounded-full border-2 border-white {{ $task->is_overdue ? 'bg-rose-500' : 'bg-emerald-500' }} dark:border-slate-900"></span>
-                        <p class="text-xs font-bold text-slate-900 dark:text-white">Deadline</p>
-                        <p class="text-[11px] text-slate-400">
+                        <p class="text-xs font-bold text-slate-900 dark:text-white">Target Deadline</p>
+                        <p id="timeline-deadline-text" class="text-[11px] text-slate-400">
                             {{ $task->due_date ? $task->due_date->format('M j, Y') : 'No deadline set' }}
                         </p>
                     </div>
@@ -668,38 +783,102 @@
     </div>
 </div>
 
-{{-- Inline JavaScript for Interactive Features --}}
+{{-- Inline JavaScript for Interactive Task Details Experience --}}
 <script nonce="{{ Vite::cspNonce() }}">
 document.addEventListener('DOMContentLoaded', () => {
     const taskId = '{{ $task->id }}';
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
-    // =========================================================
-    // 1. ESCAPE KEY TO GO BACK
-    // =========================================================
+    function touchUpdatedTimestamps() {
+        const propUpd = document.getElementById('prop-updated-text');
+        const tlUpd = document.getElementById('timeline-updated-text');
+        if (propUpd) propUpd.textContent = 'Just now';
+        if (tlUpd) tlUpd.textContent = 'Just now';
+    }
+
+    // 1. ESCAPE KEY TO GO BACK (Only when no dropdown, modal, or inline editor is open)
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !document.querySelector('.swal2-container') && !document.querySelector('#task-modal:not(.hidden)')) {
+        if (
+            e.key === 'Escape' &&
+            !document.querySelector('.wm-select-popover') &&
+            !document.querySelector('[data-dropdown-toggle][aria-expanded="true"]') &&
+            !document.querySelector('.swal2-container') &&
+            !document.querySelector('#task-modal:not(.hidden)') &&
+            !document.querySelector('#edit-task-modal:not(.hidden)')
+        ) {
             window.location.assign('{{ route("tasks.index") }}');
         }
     });
 
-    // =========================================================
-    // 2. LIVE STATUS SWITCHER
-    // =========================================================
+    // 2. INLINE TITLE QUICK RENAME
+    const titleDisplayWrap = document.getElementById('hero-title-display-wrap');
+    const heroTaskTitle = document.getElementById('hero-task-title');
+    const formEditTitle = document.getElementById('form-edit-title');
+    const inputEditTitle = document.getElementById('input-edit-title');
+
+    function openTitleEditor() {
+        if (!formEditTitle || !titleDisplayWrap) return;
+        inputEditTitle.value = heroTaskTitle?.textContent?.trim() || '';
+        titleDisplayWrap.classList.add('hidden');
+        formEditTitle.classList.remove('hidden');
+        inputEditTitle.focus();
+        inputEditTitle.select();
+    }
+
+    function closeTitleEditor() {
+        formEditTitle?.classList.add('hidden');
+        titleDisplayWrap?.classList.remove('hidden');
+    }
+
+    document.getElementById('btn-trigger-edit-title')?.addEventListener('click', openTitleEditor);
+    document.getElementById('btn-dropdown-edit-title')?.addEventListener('click', openTitleEditor);
+    document.getElementById('btn-cancel-edit-title')?.addEventListener('click', closeTitleEditor);
+
+    formEditTitle?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nextTitle = inputEditTitle.value.trim();
+        if (!nextTitle) return;
+
+        try {
+            const res = await fetch(`/tasks/${taskId}/quick-update`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({ title: nextTitle }),
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                heroTaskTitle.textContent = nextTitle;
+                document.title = `${nextTitle} - WorkMind`;
+                closeTitleEditor();
+                touchUpdatedTimestamps();
+                if (typeof showToast === 'function') showToast('success', 'Task title updated!');
+            }
+        } catch (_err) {
+            if (typeof showToast === 'function') showToast('error', 'Failed to update title');
+        }
+    });
+
+    // 3. LIVE STATUS SWITCHER (HERO SEGMENTED & PROPERTIES PILL DROPDOWN)
     const statusBtns = document.querySelectorAll('[data-set-status]');
     const heroStatusBadge = document.getElementById('hero-status-badge');
     const heroStatusDot = document.getElementById('hero-status-dot');
     const heroStatusText = document.getElementById('hero-status-text');
-    const heroTaskTitle = document.getElementById('hero-task-title');
     const selectPropStatus = document.getElementById('select-prop-status');
     const heroAuraGlow = document.getElementById('hero-aura-glow');
 
     async function applyStatusUpdate(newStatus) {
+        const taskDetailsView = document.getElementById('task-details-view');
+        const currentStatus = taskDetailsView?.dataset.taskStatus || 'pending';
+        if (newStatus === currentStatus) return;
+
         const curLang = window.localStorage.getItem('task-manager-lang') || 'en';
         const isDark = document.documentElement.classList.contains('dark');
         const currentTaskTitle = heroTaskTitle?.textContent?.trim() || 'Task';
 
-        // SweetAlert Confirmation when marking as completed
         if (newStatus === 'completed' && typeof Swal !== 'undefined') {
             const confirmResult = await Swal.fire({
                 title: curLang === 'km' ? 'សម្គាល់ថាបានបញ្ចប់? (Mark Done)' : 'Mark task as done?',
@@ -711,15 +890,12 @@ document.addEventListener('DOMContentLoaded', () => {
                         }
                     </div>
                     <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                        <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                        </svg>
-                        <span>${curLang === 'km' ? 'កិច្ចការនឹងត្រូវផ្លាស់ប្តូរទៅជា «បានបញ្ចប់»' : 'Status will change to Completed'}</span>
+                        <span>${curLang === 'km' ? '✓ កិច្ចការនឹងត្រូវផ្លាស់ប្តូរទៅជា «បានបញ្ចប់»' : '✓ Status will change to Completed'}</span>
                     </div>
                 `,
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonText: curLang === 'km' ? '✓ បាទ/ចាស រួចរាល់ (Mark Done)' : '✓ Yes, Mark Done',
+                confirmButtonText: curLang === 'km' ? '✓ បាទ/ចាស រួចរាល់' : '✓ Yes, Mark Done',
                 cancelButtonText: curLang === 'km' ? 'បោះបង់' : 'Cancel',
                 confirmButtonColor: '#10b981',
                 cancelButtonColor: isDark ? '#1e293b' : '#f1f5f9',
@@ -733,10 +909,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
 
             if (!confirmResult.isConfirmed) {
-                if (selectPropStatus) {
-                    const currentStatus = document.getElementById('task-details-view')?.dataset.taskStatus || 'pending';
-                    selectPropStatus.value = currentStatus;
-                }
+                if (selectPropStatus) selectPropStatus.value = currentStatus;
                 return;
             }
         }
@@ -753,31 +926,27 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await res.json();
             if (data.success) {
-                const isCompleted = data.status === 'completed';
-                const taskDetailsView = document.getElementById('task-details-view');
                 if (taskDetailsView) taskDetailsView.dataset.taskStatus = data.status;
 
-                // Segmented button updates
                 statusBtns.forEach(btn => {
                     const active = btn.dataset.setStatus === data.status;
                     if (active) {
-                        btn.className = `status-segment-btn flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 bg-white dark:bg-slate-900 shadow-xs border border-slate-200/80 dark:border-slate-700 ${
-                            data.status === 'completed' ? 'text-emerald-600 dark:text-emerald-400' : (data.status === 'in_progress' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-900 dark:text-white')
-                        }`;
+                        const toneText = data.status === 'completed'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : (data.status === 'in_progress' ? 'text-blue-600 dark:text-blue-400' : 'text-amber-700 dark:text-amber-400');
+                        btn.className = `status-segment-btn flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 bg-white dark:bg-slate-900 shadow-2xs border border-slate-200/80 dark:border-slate-700 ${toneText}`;
                     } else {
-                        btn.className = 'status-segment-btn flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all duration-200 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white';
+                        btn.className = 'status-segment-btn flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all duration-200 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white';
                     }
                 });
 
-                // Status badge updates
                 if (data.status === 'completed') {
                     heroStatusBadge.className = 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900/60';
                     heroStatusDot.className = 'h-2 w-2 rounded-full bg-emerald-500 animate-pulse';
                     heroStatusText.textContent = 'Completed';
                     heroTaskTitle.classList.add('line-through', 'text-slate-400', 'dark:text-slate-500');
-                    if (heroAuraGlow) heroAuraGlow.className = 'pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gradient-to-br from-emerald-400/10 via-transparent to-transparent blur-3xl transition-all duration-700';
-
-                    document.getElementById('hero-mark-done-container')?.remove();
+                    if (heroAuraGlow) heroAuraGlow.className = 'absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gradient-to-br from-emerald-400/15 via-transparent to-transparent blur-3xl transition-all duration-700';
+                    document.getElementById('hero-mark-done-container')?.classList.add('hidden');
 
                     if (typeof playTaskChime === 'function') playTaskChime();
                     if (typeof fireConfetti === 'function') fireConfetti();
@@ -789,54 +958,52 @@ document.addEventListener('DOMContentLoaded', () => {
                             text: curLang === 'km' ? 'កិច្ចការត្រូវបានសម្គាល់ថាបានបញ្ចប់ដោយជោគជ័យ!' : 'The task has been marked as completed successfully!',
                             confirmButtonText: curLang === 'km' ? 'យល់ព្រម' : 'OK',
                             confirmButtonColor: '#10b981',
-                            timer: 2200,
+                            timer: 2000,
                             timerProgressBar: true,
                             background: isDark ? '#0f172a' : '#ffffff',
                             color: isDark ? '#f8fafc' : '#0f172a',
                         });
-                    } else if (typeof showToast === 'function') {
-                        showToast('success', 'Task marked as completed! 🎉');
                     }
                 } else if (data.status === 'in_progress') {
                     heroStatusBadge.className = 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide bg-blue-50 text-blue-700 border-blue-200/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900/60';
                     heroStatusDot.className = 'h-2 w-2 rounded-full bg-blue-500 animate-pulse';
                     heroStatusText.textContent = 'In Progress';
                     heroTaskTitle.classList.remove('line-through', 'text-slate-400', 'dark:text-slate-500');
-                    if (heroAuraGlow) heroAuraGlow.className = 'pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gradient-to-br from-blue-400/10 via-transparent to-transparent blur-3xl transition-all duration-700';
+                    if (heroAuraGlow) heroAuraGlow.className = 'absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gradient-to-br from-blue-400/15 via-transparent to-transparent blur-3xl transition-all duration-700';
+                    document.getElementById('hero-mark-done-container')?.classList.remove('hidden');
                     if (typeof showToast === 'function') showToast('info', 'Task set to In Progress');
                 } else {
                     heroStatusBadge.className = 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/60';
                     heroStatusDot.className = 'h-2 w-2 rounded-full bg-amber-500 animate-pulse';
                     heroStatusText.textContent = 'Pending';
                     heroTaskTitle.classList.remove('line-through', 'text-slate-400', 'dark:text-slate-500');
-                    if (heroAuraGlow) heroAuraGlow.className = 'pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gradient-to-br from-amber-400/10 via-transparent to-transparent blur-3xl transition-all duration-700';
-                    if (typeof showToast === 'function') showToast('info', curLang === 'km' ? 'កិច្ចការត្រូវបានបើកឡើងវិញជាមិនទាន់ធ្វើ!' : 'Task reopened to Pending');
+                    if (heroAuraGlow) heroAuraGlow.className = 'absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gradient-to-br from-amber-400/15 via-transparent to-transparent blur-3xl transition-all duration-700';
+                    document.getElementById('hero-mark-done-container')?.classList.remove('hidden');
+                    if (typeof showToast === 'function') showToast('info', curLang === 'km' ? 'កិច្ចការត្រូវបានបើកឡើងវិញជាមិនទាន់ធ្វើ!' : 'Task set to Pending');
                 }
 
                 if (selectPropStatus) selectPropStatus.value = data.status;
+                touchUpdatedTimestamps();
             }
         } catch (_err) {
+            if (selectPropStatus) selectPropStatus.value = currentStatus;
             if (typeof showToast === 'function') showToast('error', 'Failed to update status');
         }
     }
 
-    document.getElementById('btn-hero-mark-done')?.addEventListener('click', () => {
-        applyStatusUpdate('completed');
-    });
+    document.getElementById('btn-hero-mark-done')?.addEventListener('click', () => applyStatusUpdate('completed'));
+    statusBtns.forEach(btn => btn.addEventListener('click', () => applyStatusUpdate(btn.dataset.setStatus)));
+    selectPropStatus?.addEventListener('change', (e) => applyStatusUpdate(e.target.value));
 
-    statusBtns.forEach(btn => {
-        btn.addEventListener('click', () => applyStatusUpdate(btn.dataset.setStatus));
-    });
+    // 4. PRIORITY & CATEGORY PILL DROPDOWNS LIVE UPDATE
+    const priorityStyles = {
+        high: { label: 'High Priority', cls: 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900/60' },
+        medium: { label: 'Medium Priority', cls: 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/60' },
+        low: { label: 'Low Priority', cls: 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60' },
+    };
 
-    selectPropStatus?.addEventListener('change', (e) => {
-        applyStatusUpdate(e.target.value);
-    });
-
-    // =========================================================
-    // 5. PRIORITY DROPDOWN QUICK UPDATE
-    // =========================================================
-    const selectPropPriority = document.getElementById('select-prop-priority');
-    selectPropPriority?.addEventListener('change', async (e) => {
+    document.getElementById('select-prop-priority')?.addEventListener('change', async (e) => {
+        const val = e.target.value;
         try {
             const res = await fetch(`/tasks/${taskId}/quick-update`, {
                 method: 'PATCH',
@@ -845,18 +1012,138 @@ document.addEventListener('DOMContentLoaded', () => {
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-                body: JSON.stringify({ priority: e.target.value }),
+                body: JSON.stringify({ priority: val }),
             });
             const data = await res.json();
-            if (data.success && typeof showToast === 'function') {
-                showToast('success', 'Priority updated');
+            if (res.ok && data.success) {
+                const heroPrioBadge = document.getElementById('hero-priority-badge');
+                const heroPrioText = document.getElementById('hero-priority-text');
+                if (heroPrioBadge && priorityStyles[val]) {
+                    heroPrioBadge.className = priorityStyles[val].cls;
+                    if (heroPrioText) heroPrioText.textContent = priorityStyles[val].label;
+                }
+                touchUpdatedTimestamps();
+                if (typeof showToast === 'function') showToast('success', 'Priority updated');
             }
         } catch (_err) {}
     });
 
-    // =========================================================
+    const categoryBadgeStyles = {
+        Work: 'bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-900/60',
+        Personal: 'bg-purple-50 text-purple-700 border-purple-200/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-900/60',
+        Urgent: 'bg-rose-50 text-rose-700 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-900/60',
+        Design: 'bg-pink-50 text-pink-700 border-pink-200/80 dark:bg-pink-950/50 dark:text-pink-300 dark:border-pink-900/60',
+        Dev: 'bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-900/60',
+        Study: 'bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-950/50 dark:text-teal-300 dark:border-teal-900/60',
+        Finance: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900/60',
+    };
+
+    document.getElementById('select-prop-category')?.addEventListener('change', async (e) => {
+        const val = e.target.value || null;
+        try {
+            const res = await fetch(`/tasks/${taskId}/quick-update`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({ category: val }),
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                const heroCatBadge = document.getElementById('hero-category-badge');
+                const heroCatText = document.getElementById('hero-category-text');
+                if (heroCatBadge) {
+                    if (val) {
+                        const tone = categoryBadgeStyles[val] || categoryBadgeStyles.Work;
+                        heroCatBadge.className = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tracking-wide ${tone}`;
+                        if (heroCatText) heroCatText.textContent = val;
+                    } else {
+                        heroCatBadge.classList.add('hidden');
+                        heroCatBadge.classList.remove('inline-flex');
+                    }
+                }
+                touchUpdatedTimestamps();
+                if (typeof showToast === 'function') showToast('success', 'Category updated');
+            }
+        } catch (_err) {}
+    });
+
+    // 5. INLINE DUE DATE & END DATE PICKERS
+    const dueEditor = document.getElementById('inline-due-editor');
+    const endEditor = document.getElementById('inline-end-editor');
+    const dueInput = document.getElementById('input-prop-due-date');
+    const endInput = document.getElementById('input-prop-end-date');
+
+    document.getElementById('btn-toggle-due-editor')?.addEventListener('click', () => {
+        endEditor?.classList.add('hidden');
+        dueEditor?.classList.toggle('hidden');
+    });
+
+    document.getElementById('btn-toggle-end-editor')?.addEventListener('click', () => {
+        dueEditor?.classList.add('hidden');
+        endEditor?.classList.toggle('hidden');
+    });
+
+    function formatDisplayDate(isoStr) {
+        if (!isoStr) return null;
+        const [y, m, d] = isoStr.split('-').map(Number);
+        if (!y || !m || !d) return isoStr;
+        const dt = new Date(y, m - 1, d);
+        return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    async function saveInlineDate(field, isoValue) {
+        try {
+            const res = await fetch(`/tasks/${taskId}/quick-update`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: JSON.stringify({ [field]: isoValue || null }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                const msg = Object.values(data.errors || {})[0]?.[0] || 'Invalid date range.';
+                if (typeof showToast === 'function') showToast('error', msg);
+                return;
+            }
+            if (data.success) {
+                const formatted = formatDisplayDate(isoValue);
+                if (field === 'due_date') {
+                    const lbl = document.getElementById('prop-due-label');
+                    const dot = document.getElementById('prop-due-dot');
+                    const tl = document.getElementById('timeline-deadline-text');
+                    if (lbl) lbl.textContent = formatted || 'Set due date';
+                    if (dot) dot.className = `h-1.5 w-1.5 rounded-full ${isoValue ? 'bg-indigo-500' : 'bg-slate-400'}`;
+                    if (tl) tl.textContent = formatted || 'No deadline set';
+                    if (dueInput) dueInput.value = isoValue || '';
+                    dueEditor?.classList.add('hidden');
+                } else {
+                    const lbl = document.getElementById('prop-end-label');
+                    const dot = document.getElementById('prop-end-dot');
+                    if (lbl) lbl.textContent = formatted || 'Set end date';
+                    if (dot) dot.className = `h-1.5 w-1.5 rounded-full ${isoValue ? 'bg-purple-500' : 'bg-slate-400'}`;
+                    if (endInput) endInput.value = isoValue || '';
+                    endEditor?.classList.add('hidden');
+                }
+                touchUpdatedTimestamps();
+                if (typeof showToast === 'function') showToast('success', 'Schedule updated!');
+            }
+        } catch (_err) {
+            if (typeof showToast === 'function') showToast('error', 'Failed to update date');
+        }
+    }
+
+    document.getElementById('btn-save-due-date')?.addEventListener('click', () => saveInlineDate('due_date', dueInput?.value || null));
+    document.getElementById('btn-clear-due-date')?.addEventListener('click', () => saveInlineDate('due_date', null));
+    document.getElementById('btn-save-end-date')?.addEventListener('click', () => saveInlineDate('end_date', endInput?.value || null));
+    document.getElementById('btn-clear-end-date')?.addEventListener('click', () => saveInlineDate('end_date', null));
+
     // 6. INLINE EDIT DESCRIPTION FORM
-    // =========================================================
     const btnToggleEditDesc = document.getElementById('btn-toggle-edit-desc');
     const descViewContainer = document.getElementById('desc-view-container');
     const formEditDesc = document.getElementById('form-edit-description');
@@ -878,6 +1165,13 @@ document.addEventListener('DOMContentLoaded', () => {
         formEditDesc.classList.add('hidden');
     });
 
+    inputEditDesc?.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            formEditDesc.requestSubmit();
+        }
+    });
+
     formEditDesc?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const newDesc = inputEditDesc.value.trim();
@@ -894,12 +1188,15 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await res.json();
             if (data.success) {
-                descTextContent.textContent = newDesc || 'Created via Nova in WorkMind.';
-                if (heroTaskSummary && newDesc) {
-                    heroTaskSummary.textContent = newDesc.length > 140 ? newDesc.substring(0, 140) + '...' : newDesc;
+                descTextContent.textContent = newDesc || 'No detailed description added yet. Click Edit to add notes, goals, or requirements.';
+                if (heroTaskSummary) {
+                    heroTaskSummary.textContent = newDesc
+                        ? (newDesc.length > 150 ? newDesc.substring(0, 150) + '...' : newDesc)
+                        : 'Keep the goal, requirements, and next steps together in one focused workspace.';
                 }
                 descViewContainer.classList.remove('hidden');
                 formEditDesc.classList.add('hidden');
+                touchUpdatedTimestamps();
                 if (typeof showToast === 'function') showToast('success', 'Description updated');
             }
         } catch (_err) {
@@ -907,22 +1204,44 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // =========================================================
-    // 7. INLINE QUICK ADD TAG FORM
-    // =========================================================
+    // 7. INTERACTIVE TAGS (ADD & REMOVE INLINE)
     const btnAddTagTrigger = document.getElementById('btn-add-tag-trigger');
     const formInlineAddTag = document.getElementById('form-inline-add-tag');
     const inputInlineNewTag = document.getElementById('input-inline-new-tag');
     const btnCancelInlineTag = document.getElementById('btn-cancel-inline-tag');
     const tagsContainer = document.getElementById('detail-tags-container');
 
+    function getCurrentTags() {
+        const list = [];
+        tagsContainer?.querySelectorAll('[data-tag-chip]').forEach(el => {
+            const val = el.dataset.tagChip?.trim();
+            if (val) list.push(val);
+        });
+        return list;
+    }
+
+    async function persistTags(nextTags) {
+        const res = await fetch(`/tasks/${taskId}/quick-update`, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+            },
+            body: JSON.stringify({ tags: nextTags }),
+        });
+        return res.json();
+    }
+
     btnAddTagTrigger?.addEventListener('click', () => {
         formInlineAddTag.classList.remove('hidden');
+        formInlineAddTag.classList.add('flex');
         inputInlineNewTag.focus();
     });
 
     btnCancelInlineTag?.addEventListener('click', () => {
         formInlineAddTag.classList.add('hidden');
+        formInlineAddTag.classList.remove('flex');
         inputInlineNewTag.value = '';
     });
 
@@ -931,44 +1250,51 @@ document.addEventListener('DOMContentLoaded', () => {
         const tagVal = inputInlineNewTag.value.trim().replace(/^#/, '');
         if (!tagVal) return;
 
-        // Collect existing tags
-        const existingTags = [];
-        tagsContainer.querySelectorAll('span.group span:last-child').forEach(s => {
-            existingTags.push(s.textContent.trim());
-        });
-        if (!existingTags.includes(tagVal)) {
-            existingTags.push(tagVal);
+        const existingTags = getCurrentTags();
+        if (existingTags.includes(tagVal)) {
+            inputInlineNewTag.value = '';
+            return;
         }
+        const nextTags = [...existingTags, tagVal];
 
         try {
-            const res = await fetch(`/tasks/${taskId}/quick-update`, {
-                method: 'PATCH',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': csrfToken,
-                },
-                body: JSON.stringify({ tags: existingTags }),
-            });
-            const data = await res.json();
+            const data = await persistTags(nextTags);
             if (data.success) {
                 document.getElementById('tags-empty-hint')?.remove();
-                const newTagEl = document.createElement('span');
-                newTagEl.className = 'group inline-flex items-center gap-1 rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-1 text-xs font-semibold text-blue-700 transition hover:bg-blue-100/70 dark:border-blue-900/40 dark:bg-blue-950/40 dark:text-blue-300';
-                newTagEl.innerHTML = `<span class="text-blue-500 dark:text-blue-400">#</span><span>${escapeHtml(tagVal)}</span>`;
-                tagsContainer.appendChild(newTagEl);
+                const chip = document.createElement('span');
+                chip.dataset.tagChip = tagVal;
+                chip.className = 'group inline-flex items-center gap-1.5 rounded-xl border border-indigo-100 bg-indigo-50/75 px-3 py-1 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100/80 dark:border-indigo-900/50 dark:bg-indigo-950/45 dark:text-indigo-300';
+                chip.innerHTML = `<span class="text-indigo-400">#</span><span class="tag-chip-text">${escapeHtml(tagVal)}</span><button type="button" data-remove-detail-tag="${escapeHtml(tagVal)}" class="ml-0.5 rounded text-indigo-400 transition hover:text-rose-600 dark:hover:text-rose-400" title="Remove tag">×</button>`;
+                tagsContainer.appendChild(chip);
                 inputInlineNewTag.value = '';
                 formInlineAddTag.classList.add('hidden');
+                formInlineAddTag.classList.remove('flex');
+                touchUpdatedTimestamps();
                 if (typeof showToast === 'function') showToast('success', 'Tag added');
             }
         } catch (_err) {}
     });
 
-    // =========================================================
+    tagsContainer?.addEventListener('click', async (e) => {
+        const rmBtn = e.target.closest('[data-remove-detail-tag]');
+        if (!rmBtn) return;
+        const targetTag = rmBtn.dataset.removeDetailTag;
+        const nextTags = getCurrentTags().filter(t => t !== targetTag);
+        try {
+            const data = await persistTags(nextTags);
+            if (data.success) {
+                rmBtn.closest('[data-tag-chip]')?.remove();
+                if (nextTags.length === 0 && tagsContainer) {
+                    tagsContainer.innerHTML = '<span class="text-xs text-slate-400 dark:text-slate-500" id="tags-empty-hint">No tags attached yet. Click + Add Tag to organize.</span>';
+                }
+                touchUpdatedTimestamps();
+                if (typeof showToast === 'function') showToast('info', 'Tag removed');
+            }
+        } catch (_err) {}
+    });
+
     // 8. PIN / UNPIN TOGGLE
-    // =========================================================
-    const pinBtns = document.querySelectorAll('[data-detail-pin-task]');
-    pinBtns.forEach(btn => {
+    document.querySelectorAll('[data-detail-pin-task]').forEach(btn => {
         btn.addEventListener('click', async () => {
             try {
                 const res = await fetch(`/tasks/${taskId}/toggle-pin`, {
@@ -981,38 +1307,60 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 const data = await res.json();
                 if (data.success) {
-                    const isPinned = data.is_pinned;
-                    document.querySelectorAll('.detail-pin-text').forEach(t => t.textContent = isPinned ? 'Unpin' : 'Pin');
-                    if (typeof showToast === 'function') showToast('success', isPinned ? 'Task pinned to top' : 'Task unpinned');
+                    const isPinned = Boolean(data.is_pinned);
+                    btn.dataset.pinned = String(isPinned);
+                    btn.className = `inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold shadow-2xs transition ${
+                        isPinned
+                            ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                            : 'border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`;
+                    document.querySelectorAll('.detail-pin-text').forEach(t => t.textContent = isPinned ? 'Pinned' : 'Pin');
+                    if (typeof showToast === 'function') showToast('success', isPinned ? 'Task pinned to top!' : 'Task unpinned');
                 }
             } catch (_err) {}
         });
     });
 
-    // =========================================================
-    // 9. CHECKLIST PROGRESS RE-CALCULATOR
-    // =========================================================
+    // 9. CHECKLIST FILTER PILLS & PROGRESS RE-CALCULATOR
+    let activeSubtaskFilter = 'all';
+    const subtasksList = document.getElementById('detail-subtasks-list');
+
+    function applySubtaskFilter() {
+        subtasksList?.querySelectorAll('[data-subtask-item-id]').forEach(row => {
+            const isDone = row.dataset.subtaskDone === 'true';
+            const hide = (activeSubtaskFilter === 'remaining' && isDone) || (activeSubtaskFilter === 'done' && !isDone);
+            row.classList.toggle('hidden', hide);
+        });
+    }
+
+    document.querySelectorAll('[data-subtask-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            activeSubtaskFilter = btn.dataset.subtaskFilter || 'all';
+            document.querySelectorAll('[data-subtask-filter]').forEach(b => {
+                const active = b === btn;
+                b.className = active
+                    ? 'rounded-lg bg-white px-2.5 py-1 text-slate-800 shadow-2xs dark:bg-slate-900 dark:text-white'
+                    : 'rounded-lg px-2.5 py-1 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white';
+            });
+            applySubtaskFilter();
+        });
+    });
+
     function updateChecklistProgress(progress, completed, total) {
         const progressPercent = document.getElementById('detail-progress-percent');
         const progressBar = document.getElementById('detail-progress-bar');
         const completedCount = document.getElementById('detail-completed-count');
         const totalCount = document.getElementById('detail-total-count');
+        const visualPill = document.getElementById('visual-progress-pill');
 
         if (progressPercent) progressPercent.textContent = `${progress}%`;
         if (progressBar) progressBar.style.width = `${progress}%`;
         if (completedCount) completedCount.textContent = completed;
         if (totalCount) totalCount.textContent = total;
-
-        if (progress === 100 && total > 0) {
-            if (typeof fireConfetti === 'function') fireConfetti();
-            if (typeof playTaskChime === 'function') playTaskChime();
-        }
+        if (visualPill) visualPill.textContent = total > 0 ? `${progress}%` : 'Active';
     }
 
-    // =========================================================
     // 10. CHECKLIST SUBTASKS INTERACTION
-    // =========================================================
-    const subtasksList = document.getElementById('detail-subtasks-list');
     const iconPalette = [
         { icon: 'book', style: 'bg-blue-50 text-blue-600 border border-blue-100/80 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900/50' },
         { icon: 'layers', style: 'bg-purple-50 text-purple-600 border border-purple-100/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-900/50' },
@@ -1032,11 +1380,45 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function buildSubtaskRowHtml(st, idx) {
+        const iconInfo = iconPalette[idx % iconPalette.length];
+        const done = Boolean(st.completed);
+        return `
+            <div class="subtask-row-item group flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3.5 shadow-2xs hover:border-indigo-200/70 hover:shadow-xs dark:border-slate-800/80 dark:bg-slate-900 dark:hover:border-slate-700"
+                data-subtask-item-id="${escapeHtml(String(st.id))}"
+                data-subtask-done="${done ? 'true' : 'false'}">
+                <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                    <input type="checkbox"
+                        data-task-subtask-toggle="${taskId}"
+                        data-subtask-id="${escapeHtml(String(st.id))}"
+                        ${done ? 'checked' : ''}
+                        class="h-5 w-5 rounded-lg border-slate-300 text-emerald-600 focus:ring-0 dark:border-slate-600 dark:bg-slate-800 transition cursor-pointer">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${iconInfo.style}">
+                        ${getIconSvg(iconInfo.icon)}
+                    </span>
+                    <span class="subtask-title-text break-words text-xs sm:text-sm font-semibold transition-colors duration-200 ${done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200'}">
+                        ${escapeHtml(st.title)}
+                    </span>
+                </label>
+                <div class="flex items-center gap-1">
+                    <button type="button"
+                        data-delete-subtask-id="${escapeHtml(String(st.id))}"
+                        class="rounded-lg p-1.5 text-slate-400 opacity-75 transition hover:bg-rose-50 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                        title="Delete milestone">
+                        <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6"/></svg>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
     subtasksList?.addEventListener('change', async (e) => {
         const checkbox = e.target.closest('[data-task-subtask-toggle]');
         if (!checkbox) return;
+        e.stopPropagation();
 
         const subtaskId = checkbox.dataset.subtaskId;
+        const row = checkbox.closest('[data-subtask-item-id]');
         const textSpan = checkbox.closest('label')?.querySelector('.subtask-title-text');
 
         try {
@@ -1050,6 +1432,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             const data = await res.json();
             if (data.success) {
+                if (row) row.dataset.subtaskDone = checkbox.checked ? 'true' : 'false';
                 if (textSpan) {
                     textSpan.classList.toggle('line-through', checkbox.checked);
                     textSpan.classList.toggle('text-slate-400', checkbox.checked);
@@ -1058,6 +1441,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     textSpan.classList.toggle('dark:text-slate-200', !checkbox.checked);
                 }
                 updateChecklistProgress(data.progress, data.completed_count, data.total_count);
+                applySubtaskFilter();
+                touchUpdatedTimestamps();
+
                 if (data.progress === 100 && data.total_count > 0 && checkbox.checked) {
                     if (typeof playTaskChime === 'function') playTaskChime();
                     if (typeof fireConfetti === 'function') fireConfetti();
@@ -1109,26 +1495,23 @@ document.addEventListener('DOMContentLoaded', () => {
             if (data.success) {
                 itemContainer?.remove();
                 updateChecklistProgress(data.progress, data.completed_count, data.total_count);
-                if (data.total_count === 0) {
-                    const emptyState = document.createElement('div');
-                    emptyState.id = 'checklist-empty-state';
-                    emptyState.className = 'rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center dark:border-slate-800 dark:bg-slate-800/20';
-                    emptyState.innerHTML = `
-                        <span class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
-                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-                        </span>
-                        <p class="mt-2 text-sm font-bold text-slate-700 dark:text-slate-300">No checklist items yet</p>
-                        <p class="mt-1 text-xs text-slate-400">Add milestones below or click AI Breakdown to generate smart steps automatically.</p>
+                touchUpdatedTimestamps();
+                if (data.total_count === 0 && subtasksList) {
+                    subtasksList.innerHTML = `
+                        <div id="checklist-empty-state" class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 p-7 text-center dark:border-slate-800 dark:bg-slate-800/20">
+                            <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                            </span>
+                            <p class="mt-2.5 text-sm font-bold text-slate-800 dark:text-slate-200">No checklist items yet</p>
+                            <p class="mt-1 text-xs text-slate-400">Add milestones below or click AI Breakdown to generate smart steps automatically.</p>
+                        </div>
                     `;
-                    subtasksList.appendChild(emptyState);
                 }
             }
         } catch (_err) {}
     });
 
-    // =========================================================
-    // 11. COMPACT INLINE ADD SUBTASK FORM
-    // =========================================================
+    // 11. INLINE ADD SUBTASK FORM
     const addSubtaskForm = document.getElementById('form-add-subtask');
     const newSubtaskInput = document.getElementById('input-new-subtask');
 
@@ -1153,50 +1536,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('checklist-empty-state')?.remove();
 
                 const currentCount = subtasksList.querySelectorAll('[data-subtask-item-id]').length;
-                const iconInfo = iconPalette[currentCount % iconPalette.length];
-
-                const item = document.createElement('div');
-                item.className = 'group flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3.5 shadow-2xs transition hover:border-slate-200 hover:shadow-xs dark:border-slate-800/80 dark:bg-slate-900 dark:hover:border-slate-700';
-                item.dataset.subtaskItemId = data.subtask.id;
-                item.innerHTML = `
-                    <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                        <input type="checkbox"
-                            data-task-subtask-toggle="${taskId}"
-                            data-subtask-id="${data.subtask.id}"
-                            class="h-5 w-5 rounded-lg border-slate-300 text-blue-600 focus:ring-0 dark:border-slate-600 dark:bg-slate-800 transition cursor-pointer">
-                        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${iconInfo.style}">
-                            ${getIconSvg(iconInfo.icon)}
-                        </span>
-                        <span class="subtask-title-text break-words text-xs sm:text-sm font-medium transition-colors duration-200 text-slate-800 dark:text-slate-200">
-                            ${escapeHtml(data.subtask.title)}
-                        </span>
-                    </label>
-                    <div class="flex items-center gap-1">
-                        <button type="button"
-                            data-delete-subtask-id="${data.subtask.id}"
-                            class="opacity-0 group-hover:opacity-100 rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition"
-                            title="Delete milestone">
-                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6"/></svg>
-                        </button>
-                        <span class="text-slate-300 dark:text-slate-600 cursor-grab text-xs font-mono select-none px-1">
-                            :::
-                        </span>
-                    </div>
-                `;
-                subtasksList.appendChild(item);
+                subtasksList.insertAdjacentHTML('beforeend', buildSubtaskRowHtml(data.subtask, currentCount));
                 updateChecklistProgress(data.progress, data.completed_count, data.total_count);
+                applySubtaskFilter();
+                touchUpdatedTimestamps();
             }
         } catch (_err) {}
     });
 
-    // =========================================================
-    // 12. AI BREAKDOWN BUTTONS (HEADER & DROPDOWN)
-    // =========================================================
-    async function triggerAiBreakdown(btn) {
-        if (btn.dataset.loading === 'true') return;
-        btn.dataset.loading = 'true';
-        const originalHtml = btn.innerHTML;
-        btn.innerHTML = `
+    // 12. AI BREAKDOWN BUTTONS (CARD & TOP DROPDOWN)
+    const aiBreakdownBtn = document.getElementById('btn-detail-ai-breakdown');
+
+    async function triggerAiBreakdown() {
+        if (!aiBreakdownBtn || aiBreakdownBtn.dataset.loading === 'true') return;
+        aiBreakdownBtn.dataset.loading = 'true';
+        const originalHtml = aiBreakdownBtn.innerHTML;
+        aiBreakdownBtn.innerHTML = `
             <svg class="h-3.5 w-3.5 animate-spin text-purple-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10" stroke-opacity="0.25"/>
                 <path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/>
@@ -1205,6 +1560,7 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
 
         try {
+            const curLang = window.localStorage.getItem('task-manager-lang') || '{{ app()->getLocale() }}';
             const res = await fetch(`/tasks/${taskId}/ai-breakdown`, {
                 method: 'POST',
                 headers: {
@@ -1212,7 +1568,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': csrfToken,
                 },
-                body: JSON.stringify({ lang: '{{ app()->getLocale() }}' }),
+                body: JSON.stringify({ lang: curLang }),
             });
 
             if (!res.ok) throw new Error('AI breakdown failed');
@@ -1223,59 +1579,38 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (typeof fireConfetti === 'function') fireConfetti();
 
                 document.getElementById('checklist-empty-state')?.remove();
-                subtasksList.innerHTML = data.subtasks.map((st, i) => {
-                    const iconInfo = iconPalette[i % iconPalette.length];
-                    return `
-                        <div class="group flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3.5 shadow-2xs transition hover:border-slate-200 hover:shadow-xs dark:border-slate-800/80 dark:bg-slate-900 dark:hover:border-slate-700"
-                            data-subtask-item-id="${st.id}">
-                            <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                                <input type="checkbox"
-                                    data-task-subtask-toggle="${taskId}"
-                                    data-subtask-id="${st.id}"
-                                    ${st.completed ? 'checked' : ''}
-                                    class="h-5 w-5 rounded-lg border-slate-300 text-blue-600 focus:ring-0 dark:border-slate-600 dark:bg-slate-800 transition cursor-pointer">
-                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${iconInfo.style}">
-                                    ${getIconSvg(iconInfo.icon)}
-                                </span>
-                                <span class="subtask-title-text break-words text-xs sm:text-sm font-medium transition-colors duration-200 ${st.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200'}">
-                                    ${escapeHtml(st.title)}
-                                </span>
-                            </label>
-                            <div class="flex items-center gap-1">
-                                <button type="button"
-                                    data-delete-subtask-id="${st.id}"
-                                    class="opacity-0 group-hover:opacity-100 rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition"
-                                    title="Delete milestone">
-                                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M10 11v6M14 11v6"/></svg>
-                                </button>
-                                <span class="text-slate-300 dark:text-slate-600 cursor-grab text-xs font-mono select-none px-1">
-                                    :::
-                                </span>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
-
+                subtasksList.innerHTML = data.subtasks.map((st, i) => buildSubtaskRowHtml(st, i)).join('');
                 updateChecklistProgress(data.subtasks_progress, data.completed_count, data.subtasks_count);
+                applySubtaskFilter();
+                touchUpdatedTimestamps();
                 if (typeof showToast === 'function') showToast('success', 'Nova generated smart checklist steps!');
             }
         } catch (_err) {
             if (typeof showToast === 'function') showToast('error', 'Could not generate AI subtasks');
         } finally {
-            btn.dataset.loading = 'false';
-            btn.innerHTML = originalHtml;
+            aiBreakdownBtn.dataset.loading = 'false';
+            aiBreakdownBtn.innerHTML = originalHtml;
         }
     }
 
-    const aiBreakdownBtn = document.getElementById('btn-detail-ai-breakdown');
-    aiBreakdownBtn?.addEventListener('click', () => triggerAiBreakdown(aiBreakdownBtn));
+    aiBreakdownBtn?.addEventListener('click', triggerAiBreakdown);
+    document.getElementById('btn-dropdown-ai-breakdown')?.addEventListener('click', () => {
+        document.getElementById('checklist-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        triggerAiBreakdown();
+    });
 
+    // 13. COPY DESCRIPTION WITH VISUAL FEEDBACK
     const copyDescBtn = document.getElementById('btn-copy-desc');
     copyDescBtn?.addEventListener('click', async () => {
         const text = document.getElementById('desc-text-content')?.innerText?.trim();
         if (!text || !navigator.clipboard) return;
         try {
             await navigator.clipboard.writeText(text);
+            const lbl = document.getElementById('copy-desc-label');
+            if (lbl) {
+                lbl.textContent = 'Copied!';
+                setTimeout(() => { lbl.textContent = 'Copy'; }, 1800);
+            }
             if (typeof showToast === 'function') showToast('success', 'Description copied!');
         } catch (_err) {
             if (typeof showToast === 'function') showToast('error', 'Could not copy description');

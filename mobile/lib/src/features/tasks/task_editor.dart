@@ -23,9 +23,19 @@ part 'task_editor_schedule.dart';
 part 'task_editor_selectors.dart';
 
 class TaskEditor extends StatefulWidget {
-  const TaskEditor({super.key, required this.state, this.task});
+  const TaskEditor({
+    super.key,
+    required this.state,
+    this.task,
+    this.initialStatus = 'pending',
+    this.initialCategory = '',
+    this.initialPriority = 'medium',
+  });
   final AppState state;
   final Task? task;
+  final String initialStatus;
+  final String initialCategory;
+  final String initialPriority;
 
   @override
   State<TaskEditor> createState() => _TaskEditorState();
@@ -94,9 +104,11 @@ class _TaskEditorState extends State<TaskEditor> {
     final task = widget.task;
     _title = TextEditingController(text: task?.title ?? '');
     _description = TextEditingController(text: task?.description ?? '');
-    _category = TextEditingController(text: task?.category ?? '');
-    _priority = task?.priority ?? 'medium';
-    _status = task?.status ?? 'pending';
+    _category = TextEditingController(
+      text: task?.category ?? widget.initialCategory,
+    );
+    _priority = task?.priority ?? widget.initialPriority;
+    _status = task?.status ?? widget.initialStatus;
     _pinned = task?.isPinned ?? false;
     _dueDate = task?.dueDate;
     _endDate = task?.endDate;

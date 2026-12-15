@@ -922,16 +922,117 @@ class AppState extends ChangeNotifier {
     }, id: current.id);
   }
 
-  Future<void> updateProfileName(String name) async {
+  Future<Map<String, dynamic>> sendPasswordResetOtp(String email) {
+    return api.request('POST', '/forgot-password/send-otp', {
+      'email': email.trim(),
+    });
+  }
+
+  Future<Map<String, dynamic>> verifyPasswordResetOtp({
+    required String email,
+    required String otp,
+  }) {
+    return api.request('POST', '/forgot-password/verify-otp', {
+      'email': email.trim(),
+      'otp': otp.trim(),
+    });
+  }
+
+  Future<void> resetPasswordWithOtp({
+    required String email,
+    required String verificationToken,
+    required String password,
+    required String confirmation,
+  }) async {
+    await api.request('POST', '/forgot-password/reset', {
+      'email': email.trim(),
+      'otp_verification_token': verificationToken,
+      'password': password,
+      'password_confirmation': confirmation,
+    });
+  }
+
+  Future<Map<String, dynamic>> sendAccountOtp({
+    required String purpose,
+    String? newEmail,
+    String? currentPassword,
+  }) {
+    return _authorized(
+      () => api.request('POST', '/profile/otp/send', {
+        'purpose': purpose,
+        if (newEmail != null && newEmail.trim().isNotEmpty)
+          'new_email': newEmail.trim(),
+        if (currentPassword != null && currentPassword.isNotEmpty)
+          'current_password': currentPassword,
+      }),
+    );
+  }
+
+  Future<Map<String, dynamic>> verifyAccountOtp({
+    required String purpose,
+    required String otp,
+    String? newEmail,
+  }) {
+    return _authorized(
+      () => api.request('POST', '/profile/otp/verify', {
+        'purpose': purpose,
+        'otp': otp.trim(),
+        if (newEmail != null && newEmail.trim().isNotEmpty)
+          'new_email': newEmail.trim(),
+      }),
+    );
+  }
+
+  Future<void> updateProfileName(
+    String name, {
+    String? otpVerificationToken,
+  }) async {
     final clean = name.trim();
     if (clean.isEmpty || clean.length > 100) {
       throw const ApiException('Enter a name between 1 and 100 characters.');
     }
-    await _saveAccountPayload('PATCH', '/profile', {'name': clean});
+    await _saveAccountPayload('PATCH', '/profile', {
+      'name': clean,
+      if (otpVerificationToken != null && otpVerificationToken.isNotEmpty)
+        'otp_verification_token': otpVerificationToken,
+    });
   }
 
-  Future<void> updateFullProfile(Map<String, dynamic> payload) async {
-    await _saveAccountPayload('PATCH', '/profile', payload);
+  Future<void> updateFullProfile(
+    Map<String, dynamic> payload, {
+    String? otpVerificationToken,
+  }) async {
+    await _saveAccountPayload('PATCH', '/profile', {
+      ...payload,
+      if (otpVerificationToken != null && otpVerificationToken.isNotEmpty)
+        'otp_verification_token': otpVerificationToken,
+    });
+  }
+
+  Future<void> updateEmailWithOtp({
+    required String newEmail,
+    required String currentPassword,
+    required String otpVerificationToken,
+  }) async {
+    await _saveAccountPayload('PATCH', '/profile/email', {
+      'new_email': newEmail.trim(),
+      'current_password': currentPassword,
+      'otp_verification_token': otpVerificationToken,
+    });
+  }
+
+  Future<void> updatePasswordWithOtp({
+    required String currentPassword,
+    required String password,
+    required String confirmation,
+    required String otpVerificationToken,
+  }) async {
+    await _saveAccountPayload('PATCH', '/profile/password', {
+      'current_password': currentPassword,
+      'password': password,
+      'password_confirmation': confirmation,
+      'otp_verification_token': otpVerificationToken,
+    });
   }
 
   Future<void> uploadProfilePhotoBytes(

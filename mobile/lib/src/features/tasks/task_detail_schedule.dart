@@ -11,22 +11,27 @@ extension _TaskDetailSchedule on _TaskDetailScreenState {
           : current.category.trim();
 
       final tiles = [
-        _BentoMetadataTile(
-          icon: CupertinoIcons.flag_fill,
-          iconColor: priorityFg,
-          iconBg: priorityBg,
-          label: 'Priority',
-          value: _priorityLabel(current.priority),
-          subtitle: 'Tap to change',
-          onTap: () => _showPriorityPicker(current),
+        Builder(
+          builder: (anchorCtx) => _BentoMetadataTile(
+            icon: CupertinoIcons.flag_fill,
+            iconColor: priorityFg,
+            iconBg: priorityBg,
+            label: 'Priority',
+            value: _priorityLabel(current.priority),
+            subtitle: 'Tap to change',
+            onTap: () => _showPriorityPicker(anchorCtx, current),
+          ),
         ),
-        _BentoMetadataTile(
-          icon: categoryIcon(catName),
-          iconColor: wm.categoryFg(catName),
-          iconBg: wm.categoryBg(catName),
-          label: 'Category',
-          value: catName,
-          subtitle: current.isPinned ? 'Pinned workspace' : 'Workspace group',
+        Builder(
+          builder: (anchorCtx) => _BentoMetadataTile(
+            icon: categoryIcon(catName),
+            iconColor: wm.categoryFg(catName),
+            iconBg: wm.categoryBg(catName),
+            label: 'Category',
+            value: catName,
+            subtitle: 'Tap to change',
+            onTap: () => _showCategoryPicker(anchorCtx, current),
+          ),
         ),
         _BentoMetadataTile(
           icon: CupertinoIcons.calendar,
@@ -36,6 +41,7 @@ extension _TaskDetailSchedule on _TaskDetailScreenState {
           value: _formatShortDate(current.dueDate),
           subtitle: _dateSubtitle(current.dueDate, isEndDate: false),
           highlightValue: current.overdue,
+          onTap: () => _pickInlineDate(current, isEndDate: false),
         ),
         _BentoMetadataTile(
           icon: CupertinoIcons.clock_fill,
@@ -44,6 +50,7 @@ extension _TaskDetailSchedule on _TaskDetailScreenState {
           label: 'End date',
           value: _formatShortDate(current.endDate),
           subtitle: _dateSubtitle(current.endDate, isEndDate: true),
+          onTap: () => _pickInlineDate(current, isEndDate: true),
         ),
       ];
 
@@ -131,47 +138,106 @@ extension _TaskDetailSchedule on _TaskDetailScreenState {
                 );
               },
             ),
-            if (current.tags.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Divider(height: 1, color: wm.divider),
-              const SizedBox(height: 14),
-              Text(
-                'TAGS',
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.0,
-                  color: wm.textMuted,
+            const SizedBox(height: 16),
+            Divider(height: 1, color: wm.divider),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'TAGS',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                    color: wm.textMuted,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
+                InkWell(
+                  onTap: () => _showAddTagDialog(current),
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: wm.brandSoftBg,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: wm.brandSoftBorder),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          CupertinoIcons.plus,
+                          size: 11,
+                          color: wm.brandForeground,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Add Tag',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: wm.brandForeground,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (current.tags.isEmpty)
+              Text(
+                'No tags attached yet.',
+                style: TextStyle(fontSize: 12.5, color: wm.textFaint),
+              )
+            else
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   for (final tag in current.tags)
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
-                        vertical: 6,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(11, 6, 7, 6),
                       decoration: BoxDecoration(
                         color: wm.brandSoftBg,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(color: wm.brandSoftBorder),
                       ),
-                      child: Text(
-                        '#${tag.trim()}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: wm.brandForeground,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '#${tag.trim()}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: wm.brandForeground,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          InkWell(
+                            onTap: () => _removeTag(current, tag),
+                            borderRadius: BorderRadius.circular(999),
+                            child: Icon(
+                              CupertinoIcons.xmark,
+                              size: 12,
+                              color: wm.brandForeground,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                 ],
               ),
-            ],
           ],
         ),
       );

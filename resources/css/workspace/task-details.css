@@ -133,8 +133,18 @@
 }
 
 #task-details-view #form-edit-description:not(.hidden),
-#task-details-view #form-inline-add-tag:not(.hidden) {
-    animation: task-detail-enter 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+#task-details-view #form-inline-add-tag:not(.hidden),
+#task-details-view #form-edit-title:not(.hidden),
+#task-details-view .inline-date-popover:not(.hidden) {
+    animation: task-detail-enter 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#task-details-view .subtask-row-item {
+    transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+}
+
+#task-details-view .subtask-row-item:hover {
+    transform: translateX(2px);
 }
 
 @media (hover: hover) and (pointer: fine) {

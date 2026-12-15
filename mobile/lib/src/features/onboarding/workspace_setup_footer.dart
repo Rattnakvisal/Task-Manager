@@ -7,6 +7,7 @@ extension _WorkspaceSetupFooter on _WorkspaceOnboardingScreenState {
       decoration: BoxDecoration(
         color: wm.bgElevated,
         border: Border(top: BorderSide(color: wm.border)),
+        boxShadow: wm.softShadow,
       ),
       child: SafeArea(
         top: false,
@@ -19,24 +20,26 @@ extension _WorkspaceSetupFooter on _WorkspaceOnboardingScreenState {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(
-                      value: (_step + 1) / 3,
-                      minHeight: 5,
-                      backgroundColor: wm.bgMuted,
-                      valueColor: AlwaysStoppedAnimation<Color>(wm.brand),
-                    ),
+                  AnimatedTaskProgress(
+                    value: (_step + 1) / 3,
+                    height: 5,
+                    color: wm.brand,
+                    backgroundColor: wm.bgMuted,
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
                       if (_step > 0)
-                        TextButton(
+                        OutlinedButton.icon(
                           onPressed: _saving
                               ? null
                               : () => _goToStep(_step - 1),
-                          child: Text(_t('Back', 'ថយក្រោយ')),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                          ),
+                          icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                          label: Text(_t('Back', 'ថយក្រោយ')),
                         ),
                       const Spacer(),
                       Text(
@@ -62,7 +65,7 @@ extension _WorkspaceSetupFooter on _WorkspaceOnboardingScreenState {
                               : _submit,
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(0, 46),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
                           ),
                           child: _saving
                               ? const SizedBox(
