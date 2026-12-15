@@ -22,15 +22,15 @@ jobs:
       DB_CONNECTION: sqlite
       DB_DATABASE: ':memory:'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
           extensions: mbstring, pdo_sqlite
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
       - run: composer install --prefer-dist --no-interaction --no-progress
       - run: npm ci
@@ -43,7 +43,7 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.47.1'
@@ -55,41 +55,34 @@ jobs:
 
   deploy:
     name: Deploy website to Vercel
-    needs: [website]
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/master') || github.event_name == 'workflow_dispatch'
+    needs: [website, android]
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: production
-      url: ${{ steps.deploy.outputs.url }}
+      url: https://taskflow-ai-kh.vercel.app
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
       VERCEL_TELEMETRY_DISABLED: '1'
     steps:
-      - name: Check required Vercel secrets
-        run: |
-          missing=0
-          for key in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
-            if [ -z "${!key}" ]; then
-              echo "::error::Missing required GitHub secret: $key"
-              missing=1
-            fi
-          done
-          exit $missing
-
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
         with:
-          node-version: '22'
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
 
       - name: Install Vercel CLI
-        run: npm install -g vercel@41
+        run: npm install -g vercel@65.17.0
 
       - name: Deploy to Vercel Production
-        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          DEPLOY_URL=$(vercel deploy --prod --yes --token="$VERCEL_TOKEN")
-          echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
-          echo "Deployed to $DEPLOY_URL"
+          : "${VERCEL_TOKEN:?Missing GitHub secret VERCEL_TOKEN}"
+          vercel deploy --prod --yes --token="$VERCEL_TOKEN" \
+            --scope rattnakvisals-projects --project taskflow-ai-kh
+
+      - name: Verify production website and mobile API
+        run: node tools/check-deployment.mjs

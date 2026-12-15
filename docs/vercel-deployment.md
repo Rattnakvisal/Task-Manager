@@ -4,9 +4,19 @@ The website and Android app share one Laravel backend and database at
 `https://taskflow-ai-kh.vercel.app`. Android uses `/api/mobile`; website JavaScript
 uses the session-authenticated `/api/*` endpoints. The app has no server-address form.
 
-The production domain follows deployments of GitHub's `master` branch. Preview
-branches keep their own deployment URLs. Deploy a preview and verify it before
-merging to `master`; then verify the production domain again.
+GitHub Actions owns production deployments. Automatic Vercel Git deployments
+are disabled in `vercel.json` to avoid publishing twice. After the website and
+Android jobs pass, a push to `master` or a manual run on `master` deploys to
+`rattnakvisals-projects/taskflow-ai-kh` and checks the production domain.
+Pull requests and manual runs on other branches only run tests. Create previews
+separately if needed, with their own database and environment variables.
+
+Set the GitHub Actions secret `VERCEL_TOKEN` to a Vercel token with deployment
+access to that team and project. The workflow passes the team and project
+names to the CLI explicitly. It does not read `VERCEL_ORG_ID` or
+`VERCEL_PROJECT_ID`. If project lookup fails, check the token's expiration,
+team access and the names in the workflow. A failed post-deployment check
+marks the run as failed but does not roll back an already published release.
 
 ```powershell
 node tools/check-deployment.mjs https://your-preview.vercel.app
@@ -72,6 +82,8 @@ For OTP emails (forgot password, profile edits, email/password updates) via Rese
 set `MAIL_MAILER=resend`, `RESEND_API_KEY`, `MAIL_FROM_ADDRESS`, and `MAIL_FROM_NAME`
 in Vercel's environment settings. After verifying a domain in Resend, update
 `MAIL_FROM_ADDRESS` to your verified sender (e.g. `noreply@yourdomain.com`).
+The test sender `onboarding@resend.dev` can only deliver to the Resend
+account's own email address. Route checks do not test delivery.
 Run the OTP table migration (`2026_12_08_000001_create_otp_codes_table.php`)
 against the production database before enabling OTP flows.
 
