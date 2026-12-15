@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: verify-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: true
 
 jobs:
   website:
@@ -32,6 +32,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+      - run: touch .env.testing
       - run: composer install --prefer-dist --no-interaction --no-progress
       - run: npm ci
       - run: npm run build
@@ -53,17 +54,11 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
 
-  deploy:
-    name: Deploy website to Vercel
-    needs: [website, android]
+  production:
+    name: Verify Vercel production
     if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment:
-      name: production
-      url: https://taskflow-ai-kh.vercel.app
-    env:
-      VERCEL_TELEMETRY_DISABLED: '1'
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -73,16 +68,7 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install Vercel CLI
-        run: npm install -g vercel@65.17.0
-
-      - name: Deploy to Vercel Production
+      - name: Wait for this commit and check the website and mobile API
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          : "${VERCEL_TOKEN:?Missing GitHub secret VERCEL_TOKEN}"
-          vercel deploy --prod --yes --token="$VERCEL_TOKEN" \
-            --scope rattnakvisals-projects --project taskflow-ai-kh
-
-      - name: Verify production website and mobile API
+          EXPECTED_GIT_SHA: ${{ github.sha }}
         run: node tools/check-deployment.mjs

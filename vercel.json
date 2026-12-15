@@ -5,7 +5,10 @@
     "buildCommand": "npm run build",
     "outputDirectory": "public",
     "git": {
-        "deploymentEnabled": false
+        "deploymentEnabled": {
+            "**": false,
+            "master": true
+        }
     },
     "functions": {
         "api/index.php": {
