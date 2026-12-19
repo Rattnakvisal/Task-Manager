@@ -10,6 +10,18 @@ Vercel's GitHub integration deploys pushes to `master` in
 test does not prevent publication or roll back a release. Run the pull request
 checks before merging. No Vercel token or project IDs are required in Actions.
 
+Before live verification, Actions checks the production URL and master setting.
+Run `node tools/check-vercel.mjs --local` to compare the ignored local link
+with the pinned project and team fingerprints. After an intentional transfer,
+review the target and regenerate both SHA-256 fingerprints from the exact IDs.
+
+If legacy Actions secrets are retained, each ID is
+checked independently: `VERCEL_PROJECT_ID` must equal `projectId` and
+`VERCEL_ORG_ID` must equal `orgId` in the verified local link. An optional
+`VERCEL_TOKEN` enables a read-only lookup by project name and team slug.
+A 401 indicates a rejected token. For 403/404 check team access and project
+existence first. A failed preflight cannot stop Vercel's independent build.
+
 On `master`, Actions waits up to five minutes for `/api/mobile/ping` to report
 the pushed commit before checking the live website and API. Keep Vercel's
 system environment variables enabled so Laravel can read `VERCEL_GIT_COMMIT_SHA`.

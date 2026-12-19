@@ -68,6 +68,13 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Check Vercel project and team
+        env:
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: node tools/check-vercel.mjs
+
       - name: Wait for this commit and check the website and mobile API
         env:
           EXPECTED_GIT_SHA: ${{ github.sha }}
