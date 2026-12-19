@@ -10,6 +10,10 @@ import { i18n } from './localization';
 import lottie from 'lottie-web/build/player/lottie_light';
 import Swal from 'sweetalert2';
 import 'sweetalert2/dist/sweetalert2.min.css';
+import { inject } from '@vercel/analytics';
+
+// Initialize Vercel Web Analytics
+inject();
 
 window.Swal = Swal;
 
